@@ -1,0 +1,23 @@
+# Iteration 2768 — Arrival route and smoke diagnostics
+
+Date: 2026-12-11 local · Unity 6000.5.4f1 · Disposable clone `SpaceCrafts-EnemyOnboarding2759b`
+
+## Pickup side-spurs
+
+- **Metal Dish (`component_metal_dish`):** synthetic motor-steered approach; 23/23 samples grounded on walkable support (100%), maximum foot gap 0.030 m, maximum frame step 0.146 m. Checkpoint stayed `(0.00, 0.55, -1.08)` with no rescue warp. It collected through the intended near-miss assist; this is not ordinary interaction-range evidence.
+- **Power Crystal (`component_power_crystal`):** synthetic motor-steered approach; 70/70 samples grounded on walkable support (100%), maximum foot gap 0.048 m, maximum frame step 0.141 m. Checkpoint stayed `(0.00, 0.55, -1.08)` with no rescue warp. It reached ordinary interaction focus and production-keyboard E collected it.
+- The clone smoke buffered per-frame samples but did not flush them to the TSVs. These aggregate values came from the `[ArrivalSideSpurApproach2768]` Unity console records; there is no per-frame trace artifact or human-play claim.
+
+## Full Arrival smoke
+
+**Result: FAILED (two functional gates).**
+
+- **Jump camera:** 73 samples; apex viewport `(0.48, 0.43, 4.10)`, focus Y range `-1.14` to `0.48`. The check reports Splat offscreen during part of the jump. A code review found the smoke teleports Splat back to spawn and starts the jump without waiting for the smoothed follow camera to settle or issuing the respawn snap event. This is a likely test-fixture false failure, not yet proof of a production camera defect.
+- **Optional Ribbon Bridge:** all 7 waypoints reached and final position remained on walkable ground/deck; 55% support samples, 22 plank-top samples, 5 settled frames, camera in frame for 40/40, unexpected Pinwheel updraft true, no warp. The open-land Pinwheel's trigger overlaps the bridge approach, so this is a real optional-route interaction problem to fix.
+- The staged run passed component collection, bridge crafting, Boing crafting/use, three Rattle relay hits, safe-ground King rescue, scoutship unlock, nine route reveal, and reload persistence. These are automated integration results, not player-led level acceptance.
+
+## Performance sample
+
+Focused Editor measurement during the 102-sample bridge segment: frame-time median 16.64 ms, p95 17.04 ms, max 17.71 ms. GC allocated per frame median 185,627 B, p95 357,495 B, max 926,613 B. Editor-only; no WebGL/reference-device acceptance.
+
+The disposable clone was stopped and closed gracefully. Only the main Unity Editor listener on port 7800 remained after cleanup.

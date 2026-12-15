@@ -1,0 +1,4 @@
+﻿using System.Linq;
+using UnityEngine;
+using SpaceAndCrafts.Cameras;
+var p=Object.FindObjectsByType<SplatMotor>().First();var input=p.GetComponent<SplatInputReader>();input.DebugSetMove(Vector2.zero);var cc=p.GetComponent<CharacterController>();cc.enabled=false;p.transform.SetPositionAndRotation(new Vector3(4f,0.25f,18f),Quaternion.identity);cc.enabled=true;p.HardResetState();Physics.SyncTransforms();var sp=Object.FindObjectsByType<ScrapSpitter>().First(s=>s.name=="ART_ScrapSpitter_0");var rig=Object.FindAnyObjectByType<PlatformingCameraRig>();var cam=Camera.main;return $"player={p.transform.position} input={input.Move} spitter={sp.transform.position} distance={(sp.transform.position-p.transform.position).magnitude:F1} camera={cam?.name} cameraPos={cam?.transform.position} cameraEuler={cam?.transform.eulerAngles} rig={rig?.name}";

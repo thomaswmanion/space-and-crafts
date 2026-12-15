@@ -11,7 +11,7 @@ namespace SpaceAndCrafts.Audio
     public sealed class ArrivalFjordAmbience : MonoBehaviour
     {
         private const int SampleRate = 22050;
-        private const int ClipLengthSeconds = 2;
+        private const int ClipLengthSeconds = 8;
         private const int ChannelCount = 2;
 
         [SerializeField, Range(0f, 0.25f)] private float targetVolume = 0.12f;
@@ -79,13 +79,18 @@ namespace SpaceAndCrafts.Audio
             _source.spatialBlend = 0f;
             _source.priority = 180;
             _source.volume = 0f;
+            // WebGL does not support streaming callback clips. Bake one short
+            // procedural loop up front so the ambience remains audible there.
+            var sampleCount = SampleRate * ClipLengthSeconds;
+            var samples = new float[sampleCount * ChannelCount];
+            FillSamples(samples);
             _clip = AudioClip.Create(
                 "Arrival_Fjord_Wind_And_Water",
-                SampleRate * ClipLengthSeconds,
+                sampleCount,
                 ChannelCount,
                 SampleRate,
-                true,
-                FillSamples);
+                false);
+            _clip.SetData(samples, 0);
             _source.clip = _clip;
             _source.Play();
             StartCoroutine(FadeIn());
@@ -125,6 +130,26 @@ namespace SpaceAndCrafts.Audio
             return (float)(windBand * gust * 0.18 + waterWash * swell * 0.035);
         }
 
+        private float _fade01;
+
+        private void OnEnable()
+        {
+            AudioPreferences.Changed += ApplyVolume;
+        }
+
+        private void OnDisable()
+        {
+            AudioPreferences.Changed -= ApplyVolume;
+        }
+
+        private void ApplyVolume()
+        {
+            if (_source != null)
+            {
+                _source.volume = targetVolume * _fade01 * AudioPreferences.EffectiveAmbientGain;
+            }
+        }
+
         private IEnumerator FadeIn()
         {
             var duration = Mathf.Max(0.1f, fadeInSeconds);
@@ -132,14 +157,13 @@ namespace SpaceAndCrafts.Audio
             while (elapsed < duration && _source != null)
             {
                 elapsed += Time.unscaledDeltaTime;
-                _source.volume = targetVolume * Mathf.Clamp01(elapsed / duration);
+                _fade01 = Mathf.Clamp01(elapsed / duration);
+                ApplyVolume();
                 yield return null;
             }
 
-            if (_source != null)
-            {
-                _source.volume = targetVolume;
-            }
+            _fade01 = 1f;
+            ApplyVolume();
         }
 
         private void OnDestroy()

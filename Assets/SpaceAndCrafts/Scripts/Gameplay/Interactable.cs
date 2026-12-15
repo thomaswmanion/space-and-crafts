@@ -12,6 +12,7 @@ namespace SpaceAndCrafts.Gameplay
         [SerializeField] private UnityEvent<GameObject> onInteracted;
 
         public virtual bool CanInteract => canInteract && isActiveAndEnabled;
+        public virtual string DisplayPrompt => "Interact";
 
         public virtual void Interact(GameObject interactor)
         {

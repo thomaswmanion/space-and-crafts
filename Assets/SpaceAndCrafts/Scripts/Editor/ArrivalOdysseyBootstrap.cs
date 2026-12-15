@@ -7,6 +7,7 @@ using SpaceAndCrafts.Audio;
 using SpaceAndCrafts.Core;
 using SpaceAndCrafts.Crafting;
 using SpaceAndCrafts.Gameplay;
+using SpaceAndCrafts.Player;
 using SpaceAndCrafts.UI;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -185,6 +186,7 @@ namespace SpaceAndCrafts.EditorTools
 
             var scene = EditorSceneManager.OpenScene(ArrivalScene, OpenSceneMode.Single);
             ApplyToOpenScene();
+            ArrivalGrayboxBootstrap.ApplyOpeningEncounterMiteSpacing();
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             AssetDatabase.SaveAssets();
@@ -195,19 +197,42 @@ namespace SpaceAndCrafts.EditorTools
             }
         }
 
+        [MenuItem("Space & Crafts/Repair Arrival Splat Ability HUD")]
+        public static void RepairSavedSplatAbilityHud()
+        {
+            var scene = EditorSceneManager.OpenScene(ArrivalScene, OpenSceneMode.Single);
+            var splat = GameObject.Find("Splat_TEMP");
+            if (!scene.IsValid() || splat == null)
+            {
+                throw new System.InvalidOperationException("Cannot repair Splat abilities: the saved Arrival scene or Splat_TEMP is missing.");
+            }
+
+            EnsureSplatAbilities(splat, Camera.main);
+            EditorUtility.SetDirty(splat);
+            EditorSceneManager.MarkSceneDirty(scene);
+            if (!EditorSceneManager.SaveScene(scene))
+            {
+                throw new System.InvalidOperationException("Arrival scene failed to save after the Splat ability HUD repair.");
+            }
+            AssetDatabase.SaveAssets();
+            Debug.Log("[ArrivalAbilityHud] Bound the saved Arrival Splat ability controller and field HUD.");
+            if (Application.isBatchMode) EditorApplication.Exit(0);
+        }
+
         /// <summary>Patch currently-open Arrival scene (also called from graybox bootstrap).</summary>
         public static void ApplyToOpenScene()
         {
+            var splat = GameObject.Find("Splat_TEMP");
+            EnsureSplatAbilities(splat, Camera.main);
+
             var systems = GameObject.Find("ArrivalSystems");
             if (systems == null)
             {
                 systems = new GameObject("ArrivalSystems");
             }
 
-            var quests = systems.GetComponent<WorldQuestDirector>() ?? systems.AddComponent<WorldQuestDirector>();
-            quests.Configure(BuildArrivalQuests());
-            var board = systems.GetComponent<QuestBoardHud>() ?? systems.AddComponent<QuestBoardHud>();
-            board.Bind(quests);
+            EnsureArrivalQuestData();
+            EnsureArrivalLandFirstBoingInteractions();
             _ = systems.GetComponent<EnemyCombatDirector>() ?? systems.AddComponent<EnemyCombatDirector>();
             _ = systems.GetComponent<SecretWonderRegistry>() ?? systems.AddComponent<SecretWonderRegistry>();
             _ = systems.GetComponent<CombatStartFlash>() ?? systems.AddComponent<CombatStartFlash>();
@@ -223,14 +248,213 @@ namespace SpaceAndCrafts.EditorTools
             EnsureSpitterPack();
         }
 
-        private static void EnsureSpitterPack()
+        /// <summary>
+        /// Reapplies the land-first Arrival quest definition to saved scenes as well
+        /// as fresh graybox builds. Crafting Boing is required before the Gulch
+        /// checkpoint; launching from it remains an optional route choice.
+        /// </summary>
+        public static void EnsureArrivalQuestData()
         {
-            if (GameObject.Find("ART_EncounterPack_Spitters") != null)
+            var systems = GameObject.Find("ArrivalSystems");
+            if (systems == null)
+            {
+                throw new System.InvalidOperationException("ArrivalSystems is missing; cannot author Arrival quest data.");
+            }
+
+            var quests = systems.GetComponent<WorldQuestDirector>() ?? systems.AddComponent<WorldQuestDirector>();
+            quests.Configure(BuildArrivalQuests());
+            var board = systems.GetComponent<QuestBoardHud>() ?? systems.AddComponent<QuestBoardHud>();
+            board.Bind(quests);
+            EditorUtility.SetDirty(quests);
+            EditorUtility.SetDirty(board);
+        }
+
+        /// <summary>Keep every Arrival Boing pad opt-in so the safe land trail stays playable.</summary>
+        public static void EnsureArrivalLandFirstBoingInteractions()
+        {
+            EnsurePowerCrystalOnSafeApproach();
+
+            var pads = Object.FindObjectsByType<BoingOMatic>(FindObjectsInactive.Include);
+            var updated = 0;
+            var trajectoryUpdated = 0;
+            foreach (var pad in pads)
+            {
+                if (pad == null || pad.gameObject.scene.path != ArrivalScene)
+                {
+                    continue;
+                }
+
+                pad.RequireInteractionToLaunch();
+                // The Gulch shortcut starts close enough to Rattle that its launch
+                // must still be descending as it crosses the relay height. The
+                // authored low arc passes below the relay volume. Use a moderate
+                // arc (below the first high-arc candidate) so Splat is descending
+                // through the enlarged exposed sphere as the pad crosses its depth.
+                // The land trail remains the supported fallback if the player misses.
+                if (pad.name == "TEMP_ART_GulchBoingOMatic")
+                {
+                    var serializedPad = new SerializedObject(pad);
+                    var direction = serializedPad.FindProperty("launchDirection");
+                    if (direction != null && direction.vector3Value != new Vector3(0f, 0.70f, 1f))
+                    {
+                        direction.vector3Value = new Vector3(0f, 0.70f, 1f);
+                        serializedPad.ApplyModifiedPropertiesWithoutUndo();
+                        trajectoryUpdated++;
+                    }
+                }
+
+                EditorUtility.SetDirty(pad);
+                updated++;
+            }
+
+            Debug.Log($"[ArrivalQuestAuthoring] Required Boing craft steps before Gulch traversal; set {updated} Arrival launch pads to deliberate interaction and tuned {trajectoryUpdated} Gulch relay arc(s).");
+        }
+
+        private static void EnsurePowerCrystalOnSafeApproach()
+        {
+            var crystal = GameObject.Find("TEMP_ART_Zone_JunkArchWorkshop/ART_Pickup_component_power_crystal");
+            if (crystal == null || crystal.scene.path != ArrivalScene)
             {
                 return;
             }
 
-            var pack = new GameObject("ART_EncounterPack_Spitters");
+            // The previous z=20 placement pulls a new player off the broad approach
+            // and down the creek bank when the 2/3-part wayfinder asks for W+D. Keep
+            // the pickup on the open meadow beside the main cobblestone lane instead.
+            // This remains several metres from both the Spring and dish, preserving
+            // the intended three-step gather loop rather than causing a chain pickup.
+            var target = new Vector3(2.3f, 0.8f, 15.3f);
+            var landscape = GameObject.Find("World1_OpenLandRoot/World1_OpenLandscape")
+                ?? GameObject.Find("World1_OpenLandscape");
+            var landscapeCollider = landscape != null
+                ? landscape.GetComponent<MeshCollider>()
+                : null;
+            var groundedByLandscape = false;
+            if (landscapeCollider != null
+                && landscapeCollider.Raycast(
+                    new Ray(new Vector3(target.x, 30f, target.z), Vector3.down),
+                    out var groundHit,
+                    60f))
+            {
+                // Preserve the pickup's existing 0.55 m visual offset above support.
+                target.y = groundHit.point.y + 0.55f;
+                groundedByLandscape = true;
+            }
+
+            if ((crystal.transform.position - target).sqrMagnitude < 0.0004f)
+            {
+                return;
+            }
+
+            crystal.transform.position = target;
+            EditorUtility.SetDirty(crystal.transform);
+            EditorUtility.SetDirty(crystal);
+            EditorSceneManager.MarkSceneDirty(crystal.scene);
+            Debug.Log($"[ArrivalQuestAuthoring] Moved Power Crystal to the broad approach at {target:F2}; landscape support raycast={(groundedByLandscape ? "passed" : "unavailable, used authored y=0.8 fallback")}");
+        }
+
+        [MenuItem("Space & Crafts/Repair Arrival Quest and Boing Route Authoring")]
+        public static void RepairArrivalQuestAndBoingRouteAuthoring()
+        {
+            var scene = EditorSceneManager.OpenScene(ArrivalScene, OpenSceneMode.Single);
+            if (!scene.IsValid())
+            {
+                throw new System.InvalidOperationException($"Failed to open Arrival scene for quest authoring repair: {ArrivalScene}");
+            }
+
+            EnsureArrivalQuestData();
+            EnsureArrivalLandFirstBoingInteractions();
+            EditorSceneManager.MarkSceneDirty(scene);
+            if (!EditorSceneManager.SaveScene(scene))
+            {
+                throw new System.InvalidOperationException("Failed to save repaired Arrival quest and Boing interaction authoring.");
+            }
+
+            Debug.Log("[ArrivalQuestAuthoring] Saved craft-before-Gulch quest with optional land/Boing routes and explicit Boing interaction.");
+            if (Application.isBatchMode) EditorApplication.Exit(0);
+        }
+
+        /// <summary>Keep the saved Arrival player wired to its production field abilities.</summary>
+        public static void EnsureSplatAbilities(GameObject splat, Camera aimCamera)
+        {
+            if (splat == null) return;
+
+            var abilities = splat.GetComponent<SplatAbilityController>();
+            if (abilities == null)
+            {
+                abilities = splat.AddComponent<SplatAbilityController>();
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+                    "Assets/SpaceAndCrafts/Prefabs/Characters/Splat_TEMP.prefab");
+                var prefabAbilities = prefab != null ? prefab.GetComponent<SplatAbilityController>() : null;
+                if (prefabAbilities != null) EditorUtility.CopySerialized(prefabAbilities, abilities);
+            }
+
+            var input = splat.GetComponent<SplatInputReader>();
+            var serialized = new SerializedObject(abilities);
+            serialized.FindProperty("input").objectReferenceValue = input;
+            if (aimCamera != null)
+                serialized.FindProperty("aimCamera").objectReferenceValue = aimCamera;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(abilities);
+
+            // Arrival's saved player may have been unpacked from an older prefab
+            // revision. Keep the production ability prompts and aim reticle present
+            // as well as the controller, and repair their serialized references.
+            var abilityHud = splat.GetComponent<SplatAbilityHud>();
+            if (abilityHud == null)
+            {
+                abilityHud = splat.AddComponent<SplatAbilityHud>();
+            }
+
+            var hudSerialized = new SerializedObject(abilityHud);
+            var hudAbilities = hudSerialized.FindProperty("abilities");
+            var hudInput = hudSerialized.FindProperty("input");
+            if (hudAbilities != null) hudAbilities.objectReferenceValue = abilities;
+            if (hudInput != null) hudInput.objectReferenceValue = input;
+            hudSerialized.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(abilityHud);
+        }
+
+        private static void EnsureSpitterPack()
+        {
+            var pack = GameObject.Find("ART_EncounterPack_Spitters");
+            if (pack != null)
+            {
+                // The earlier two-Spitter pack overlapped the first Mite lesson.
+                // Keep this introductory route to one Spitter; later campaign
+                // encounters can reintroduce packs after the player has learned
+                // to read a single craft telegraph.
+                var extraSpitter = pack.transform.Find("ART_ScrapSpitter_1");
+                if (extraSpitter != null)
+                {
+                    UnityEngine.Object.DestroyImmediate(extraSpitter.gameObject);
+                    EditorSceneManager.MarkSceneDirty(pack.scene);
+                }
+
+                var firstSpitter = pack.transform.Find("ART_ScrapSpitter_0")?.GetComponent<ScrapSpitter>();
+                var buildSite = GameObject.Find("ART_BuildSite");
+                if (firstSpitter != null && buildSite != null
+                    && Vector3.Distance(firstSpitter.transform.position, buildSite.transform.position) < 8.75f)
+                {
+                    // The 7 m notice radius overlaps the Workshop's 1.75 m
+                    // interaction reach at the old placement: the exact scene
+                    // centers are 7.85 m apart, so a player near the station's
+                    // approach edge can still enter combat while crafting. Move
+                    // the whole pack 2.5 m down the safe trail; this leaves the
+                    // nearest Spitter about 8.4 m away throughout that reach.
+                    pack.transform.position += Vector3.forward * 2.5f;
+                    var existingSpitters = pack.GetComponentsInChildren<ScrapSpitter>(true);
+                    for (var i = 0; i < existingSpitters.Length; i++)
+                    {
+                        if (existingSpitters[i] != null)
+                            existingSpitters[i].Configure(existingSpitters[i].transform.position);
+                    }
+                }
+                PositionIntroPencilPopper(firstSpitter);
+                return;
+            }
+
+            pack = new GameObject("ART_EncounterPack_Spitters");
             var world = GameObject.Find("TEMP_ART_ArrivalWorld");
             if (world != null)
             {
@@ -238,7 +462,7 @@ namespace SpaceAndCrafts.EditorTools
             }
 
             pack.transform.position = new Vector3(-6f, 1.5f, 20f);
-            for (var i = 0; i < 2; i++)
+            for (var i = 0; i < 1; i++)
             {
                 var go = OrganicMeshFactory.CreateMeshObject(
                     $"ART_ScrapSpitter_{i}",
@@ -265,6 +489,40 @@ namespace SpaceAndCrafts.EditorTools
                 var ai = go.AddComponent<ScrapSpitter>();
                 ai.Configure(go.transform.position);
             }
+
+            PositionIntroPencilPopper(
+                pack.transform.Find("ART_ScrapSpitter_0")?.GetComponent<ScrapSpitter>());
+        }
+
+        public static void FinalizeWorldSpaceEncounterPositions()
+        {
+            var spitter = GameObject.Find("ART_EncounterPack_Spitters/ART_ScrapSpitter_0")
+                ?.GetComponent<ScrapSpitter>();
+            if (spitter == null) return;
+
+            // The graybox generator applies the Arrival root scale after building
+            // its children. Reapply the authored gameplay-space location afterward
+            // so the Spitter stays on the later route instead of shrinking back
+            // into the Glade encounter.
+            PositionIntroPencilPopper(spitter);
+        }
+
+        private static void PositionIntroPencilPopper(ScrapSpitter firstSpitter)
+        {
+            if (firstSpitter == null) return;
+
+            // Keep the first Pencil Popper on supported, open meadow beside the
+            // approach. Its previous position brought the ordinary route within
+            // 4.26 m, too close for the intended 5–7 m tell observation window.
+            // Move it slightly farther west and up-route, before the creek bunting
+            // crossing, so the main trail stays clear and the tell has room to read.
+            var introPosition = new Vector3(-5.3f, 0.65f, 25f);
+            if ((firstSpitter.transform.position - introPosition).sqrMagnitude < 0.0025f)
+                return;
+
+            firstSpitter.Configure(introPosition);
+            EditorUtility.SetDirty(firstSpitter.gameObject);
+            EditorSceneManager.MarkSceneDirty(firstSpitter.gameObject.scene);
         }
 
         private static void EnsureEasterEgg()
@@ -330,22 +588,15 @@ namespace SpaceAndCrafts.EditorTools
                         },
                         new QuestStep
                         {
-                            kind = QuestStepKind.UseInvention,
-                            label = "Use your Boing-O-Matic to launch",
-                            targetId = "boing_o_matic",
-                            requiredCount = 1
-                        },
-                        new QuestStep
-                        {
                             kind = QuestStepKind.ReachCheckpoint,
-                            label = "Reach the high Rainbow path",
+                            label = "Cross the Gulch by trail or Boing-O-Matic",
                             targetId = "Checkpoint_GulchFar",
                             requiredCount = 1
                         },
                         new QuestStep
                         {
                             kind = QuestStepKind.DefeatBoss,
-                            label = "Boing Rattle's exposed relay",
+                            label = "Jump-stomp Rattle's exposed relay",
                             requiredCount = 1
                         }
                     }
@@ -427,6 +678,7 @@ namespace SpaceAndCrafts.EditorTools
                         "discovery_badge_secret_nook"
                     },
                     launchSpeedOverride = 34f,
+                    launchDirectionOverride = new Vector3(-0.04f, 1.5f, 1f),
                     launchToast = "TURBO BOING!",
                     accentTint = new Color(1f, 0.55f, 0.2f, 1f)
                 }

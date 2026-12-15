@@ -1,12 +1,14 @@
 using SpaceAndCrafts.Player;
 using SpaceAndCrafts.UI;
+using SpaceAndCrafts.VFX;
 using UnityEngine;
 using UnityEngine.Events;
 
 namespace SpaceAndCrafts.AI
 {
     /// <summary>
-    /// High perch / crystal the player must Boing into. Raises hit event for the boss.
+    /// Exposed relay hitbox. Ordinary airborne contact is accepted; crafted launches
+    /// provide extra height and timing margin. Raises the hit event for the boss.
     /// </summary>
     [RequireComponent(typeof(Collider))]
     public sealed class BossWeakPoint : MonoBehaviour
@@ -15,27 +17,55 @@ namespace SpaceAndCrafts.AI
         [SerializeField] private GameObject visualRoot;
         [SerializeField] private float pulseSpeed = 8f;
         [SerializeField] private float pulseScale = 0.18f;
-        [SerializeField] private float launchHintCooldown = 2f;
         [SerializeField, Min(1f)] private float exposedVisualScale = 2f;
+        [SerializeField, Min(1f)] private float exposedColliderScale = 1.9f;
+        [SerializeField, Min(1f)] private float maxExposedVisualScale = 1.3f;
+        [SerializeField, Range(0f, 1f)] private float exposedEmissionMultiplier = 0.35f;
 
         public bool IsExposed { get; private set; }
 
         private Vector3 _restScale = Vector3.one;
         private SphereCollider _sphereCollider;
         private float _restColliderRadius;
-        private float _nextLaunchHintTime;
+        private float _restColliderWorldScale = 1f;
+        private bool _visualScaleAffectsCollider;
+        private Renderer[] _visualRenderers;
+        private MaterialPropertyBlock[] _restPropertyBlocks;
+        private MaterialPropertyBlock _propertyBlock;
+        private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
 
         private void Awake()
         {
+            // Unity objects such as MaterialPropertyBlock must be constructed
+            // after MonoBehaviour deserialization, not in an instance initializer.
+            _propertyBlock = new MaterialPropertyBlock();
+
+            var contact = GetComponent<Collider>();
+            if (contact != null)
+            {
+                contact.isTrigger = true;
+                KinematicTriggerBody.EnsureFor(contact);
+            }
+
             if (visualRoot != null)
             {
                 _restScale = visualRoot.transform.localScale;
+                _visualRenderers = visualRoot.GetComponentsInChildren<Renderer>(true);
+                _restPropertyBlocks = new MaterialPropertyBlock[_visualRenderers.Length];
+                for (var i = 0; i < _visualRenderers.Length; i++)
+                {
+                    _restPropertyBlocks[i] = new MaterialPropertyBlock();
+                    _visualRenderers[i].GetPropertyBlock(_restPropertyBlocks[i]);
+                }
             }
 
             _sphereCollider = GetComponent<SphereCollider>();
             if (_sphereCollider != null)
             {
                 _restColliderRadius = _sphereCollider.radius;
+                _restColliderWorldScale = MaxAbsComponent(transform.lossyScale);
+                _visualScaleAffectsCollider = visualRoot != null
+                    && (visualRoot.transform == transform || transform.IsChildOf(visualRoot.transform));
             }
 
             SetExposed(false);
@@ -49,35 +79,40 @@ namespace SpaceAndCrafts.AI
             }
 
             var pulse = 1f + Mathf.Sin(Time.time * pulseSpeed) * pulseScale;
-            visualRoot.transform.localScale = _restScale * Mathf.Max(1f, exposedVisualScale) * pulse;
+            visualRoot.transform.localScale = _restScale * EffectiveVisualScale * pulse;
+            if (_visualScaleAffectsCollider)
+            {
+                // Some scenes place the renderer and trigger on the same object.
+                // Keep the decorative pulse from making the strike target grow
+                // and shrink with the mesh.
+                RefreshColliderRadius(Mathf.Max(1f, exposedColliderScale));
+            }
         }
 
         public void SetExposed(bool exposed)
         {
             IsExposed = exposed;
-            var sizeScale = exposed ? Mathf.Max(1f, exposedVisualScale) : 1f;
+            var colliderScale = exposed ? Mathf.Max(1f, exposedColliderScale) : 1f;
             if (visualRoot != null)
             {
                 visualRoot.SetActive(exposed);
-                var renderers = visualRoot.GetComponentsInChildren<Renderer>(true);
-                for (var i = 0; i < renderers.Length; i++)
+                for (var i = 0; i < _visualRenderers.Length; i++)
                 {
                     // The Arrival scene keeps the relay renderer disabled while
                     // dormant. Activating its GameObject alone leaves the hit
                     // target invisible during the promised punish window.
-                    if (renderers[i] != null)
-                        renderers[i].enabled = exposed;
+                    var renderer = _visualRenderers[i];
+                    if (renderer != null)
+                    {
+                        renderer.enabled = exposed;
+                        ApplyExposureEmission(renderer, i, exposed);
+                    }
                 }
 
-                visualRoot.transform.localScale = _restScale * sizeScale;
-                // Let the strike zone grow with the visible crystal during its
-                // brief exposure window. The dormant collider stays disabled.
+                visualRoot.transform.localScale = _restScale * (exposed ? EffectiveVisualScale : 1f);
             }
 
-            if (_sphereCollider != null)
-            {
-                _sphereCollider.radius = _restColliderRadius * sizeScale;
-            }
+            RefreshColliderRadius(colliderScale);
 
             var col = GetComponent<Collider>();
             if (col != null)
@@ -86,7 +121,93 @@ namespace SpaceAndCrafts.AI
             }
         }
 
+        private float EffectiveVisualScale => Mathf.Min(
+            Mathf.Max(1f, exposedVisualScale),
+            Mathf.Max(1f, maxExposedVisualScale));
+
+        private void RefreshColliderRadius(float worldScaleMultiplier)
+        {
+            if (_sphereCollider == null || _restColliderRadius <= 0f)
+                return;
+
+            var currentWorldScale = MaxAbsComponent(transform.lossyScale);
+            if (currentWorldScale <= 0.0001f)
+                return;
+
+            // SphereCollider.radius is local-space. Preserve the authored
+            // world-space strike radius, then apply only the configured hitbox
+            // multiplier. Do not multiply by exposedVisualScale as well: visual
+            // sizing and strike sizing are independent knobs.
+            var desiredWorldRadius = _restColliderRadius * _restColliderWorldScale
+                * Mathf.Max(1f, worldScaleMultiplier);
+            _sphereCollider.radius = desiredWorldRadius / currentWorldScale;
+        }
+
+        private static float MaxAbsComponent(Vector3 value)
+        {
+            return Mathf.Max(Mathf.Abs(value.x), Mathf.Abs(value.y), Mathf.Abs(value.z));
+        }
+
+        private void ApplyExposureEmission(Renderer renderer, int rendererIndex, bool exposed)
+        {
+            // Sentinel/scene shutdown can disable this component while a visual
+            // child is being torn down. A missing renderer cache must not prevent
+            // the boss from resetting its collider and phase state.
+            if (renderer == null || _propertyBlock == null || _restPropertyBlocks == null
+                || rendererIndex < 0 || rendererIndex >= _restPropertyBlocks.Length)
+            {
+                return;
+            }
+
+            var restPropertyBlock = _restPropertyBlocks[rendererIndex];
+            if (restPropertyBlock == null)
+            {
+                return;
+            }
+
+            // Start from the authored block each time so repeated exposure windows
+            // never compound the dimming. Only this relay renderer is affected;
+            // shared boss/guard materials remain untouched.
+            renderer.SetPropertyBlock(restPropertyBlock);
+            if (!exposed)
+                return;
+
+            renderer.GetPropertyBlock(_propertyBlock);
+            var materials = renderer.sharedMaterials;
+            for (var i = 0; i < materials.Length; i++)
+            {
+                var material = materials[i];
+                if (material == null || !material.HasProperty(EmissionColorId))
+                    continue;
+
+                var authoredEmission = _propertyBlock.HasColor(EmissionColorId)
+                    ? _propertyBlock.GetColor(EmissionColorId)
+                    : material.GetColor(EmissionColorId);
+                // Keep the relay's cyan surface doing most of the visual work.
+                // The scene override is intentionally capped here because the
+                // authored HDR emission still blooms white at 0.35 in the exposed
+                // window, washing out the relay's color identity.
+                var readableEmissionMultiplier = Mathf.Min(exposedEmissionMultiplier, 0.2f);
+                _propertyBlock.SetColor(EmissionColorId, authoredEmission * readableEmissionMultiplier);
+                break;
+            }
+
+            renderer.SetPropertyBlock(_propertyBlock);
+        }
+
         private void OnTriggerEnter(Collider other)
+        {
+            TryAcceptStomp(other);
+        }
+
+        private void OnTriggerStay(Collider other)
+        {
+            // If Splat enters the relay volume while rising, stay callbacks let
+            // the same jump connect once he turns into a real descending stomp.
+            TryAcceptStomp(other);
+        }
+
+        private void TryAcceptStomp(Collider other)
         {
             if (!IsExposed)
             {
@@ -99,24 +220,17 @@ namespace SpaceAndCrafts.AI
                 return;
             }
 
-            // A regular jump or fall shouldn't count as the invention exam; require a
-            // recent launch specifically issued by the crafted traversal tool.
-            if (motor.IsGrounded)
+            // Keep the encounter playable from the land route: a descending
+            // jump-stomp can hit the exposed relay. The crafted Boing shortcut
+            // remains useful for reaching the weak point with extra height and
+            // timing margin. Rising contacts do not consume the opening.
+            var descending = !motor.IsGrounded && motor.VerticalVelocity < -0.1f;
+            if (!descending && !motor.IsGroundPounding)
             {
                 return;
             }
 
-            if (!motor.WasRecentlyLaunchedByCraftedInvention)
-            {
-                if (Time.time >= _nextLaunchHintTime)
-                {
-                    GameplayFeedback.Toast("Rattle's relay needs a Boing-O-Matic launch!", 1.8f);
-                    _nextLaunchHintTime = Time.time + Mathf.Max(0.25f, launchHintCooldown);
-                }
-
-                return;
-            }
-
+            motor.ApplyStompBounce(2.6f, false);
             hit?.Invoke();
             SetExposed(false);
         }

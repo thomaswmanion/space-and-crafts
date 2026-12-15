@@ -95,6 +95,7 @@ namespace SpaceAndCrafts.EditorTools
                 visual.name = visualName;
                 visual.SetActive(true);
                 visual.transform.localRotation = Quaternion.identity;
+                SplatBackwardCapBillProduction.AttachToMeshyVisual(visual.transform);
 
                 var animator = visual.GetComponent<Animator>() ?? visual.GetComponentInChildren<Animator>(true);
                 if (animator == null) throw new InvalidOperationException("Iter1856 prefab does not contain an Animator.");

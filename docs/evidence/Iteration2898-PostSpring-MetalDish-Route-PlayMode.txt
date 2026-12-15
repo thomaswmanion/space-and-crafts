@@ -1,0 +1,30 @@
+Iteration 2898 — post-Spring waypoint runtime probe
+Date: 2026-12-13 America/Chicago
+Editor: Unity 6.5 (6000.5.4f1), connected main Editor on port 7800
+Scene: RainbowWorld_Arrival, isolated Play Mode session
+
+Start state from Editor script evaluation:
+- Splat: (0.00, 0.29, -1.08), grounded
+- Spring: (1.08, 0.81, 10.80)
+- Inventory: empty
+- SideTrails HUD text: "Spring ahead W 11.9m"
+
+Action and result:
+- Used the existing test-only SplatInputReader.DebugSetMove(Vector2.up), then set it to zero.
+- Inventory after movement included `component_spring`.
+- The Spring pickup was no longer in the scene.
+- ArrivalObjectiveCoach SideTrails text changed to "Metal dish back S 50.9m".
+- Player query after the action: (4.13, -2.29, 61.33), planar speed 8.18 m/s, grounded=false.
+- Objective title remained "Find the parts for Boing-O-Matic."
+- The screenshot [Iteration2898-PostSpring-MetalDish-Route-PlayMode.png](Iteration2898-PostSpring-MetalDish-Route-PlayMode.png) shows the 1/3 counter and Spring acquisition toast, but the player is in unsupported terrain and the metal-dish hint is not visible in that captured frame.
+
+Conclusion and limits:
+- **Pass:** the runtime inventory event and waypoint HUD logic advance in order from Spring to Metal Dish in the current compiled Editor session.
+- **Not accepted:** this synthetic movement probe is not ordinary player-input or route-feel evidence. Its hold duration was not bounded by runtime instrumentation; Splat traveled past the pickup and fell below the supported path. It does not establish whether ordinary movement/input or level support is defective. Keep route traversal open; do not repeat this input harness until its game-time duration and per-step support are measured inside the running game.
+- Isolated Play Mode was stopped afterward. Editor is stopped in Edit Mode; Unity service port 7800 is the only connected project service.
+
+Bounded-route follow-up in the same iteration:
+- Fresh isolated preview start: Splat `(0.00, 0.29, -1.08)`, Spring `(1.08, 0.79, 10.80)`, 0/3; hint `Spring ahead W 11.9m`.
+- Direction vector computed toward Spring and applied through `DebugSetMove` for a 1.4 s orchestration timer; sample afterward: Splat `(5.28, 0.30, 11.34)`, grounded and walkable, inventory still empty; hint changed to `Spring left A 3.3m`. [Capture](Iteration2898-Bounded-Spring-Approach.png).
+- A short follow-up `Vector2.left` pulse did not collect Spring; resulting sample was `(-8.15, 0.45, 18.46)`, grounded and walkable, inventory empty; hint `Spring back-right S+D 11.1m`. Because Editor command latency and movement hold duration were not recorded inside the game, this is not reliable keyboard mapping or player-feel evidence. No further same-gate input retries were made.
+- Conclusion remains limited to the Spring→Metal Dish objective-order pass. Player-controlled Spring pickup and full supported-route traversal remain unaccepted. Switch the next work block to a different player-facing vertical-slice implementation; revisit route traversal only with a game-timed input driver. The isolated Play Mode was stopped; service/port state remains as above.

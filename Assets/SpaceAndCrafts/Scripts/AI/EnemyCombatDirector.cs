@@ -1,5 +1,6 @@
 using SpaceAndCrafts.Audio;
 using SpaceAndCrafts.Core;
+using System.Collections.Generic;
 using Unity.Profiling;
 using UnityEngine;
 
@@ -14,6 +15,7 @@ namespace SpaceAndCrafts.AI
         [SerializeField] private float releaseHoldSeconds = 1.4f;
 
         private int _aggroCount;
+        private readonly HashSet<EntityId> _aggroSources = new();
         private float _releaseAt = -1f;
         private bool _inCombat;
         private WorldMusicDirector _music;
@@ -52,7 +54,10 @@ namespace SpaceAndCrafts.AI
 
         public void NotifyAggroEnter(Object source)
         {
-            _aggroCount++;
+            // Callbacks can overlap during defeat/disable teardown. Count each
+            // craft once so one enemy cannot end another enemy's combat music.
+            if (source == null || !_aggroSources.Add(source.GetEntityId())) return;
+            _aggroCount = _aggroSources.Count;
             _releaseAt = -1f;
             if (!_inCombat)
             {
@@ -65,7 +70,8 @@ namespace SpaceAndCrafts.AI
 
         public void NotifyAggroExit(Object source)
         {
-            _aggroCount = Mathf.Max(0, _aggroCount - 1);
+            if (source == null || !_aggroSources.Remove(source.GetEntityId())) return;
+            _aggroCount = _aggroSources.Count;
             if (_aggroCount <= 0)
             {
                 _releaseAt = Time.time + releaseHoldSeconds;
@@ -79,10 +85,7 @@ namespace SpaceAndCrafts.AI
 
         public void NotifyEnemyDefeated(Object source)
         {
-            if (_aggroCount > 0)
-            {
-                NotifyAggroExit(source);
-            }
+            NotifyAggroExit(source);
         }
 
         private void EndCombat()

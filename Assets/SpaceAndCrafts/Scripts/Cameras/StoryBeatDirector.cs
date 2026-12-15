@@ -27,7 +27,7 @@ namespace SpaceAndCrafts.Cameras
             return go.AddComponent<StoryBeatDirector>();
         }
 
-        public void PlayLookAt(Transform target, float holdSeconds = -1f)
+        public void PlayLookAt(Transform target, float holdSeconds = -1f, float pitchDegrees = 15f)
         {
             if (target == null)
             {
@@ -39,21 +39,27 @@ namespace SpaceAndCrafts.Cameras
                 StopCoroutine(_running);
             }
 
-            _running = StartCoroutine(LookRoutine(target, holdSeconds > 0f ? holdSeconds : defaultHold));
+            _running = StartCoroutine(LookRoutine(target, holdSeconds > 0f ? holdSeconds : defaultHold, pitchDegrees));
         }
 
-        private IEnumerator LookRoutine(Transform target, float hold)
+        private IEnumerator LookRoutine(Transform target, float hold, float pitchDegrees)
         {
             var rig = FindAnyObjectByType<PlatformingCameraRig>();
             if (rig != null)
             {
-                // Soft punch + brief framing nudge sells the beat without Timeline.
+                // Route through PlatformingCameraRig so LateUpdate never fights the beat
+                // and player look input can always reclaim control smoothly.
                 rig.Punch(0.05f);
+                rig.GuideLookAt(target.position + Vector3.up * 0.8f, hold + easeSeconds * 0.5f, pitchDegrees);
+                yield return new WaitForSeconds(hold + easeSeconds * 0.5f);
+                _running = null;
+                yield break;
             }
 
             var cam = Camera.main;
             if (cam == null)
             {
+                _running = null;
                 yield break;
             }
 

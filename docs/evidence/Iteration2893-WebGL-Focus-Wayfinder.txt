@@ -1,0 +1,13 @@
+Iteration 2893 — WebGL focus / Arrival wayfinder evidence
+Date: 2026-12-13 (America/Chicago)
+
+Changed test driver: `tools/webgl-held-input.mjs` adds an explicit `focus` command. It calls `Page.bringToFront`, focuses `#unity-canvas` with `preventScroll`, and reports whether the canvas is the active element. It does not click or move the mouse; it is not run automatically at startup so title/save/story navigation stays deliberate.
+
+Verification:
+- `node --check tools/webgl-held-input.mjs` exited 0.
+- Ran `Builds/Iteration2892-Gulch-Boing-Relay-WebGL` in isolated Chrome. `focus` returned `Unity canvas focused`; keyboard Enter continued the saved slot into Arrival; a Space hold displayed the Splat jump cue.
+- After explicit focus, a 1.2 s W hold left the visible Spring waypoint at 11.9 m. No player world transform or displacement was captured, so this does not prove movement or a WebGL wayfinder defect.
+- Separate live Editor Play Mode check used the production SplatMotor and the existing SplatInputReader debug override: position changed 9.92 m over 1.2 s; the same waypoint changed from 11.9 m to 2.2 m and from ahead to ahead-right. This is synthetic-input Editor evidence, not human input acceptance.
+- Browser and preview exited; port 49435 is clear. Unity Editor was restored to stopped Edit Mode, Auto Tick off, Run In Background off.
+
+Limits: no gameplay code or score changed; no new build was required because only the test driver changed. Next pass is the player-action pickup gate in TODO, not another distance-only probe.

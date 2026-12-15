@@ -19,19 +19,51 @@ namespace SpaceAndCrafts.EditorTools
 {
     /// <summary>
     /// Grayboxes RainbowWorld_Arrival to the ARRIVAL_PLAN beat sheet.
-    /// TEMP ART only — not finished visuals.
+    /// TEMP ART only â€” not finished visuals.
     /// </summary>
     public static class ArrivalGrayboxBootstrap
     {
         private const string ScenePath = "Assets/SpaceAndCrafts/Scenes/RainbowWorld/RainbowWorld_Arrival.unity";
         private const string PrefabPath = "Assets/SpaceAndCrafts/Prefabs/Characters/Splat_TEMP.prefab";
         private const string DataPath = "Assets/SpaceAndCrafts/ScriptableObjects";
+        private const string ArrivalCameraSettingsPath = "Assets/SpaceAndCrafts/ScriptableObjects/CameraSettings_RainbowKingdom.asset";
         private const string CollectiblePath = "Assets/SpaceAndCrafts/ScriptableObjects/Collectibles";
         private const string MatPath = "Assets/SpaceAndCrafts/Materials/TempArt";
+        private const float ArrivalWorldScale = 0.60f;
         private const float ArrivalFallRecoverySpan = ArrivalFjordBackdrop.FjordCatchSpan;
         private const float CheckpointRingRadius = 0.70f;
         private const float CheckpointRingTube = 0.016f;
         private static readonly Color CheckpointRingColor = new(0.46f, 0.38f, 0.62f);
+
+        private static CameraSettings LoadArrivalCameraSettings()
+        {
+            var settings = AssetDatabase.LoadAssetAtPath<CameraSettings>(ArrivalCameraSettingsPath);
+            if (settings != null)
+            {
+                return settings;
+            }
+
+            var sharedPath = $"{DataPath}/CameraSettings.asset";
+            if (AssetDatabase.LoadAssetAtPath<CameraSettings>(sharedPath) == null
+                || !AssetDatabase.CopyAsset(sharedPath, ArrivalCameraSettingsPath))
+            {
+                throw new System.InvalidOperationException("Could not create Rainbow Kingdom's camera settings asset.");
+            }
+
+            AssetDatabase.Refresh();
+            settings = AssetDatabase.LoadAssetAtPath<CameraSettings>(ArrivalCameraSettingsPath);
+            if (settings == null)
+            {
+                throw new System.InvalidOperationException("Rainbow Kingdom's camera settings asset failed to load after copying.");
+            }
+
+            // Keep the starfield/route sightline from the Level 1 Game-view A/B
+            // without changing the shared camera baseline used by other kingdoms.
+            settings.FocusHeight = 1.10f;
+            EditorUtility.SetDirty(settings);
+            AssetDatabase.SaveAssets();
+            return settings;
+        }
 
         [MenuItem("Space & Crafts/Refresh Splat Visual in Saved Arrival")]
         public static void RefreshSplatVisualInSavedArrival()
@@ -113,7 +145,7 @@ namespace SpaceAndCrafts.EditorTools
             PlaygroundSceneBootstrap.Bootstrap();
 
             var motorSettings = AssetDatabase.LoadAssetAtPath<SplatMotorSettings>($"{DataPath}/SplatMotorSettings.asset");
-            var cameraSettings = AssetDatabase.LoadAssetAtPath<CameraSettings>($"{DataPath}/CameraSettings.asset");
+            var cameraSettings = LoadArrivalCameraSettings();
             // Refresh via CreateCollectible so pickup refs serialize reliably (LoadAssetAtPath left null defs in scene).
             var spring = CreateCollectible(
                 "component_spring",
@@ -128,7 +160,7 @@ namespace SpaceAndCrafts.EditorTools
             var crystal = CreateCollectible(
                 "component_power_crystal",
                 "Power Crystal",
-                "Humming scrap crystal — the spark for inventions.",
+                "Humming scrap crystal â€” the spark for inventions.",
                 CollectibleCategory.Component);
             var primaryMaterial = CreateCollectible(
                 "material_rainbow_goo",
@@ -142,7 +174,7 @@ namespace SpaceAndCrafts.EditorTools
                 CollectibleCategory.DiscoveryBadge);
             var splatPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
             AssetDatabase.SaveAssets();
-            // Re-load after SaveAssets — in-memory CreateAsset refs can go fake-null in batchmode.
+            // Re-load after SaveAssets â€” in-memory CreateAsset refs can go fake-null in batchmode.
             spring = AssetDatabase.LoadAssetAtPath<CollectibleDefinition>($"{CollectiblePath}/component_spring.asset");
             dish = AssetDatabase.LoadAssetAtPath<CollectibleDefinition>($"{CollectiblePath}/component_metal_dish.asset");
             crystal = AssetDatabase.LoadAssetAtPath<CollectibleDefinition>($"{CollectiblePath}/component_power_crystal.asset");
@@ -161,7 +193,7 @@ namespace SpaceAndCrafts.EditorTools
             ApplyAtmosphere();
             EnsureSceneInBuildSettings(ScenePath);
 
-            // OpenScene can invalidate previously loaded SO refs in batchmode — reload again.
+            // OpenScene can invalidate previously loaded SO refs in batchmode â€” reload again.
             spring = AssetDatabase.LoadAssetAtPath<CollectibleDefinition>($"{CollectiblePath}/component_spring.asset");
             dish = AssetDatabase.LoadAssetAtPath<CollectibleDefinition>($"{CollectiblePath}/component_metal_dish.asset");
             crystal = AssetDatabase.LoadAssetAtPath<CollectibleDefinition>($"{CollectiblePath}/component_power_crystal.asset");
@@ -178,7 +210,7 @@ namespace SpaceAndCrafts.EditorTools
             // Zones along +Z with gateway silhouette always visible ahead.
             CreateArrivalShelf(world.transform);
             CreatePaintfallGlade(world.transform, spring, primaryMaterial);
-            CreateJunkArchWorkshop(world.transform, dish, crystal);
+            CreateJunkArchWorkshop(world.transform, crystal, dish);
             CreateLaunchGulch(world.transform);
             CreateSecretNook(world.transform, badge);
             CreateGatewayTerrace(world.transform);
@@ -196,11 +228,19 @@ namespace SpaceAndCrafts.EditorTools
             var questHud = systems.AddComponent<QuestBoardHud>();
             systems.AddComponent<EnemyCombatDirector>();
             systems.AddComponent<SecretWonderRegistry>();
+            systems.AddComponent<CraftObjectiveBeacons>();
             var reveal = systems.AddComponent<GatewayRevealPresenter>();
             var vista = systems.AddComponent<GatewayCompleteVista>();
             systems.AddComponent<ArrivalOpeningVista>();
             systems.AddComponent<CraftAdmireBeat>();
             var revealSo = new SerializedObject(reveal);
+            var worldCatalog = AssetDatabase.LoadAssetAtPath<WorldCatalog>(
+                "Assets/SpaceAndCrafts/ScriptableObjects/Worlds/WorldCatalog.asset");
+            if (worldCatalog == null)
+            {
+                throw new System.InvalidOperationException("WorldCatalog asset is missing; Arrival's nine-road reveal cannot be wired.");
+            }
+            revealSo.FindProperty("worldCatalog").objectReferenceValue = worldCatalog;
             var arr = revealSo.FindProperty("dormantGatewayRenderers");
             arr.arraySize = dormantRenderers.Count;
             for (var i = 0; i < dormantRenderers.Count; i++)
@@ -221,7 +261,6 @@ namespace SpaceAndCrafts.EditorTools
 
             EnsureSplatCommercialPresentation(splat);
             SpaceAndCrafts.Audio.WorldMusicDirector.Ensure(1);
-            SpaceAndCrafts.Core.PerformanceBudgetGate.Ensure();
 
             var cameraRig = CreateCameraRig(splat.transform, cameraSettings, splat.GetComponent<SplatInputReader>());
             WirePlayer(splat, cameraRig, motorSettings, cameraSettings);
@@ -237,7 +276,7 @@ namespace SpaceAndCrafts.EditorTools
             banner.transform.SetParent(world.transform, false);
             banner.transform.position = new Vector3(0f, 4.5f, 8f);
             var bannerComp = banner.AddComponent<TempArtBanner>();
-            bannerComp.SetLabel("TEMP ART — Arrival graybox");
+            bannerComp.SetLabel("TEMP ART â€” Arrival graybox");
 
             // Build site inventory wiring after splat exists.
             var buildSite = Object.FindAnyObjectByType<BuildSite>();
@@ -257,6 +296,14 @@ namespace SpaceAndCrafts.EditorTools
             ArrivalOdysseyBootstrap.ApplyToOpenScene();
             questHud.Bind(questDirector);
 
+            // Match the saved Level 1 layout: the world root and opening three
+            // route zones are intentionally scaled to preserve the broad-land
+            // composition already reviewed in the active scene.
+            world.transform.localScale = Vector3.one * ArrivalWorldScale;
+            CreateOptionalLandSideMite(world.transform);
+            ApplyOpeningEncounterMiteSpacing();
+            ArrivalOdysseyBootstrap.FinalizeWorldSpaceEncounterPositions();
+
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             AssetDatabase.SaveAssets();
@@ -265,6 +312,153 @@ namespace SpaceAndCrafts.EditorTools
             {
                 EditorApplication.Exit(0);
             }
+        }
+
+        [MenuItem("Space & Crafts/Repair Arrival Required Part Side Spurs")]
+        public static void RepairArrivalRequiredPartSideSpurs()
+        {
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            var glade = GameObject.Find("TEMP_ART_Zone_PaintfallGlade")?.transform;
+            var workshop = GameObject.Find("TEMP_ART_Zone_JunkArchWorkshop")?.transform;
+            if (!scene.IsValid() || glade == null || workshop == null)
+            {
+                throw new System.InvalidOperationException("Cannot repair Arrival side finds: Glade or Workshop is missing.");
+            }
+
+            CollectiblePickup dish = null;
+            CollectiblePickup crystal = null;
+            foreach (var pickup in Object.FindObjectsByType<CollectiblePickup>(FindObjectsInactive.Include))
+            {
+                // Meshy showcase objects can carry a disabled pickup component and share the
+                // same definition as the real gameplay pickup. Keep repairs aligned with the
+                // validator and move only active, enabled pickups that a player can collect.
+                if (pickup == null || pickup.Definition == null || !pickup.enabled || !pickup.gameObject.activeInHierarchy) continue;
+                if (pickup.Definition.Id == "component_metal_dish") dish = pickup;
+                else if (pickup.Definition.Id == "component_power_crystal") crystal = pickup;
+            }
+
+            if (dish == null || crystal == null)
+            {
+                throw new System.InvalidOperationException("Cannot repair Arrival side finds: metal dish or power crystal pickup is missing.");
+            }
+
+            Undo.SetTransformParent(dish.transform, glade, "Move metal dish to west Glade spur");
+            dish.transform.localPosition = new Vector3(-6.5f, 0.7f, 0f);
+            Undo.SetTransformParent(crystal.transform, workshop, "Move power crystal to east Workshop spur");
+            crystal.transform.localPosition = new Vector3(6.5f, 1f, -1f);
+            EditorUtility.SetDirty(dish);
+            EditorUtility.SetDirty(crystal);
+            EditorSceneManager.MarkSceneDirty(scene);
+            if (!EditorSceneManager.SaveScene(scene))
+            {
+                throw new System.InvalidOperationException("Arrival scene failed to save after side-find repair.");
+            }
+
+            AssetDatabase.SaveAssets();
+            Debug.Log("[ArrivalSideSpurs] Active metal dish placed in west Glade at local X -6.5; active power crystal placed in east Workshop at local X +6.5.");
+            if (Application.isBatchMode) EditorApplication.Exit(0);
+        }
+
+        [MenuItem("Space & Crafts/Repair Arrival Gateway Catalog Reference")]
+        [MenuItem("Space & Crafts/Repair Arrival Craft Objective Beacons")]
+        public static void RepairArrivalCraftObjectiveBeacons()
+        {
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            if (!scene.IsValid())
+            {
+                throw new System.InvalidOperationException("Cannot repair Arrival craft beacons: scene is invalid.");
+            }
+
+            var beaconService = Object.FindAnyObjectByType<CraftObjectiveBeacons>(FindObjectsInactive.Include);
+            if (beaconService == null)
+            {
+                var systems = GameObject.Find("ArrivalSystems");
+                if (systems == null)
+                {
+                    throw new System.InvalidOperationException("Cannot repair Arrival craft beacons: ArrivalSystems is missing.");
+                }
+
+                beaconService = Undo.AddComponent<CraftObjectiveBeacons>(systems);
+                Debug.Log("[ArrivalCraftBeacons] Added CraftObjectiveBeacons to saved ArrivalSystems.");
+            }
+
+            EditorUtility.SetDirty(beaconService);
+            EditorSceneManager.MarkSceneDirty(scene);
+            if (!EditorSceneManager.SaveScene(scene))
+            {
+                throw new System.InvalidOperationException("Arrival scene failed to save after craft beacon repair.");
+            }
+
+            AssetDatabase.SaveAssets();
+            if (Application.isBatchMode) EditorApplication.Exit(0);
+        }
+
+        [MenuItem("Space & Crafts/Repair Arrival Slice Acceptance Wiring")]
+        public static void RepairArrivalSliceAcceptanceWiring()
+        {
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            if (!scene.IsValid())
+            {
+                throw new System.InvalidOperationException("Cannot repair Arrival slice wiring: scene is invalid.");
+            }
+
+            var splat = GameObject.Find("Splat_TEMP");
+            var abilities = splat != null ? splat.GetComponent<SplatAbilityController>() : null;
+            var input = splat != null ? splat.GetComponent<SplatInputReader>() : null;
+            if (splat == null || abilities == null || input == null)
+            {
+                throw new System.InvalidOperationException("Cannot repair Arrival ability HUD: Splat, SplatAbilityController, or SplatInputReader is missing.");
+            }
+
+            var abilityHud = splat.GetComponent<SplatAbilityHud>();
+            if (abilityHud == null)
+            {
+                abilityHud = Undo.AddComponent<SplatAbilityHud>(splat);
+            }
+            var hudSerialized = new SerializedObject(abilityHud);
+            hudSerialized.FindProperty("abilities").objectReferenceValue = abilities;
+            hudSerialized.FindProperty("input").objectReferenceValue = input;
+            hudSerialized.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(abilityHud);
+
+            // Keep saved scenes aligned with the land-first generator: crafting
+            // Boing is required before the Gulch checkpoint, but launching from a
+            // pad remains an optional route choice.
+            ArrivalOdysseyBootstrap.EnsureArrivalQuestData();
+            ArrivalOdysseyBootstrap.EnsureArrivalLandFirstBoingInteractions();
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            if (!EditorSceneManager.SaveScene(scene))
+            {
+                throw new System.InvalidOperationException("Arrival scene failed to save after slice acceptance wiring repair.");
+            }
+
+            AssetDatabase.SaveAssets();
+            Debug.Log("[ArrivalSliceWiring] Bound Splat ability HUD, restored the land-first main quest, and made all Arrival Boing pads opt-in.");
+            if (Application.isBatchMode) EditorApplication.Exit(0);
+        }
+
+        public static void RepairGatewayCatalogReference()
+        {
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            var presenter = Object.FindAnyObjectByType<GatewayRevealPresenter>(FindObjectsInactive.Include);
+            var worldCatalog = AssetDatabase.LoadAssetAtPath<WorldCatalog>(
+                "Assets/SpaceAndCrafts/ScriptableObjects/Worlds/WorldCatalog.asset");
+            if (!scene.IsValid() || presenter == null || worldCatalog == null)
+            {
+                throw new System.InvalidOperationException("Cannot repair Arrival gateway reveal: scene, presenter, or WorldCatalog is missing.");
+            }
+
+            var serialized = new SerializedObject(presenter);
+            var catalog = serialized.FindProperty("worldCatalog");
+            if (catalog == null) throw new System.InvalidOperationException("GatewayRevealPresenter.worldCatalog was not found.");
+            catalog.objectReferenceValue = worldCatalog;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(presenter);
+            EditorSceneManager.MarkSceneDirty(scene);
+            if (!EditorSceneManager.SaveScene(scene)) throw new System.InvalidOperationException("Arrival scene failed to save after gateway catalog repair.");
+            Debug.Log($"[ArrivalGatewayCatalog] Bound {worldCatalog.name} to GatewayRevealPresenter in {ScenePath}.");
+            if (Application.isBatchMode) EditorApplication.Exit(0);
         }
 
         public static void RemoveFloatingScrapFieldFromSavedArrivalIter1522()
@@ -540,7 +734,7 @@ namespace SpaceAndCrafts.EditorTools
 
             if (zone == null)
             {
-                Debug.LogWarning($"[Space & Crafts] Zone lighting skipped — missing {zoneName}");
+                Debug.LogWarning($"[Space & Crafts] Zone lighting skipped â€” missing {zoneName}");
                 return;
             }
 
@@ -602,6 +796,7 @@ namespace SpaceAndCrafts.EditorTools
         private static void CreateArrivalShelf(Transform parent)
         {
             var zone = Zone(parent, "TEMP_ART_Zone_ArrivalShelf", new Vector3(0f, 0f, 0f));
+            zone.localScale = Vector3.one * 0.60f;
             // Material language: clay base + tape/paint nursery steps (ArtPlayground).
             Platform(zone, "ShelfFloor", new Vector3(0f, 0f, 0f), new Vector3(18f, 0.4f, 14f), new Color(0.72f, 0.45f, 0.85f), 0.25f, 0f);
             Platform(zone, "NurseryA", new Vector3(-4f, 0.6f, 3f), new Vector3(2.2f, 0.4f, 2.2f), new Color(1f, 0.35f, 0.55f), 0.55f, 0.05f);
@@ -662,15 +857,16 @@ namespace SpaceAndCrafts.EditorTools
         private static void CreatePaintfallGlade(Transform parent, CollectibleDefinition spring, CollectibleDefinition primaryMaterial)
         {
             var zone = Zone(parent, "TEMP_ART_Zone_PaintfallGlade", new Vector3(0f, 0f, 18f));
+            zone.localScale = Vector3.one * 0.60f;
             Platform(zone, "GladeFloor", Vector3.zero, new Vector3(16f, 0.4f, 12f), new Color(0.55f, 0.35f, 0.95f), 0.35f, 0.05f);
             Platform(zone, "PaintPool", new Vector3(-3f, 0.25f, 1f), new Vector3(3f, 0.15f, 2f), new Color(1f, 0.35f, 0.55f), 0.7f, 0.05f);
             CreatePickup(zone, primaryMaterial, new Vector3(-3f, 0.85f, 1f), new Color(1f, 0.45f, 0.75f), new Vector3(0.85f, 0.85f, 0.85f));
             CreatePickup(zone, spring, new Vector3(3f, 0.8f, 0f), new Color(1f, 0.85f, 0.25f), new Vector3(1.15f, 1.3f, 1.15f));
             // ARRIVAL_PLAN teach beat: short bounce foreshadows Boing-O-Matic before craft.
             CreateSpringTeachPad(zone, new Vector3(4.5f, 0.45f, 1.5f));
+            // Keep the first craft encounter readable: one Mite teaches its lunge on
+            // the broad glade floor before later threats join the route.
             CreateScrapMite(zone, new Vector3(0f, 0.7f, 3f));
-            CreateScrapMite(zone, new Vector3(-2.5f, 0.7f, 4f));
-            CreateScrapMite(zone, new Vector3(2.5f, 0.7f, 2.2f));
             CreateCheckpoint(zone, new Vector3(0f, 0.5f, -4f), "Checkpoint_Glade");
             DressPaintDrips(zone, new Vector3(-4.5f, 0.3f, -2f));
             DressPaintDrips(zone, new Vector3(5f, 0.3f, 3f));
@@ -680,9 +876,10 @@ namespace SpaceAndCrafts.EditorTools
             Label(zone, "TEMP_ART_LABEL_Paint_Falls_Up", new Vector3(5.5f, 6.5f, -2.5f));
         }
 
-        private static void CreateJunkArchWorkshop(Transform parent, CollectibleDefinition dish, CollectibleDefinition crystal)
+        private static void CreateJunkArchWorkshop(Transform parent, CollectibleDefinition crystal, CollectibleDefinition dish)
         {
             var zone = Zone(parent, "TEMP_ART_Zone_JunkArchWorkshop", new Vector3(0f, 0f, 34f));
+            zone.localScale = Vector3.one * 0.60f;
             Platform(zone, "WorkshopFloor", Vector3.zero, new Vector3(16f, 0.4f, 14f), new Color(0.78f, 0.58f, 0.32f), 0.15f, 0f);
             // Open center so Arrival Shelf can sightline the Gateway Terrace rainbow.
             Platform(zone, "ArchLeft", new Vector3(-5.5f, 2.5f, 2f), new Vector3(1.2f, 5f, 1.2f), new Color(0.55f, 0.58f, 0.62f), 0.7f, 0.85f);
@@ -690,10 +887,15 @@ namespace SpaceAndCrafts.EditorTools
             Platform(zone, "ArchTopLeft", new Vector3(-4f, 5.2f, 2f), new Vector3(4f, 1f, 1.2f), new Color(0.78f, 0.58f, 0.32f), 0.2f, 0.05f);
             Platform(zone, "ArchTopRight", new Vector3(4f, 5.2f, 2f), new Vector3(4f, 1f, 1.2f), new Color(0.78f, 0.58f, 0.32f), 0.2f, 0.05f);
 
-            CreatePickup(zone, dish, new Vector3(-3.5f, 0.7f, -2f), new Color(0.75f, 0.8f, 0.9f), new Vector3(1.4f, 0.85f, 1.4f));
-            CreatePickup(zone, crystal, new Vector3(3.5f, 1f, -1f), new Color(0.32f, 0.78f, 0.98f), new Vector3(1.05f, 0.85f, 1.05f));
+            // The crystal is an east-side find on the broad workshop floor. The
+            // direct center trail remains clear and the nearby Boing pads stay optional.
+            CreatePickup(zone, dish, new Vector3(-6f, 0.7f, 0f), new Color(0.75f, 0.8f, 0.9f), new Vector3(1.4f, 0.85f, 1.4f));
+            CreatePickup(zone, crystal, new Vector3(6f, 1f, -1f), new Color(0.32f, 0.78f, 0.98f), new Vector3(1.05f, 0.85f, 1.05f));
 
-            CreateBuildSite(zone, new Vector3(0f, 0.75f, 3f));
+            // Keep the station visible and reachable from the center trail. The
+            // saved root and zone scales place it about 0.99 m off the route,
+            // within SplatInteractor's 1.75 m minimum focus radius.
+            CreateBuildSite(zone, new Vector3(2.75f, 0.75f, 3f));
             CreateAbandonedInvention(zone, new Vector3(-5f, 0.9f, 4.5f));
             CreateCheckpoint(zone, new Vector3(0f, 0.5f, -5f), "Checkpoint_Workshop");
             DressCardboardJunk(zone, new Vector3(-3f, 0.5f, 4.5f));
@@ -706,19 +908,24 @@ namespace SpaceAndCrafts.EditorTools
         {
             var zone = Zone(parent, "TEMP_ART_Zone_LaunchGulch", new Vector3(0f, 0f, 50f));
             Platform(zone, "GulchNear", new Vector3(0f, 0f, -2f), new Vector3(10f, 0.4f, 6f), new Color(0.85f, 0.88f, 0.95f), 0.9f, 0.95f);
-            // Gap that requires Boing-O-Matic (too far for normal jump)
+            // The original graybox jump gap stays for legacy smoke/content references;
+            // the open-land Arrival route supplies a safe walkable crossing.
             Platform(zone, "GulchFar", new Vector3(0f, 2.5f, 10f), new Vector3(10f, 0.4f, 8f), new Color(0.45f, 0.85f, 1f), 0.85f, 0.1f);
             CreateCheckpoint(zone, new Vector3(0f, 0.5f, -2f), "Checkpoint_GulchNear");
-            // The fast spring arc crosses this ledge about 0.8 m from the marker;
-            // keep the visual ring compact but give the trigger a reliable catch radius.
-            CreateCheckpoint(zone, new Vector3(0f, 3f, 10f), "Checkpoint_GulchFar", 3f);
+            // The two-pad spring arc passes just outside the marker's old world-space
+            // trigger radius (measured 1.23 m from its center at closest approach).
+            // Keep the ring compact, but make the catch zone broad enough to register
+            // this natural landing/flight path without requiring a pixel-perfect touch.
+            CreateCheckpoint(zone, new Vector3(0f, 3f, 10f), "Checkpoint_GulchFar", 4.5f);
             // Unlocks after craft so the critical-path launch lives at the gap, not only at the workshop.
             CreateUnlockableBoingPad(zone, new Vector3(0f, 0.55f, 0.5f), new Vector3(0f, 0.55f, 1f), 30f, "Gulch");
 
-            // Invisible trigger volume — no mesh (not a visible primitive).
+            // Invisible trigger volume â€” no mesh (not a visible primitive).
             var hint = new GameObject("ART_InventionRequiredHint");
             hint.transform.SetParent(zone, false);
-            hint.transform.localPosition = new Vector3(0f, 1f, -1f);
+            // Teach the lower trail before Rattle's 18 m aggro range can start
+            // the first slam tell, while keeping both land routes fully open.
+            hint.transform.localPosition = new Vector3(0f, 1f, -10f);
             var hintCol = hint.AddComponent<BoxCollider>();
             hintCol.isTrigger = true;
             hintCol.size = new Vector3(8f, 2f, 3f);
@@ -736,7 +943,7 @@ namespace SpaceAndCrafts.EditorTools
                 Vector3.one,
                 null);
             ApplyMat(tease, "Mat_SecretTeaseGlow", new Color(0.4f, 1f, 0.85f), 0.1f, 0.2f);
-            Label(zone, "TEMP_ART_LABEL_LaunchGulch_NeedsBoing", new Vector3(0f, 3f, 2f));
+            Label(zone, "TEMP_ART_LABEL_GulchOptionalBoingShortcut", new Vector3(0f, 3f, 2f));
             Label(zone, "TEMP_ART_LABEL_Something_Over_There", new Vector3(6.5f, 2.4f, 1f));
         }
 
@@ -818,6 +1025,90 @@ namespace SpaceAndCrafts.EditorTools
             var beacon = Platform(zone, "GatewayBeacon", new Vector3(0f, 10f, 6f), new Vector3(0.8f, 8f, 0.8f), new Color(1f, 0.85f, 0.35f));
             Object.DestroyImmediate(beacon.GetComponent<Collider>());
             Label(zone, "TEMP_ART_LABEL_GatewayTerrace", new Vector3(0f, 4f, -6f));
+        }
+
+        private static void CreateOptionalLandSideMite(Transform worldRoot)
+        {
+            // Create after world scaling so this coordinate is measured in actual
+            // gameplay metres. It stays on open ground away from the main path.
+            var worldPosition = new Vector3(-8.5f, 0.32f, 27f);
+            CreateScrapMite(worldRoot, worldRoot.InverseTransformPoint(worldPosition), 0.6f);
+        }
+
+        public static void ApplyOpeningEncounterMiteSpacing()
+        {
+            var worldRoot = GameObject.Find("TEMP_ART_ArrivalWorld");
+            if (worldRoot == null) return;
+
+            var mites = worldRoot.GetComponentsInChildren<ScrapMite>(true);
+            if (mites.Length < 2) return;
+
+            var introPosition = new Vector3(0f, 0.25f, 11.88f);
+            var sidePosition = new Vector3(-8.5f, 0.32f, 27f);
+            var introIndex = -1;
+            var introDistance = float.PositiveInfinity;
+            for (var i = 0; i < mites.Length; i++)
+            {
+                var distance = (mites[i].transform.position - introPosition).sqrMagnitude;
+                if (distance >= introDistance) continue;
+                introDistance = distance;
+                introIndex = i;
+            }
+
+            if (introIndex < 0) return;
+            var sideIndex = -1;
+            var sideDistance = float.PositiveInfinity;
+            for (var i = 0; i < mites.Length; i++)
+            {
+                if (i == introIndex) continue;
+                var distance = (mites[i].transform.position - sidePosition).sqrMagnitude;
+                if (distance >= sideDistance) continue;
+                sideDistance = distance;
+                sideIndex = i;
+            }
+
+            var introMite = mites[introIndex];
+            if ((introMite.transform.position - introPosition).sqrMagnitude > 0.0025f)
+            {
+                introMite.transform.position = introPosition;
+                EditorUtility.SetDirty(introMite.gameObject);
+            }
+
+            if (sideIndex >= 0)
+            {
+                var sideMite = mites[sideIndex];
+                sideMite.transform.SetParent(worldRoot.transform, true);
+                sideMite.transform.position = sidePosition;
+                var serializedMite = new SerializedObject(sideMite);
+                var pointA = serializedMite.FindProperty("pointA").objectReferenceValue as Transform;
+                var pointB = serializedMite.FindProperty("pointB").objectReferenceValue as Transform;
+                if (pointA != null)
+                {
+                    pointA.SetParent(worldRoot.transform, true);
+                    pointA.position = sidePosition + Vector3.left * 0.6f;
+                    EditorUtility.SetDirty(pointA.gameObject);
+                }
+                if (pointB != null)
+                {
+                    pointB.SetParent(worldRoot.transform, true);
+                    pointB.position = sidePosition + Vector3.right * 0.6f;
+                    EditorUtility.SetDirty(pointB.gameObject);
+                }
+                EditorUtility.SetDirty(sideMite.gameObject);
+            }
+
+            for (var i = mites.Length - 1; i >= 0; i--)
+            {
+                if (i == introIndex || i == sideIndex || mites[i] == null) continue;
+                var serializedMite = new SerializedObject(mites[i]);
+                var pointA = serializedMite.FindProperty("pointA").objectReferenceValue as Transform;
+                var pointB = serializedMite.FindProperty("pointB").objectReferenceValue as Transform;
+                if (pointA != null) UnityEngine.Object.DestroyImmediate(pointA.gameObject);
+                if (pointB != null) UnityEngine.Object.DestroyImmediate(pointB.gameObject);
+                UnityEngine.Object.DestroyImmediate(mites[i].gameObject);
+            }
+
+            EditorSceneManager.MarkSceneDirty(worldRoot.scene);
         }
 
         private static List<Renderer> CreateDistantRainbowTease(Transform parent)
@@ -1005,35 +1296,38 @@ namespace SpaceAndCrafts.EditorTools
             }
         }
 
-        private const string RainbowSpiderPrefabPath =
-            "Assets/SpaceAndCrafts/Art/Commissioned/Enemies/MeshySpenddown/20261101_rainbow-spider-rig-candidate-iter1461/UnityCandidate/RainbowKingdomSpider_AnimatedCandidate.prefab";
+        private const string CraftScissorsMitePrefabPath =
+            "Assets/SpaceAndCrafts/Prefabs/Enemies/Craft/CraftScissorsMite_Visual.prefab";
 
-        private static bool TryAttachCommissionedRainbowSpider(Transform miteRoot)
+        private static bool TryAttachHandmadeCraftScissorsMite(Transform miteRoot)
         {
-            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(RainbowSpiderPrefabPath);
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(CraftScissorsMitePrefabPath);
             if (prefab == null) return false;
             var visual = PrefabUtility.InstantiatePrefab(prefab) as GameObject;
             if (visual == null) return false;
+            // ScrapMite's visual cache and safe ground-seat path bind this stable child name.
             visual.name = "ART_MeshyEnemyVisual";
             visual.transform.SetParent(miteRoot, false);
+            visual.transform.localPosition = Vector3.zero;
             visual.transform.localRotation = Quaternion.identity;
             visual.transform.localScale = Vector3.one;
-            if (visual.GetComponentInChildren<SkinnedMeshRenderer>(true) == null
-                || visual.GetComponentInChildren<Animator>(true) == null
-                || visual.GetComponentInChildren<SpaceAndCrafts.AI.RainbowSpiderAnimatorDriver>(true) == null)
+            var craftAnimator = visual.GetComponentInChildren<SpaceAndCrafts.AI.CraftEnemyAnimator>(true);
+            if (craftAnimator == null
+                || visual.GetComponentInChildren<Renderer>(true) == null)
             {
                 Object.DestroyImmediate(visual);
                 return false;
             }
+            craftAnimator.Kind = SpaceAndCrafts.AI.CraftEnemyVisualKind.ScissorsMite;
             return true;
         }
-        private static void CreateScrapMite(Transform parent, Vector3 localPos)
+        private static void CreateScrapMite(Transform parent, Vector3 localPos, float patrolDistance = 2.5f)
         {
             var mite = new GameObject("ART_ScrapMite");
             mite.transform.SetParent(parent, false);
             mite.transform.localPosition = localPos;
 
-            if (!TryAttachCommissionedRainbowSpider(mite.transform))
+            if (!TryAttachHandmadeCraftScissorsMite(mite.transform))
             {
                 OrganicScrapMiteBuilder.Build(mite.transform, ApplyMat);
             }
@@ -1045,17 +1339,16 @@ namespace SpaceAndCrafts.EditorTools
 
             var pointA = new GameObject("PatrolA");
             pointA.transform.SetParent(parent, false);
-            pointA.transform.position = mite.transform.position + Vector3.left * 2.5f;
+            pointA.transform.position = mite.transform.position + Vector3.left * patrolDistance;
             var pointB = new GameObject("PatrolB");
             pointB.transform.SetParent(parent, false);
-            pointB.transform.position = mite.transform.position + Vector3.right * 2.5f;
+            pointB.transform.position = mite.transform.position + Vector3.right * patrolDistance;
 
             var ai = mite.AddComponent<ScrapMite>();
             var so = new SerializedObject(ai);
             so.FindProperty("pointA").objectReferenceValue = pointA.transform;
             so.FindProperty("pointB").objectReferenceValue = pointB.transform;
             so.ApplyModifiedPropertiesWithoutUndo();
-            Label(mite.transform, "ART_LABEL_ScrapMite", new Vector3(0f, 1.3f, 0f));
         }
 
         private static void CreateScrapStormBoss(Transform parent, Vector3 localPos)
@@ -1078,7 +1371,7 @@ namespace SpaceAndCrafts.EditorTools
             bossSo.FindProperty("dangerRing").objectReferenceValue = dangerRing;
             bossSo.FindProperty("telegraphDuration").floatValue = 1.15f;
             bossSo.FindProperty("weakPointWindow").floatValue = 3.2f;
-            var phaseMitePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(RainbowSpiderPrefabPath);
+            var phaseMitePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(CraftScissorsMitePrefabPath);
             if (phaseMitePrefab != null)
             {
                 bossSo.FindProperty("commissionedPhaseMiteVisualPrefab").objectReferenceValue = phaseMitePrefab;
@@ -1089,7 +1382,6 @@ namespace SpaceAndCrafts.EditorTools
                 GetUnityEvent(weak, "hit"),
                 boss.NotifyWeakPointHit);
 
-            Label(root.transform, "ART_LABEL_MiniBoss_ScrapStorm", new Vector3(0f, 3.5f, 0f));
         }
 
         private static void CreateSpringTeachPad(Transform parent, Vector3 localPos)
@@ -1124,6 +1416,8 @@ namespace SpaceAndCrafts.EditorTools
             var so = new SerializedObject(boing);
             so.FindProperty("launchSpeed").floatValue = 14f;
             so.FindProperty("launchDirection").vector3Value = Vector3.up;
+            // This is a land-route teaching prompt, not an automatic launch hazard.
+            so.FindProperty("requiresInteraction").boolValue = true;
             so.FindProperty("toastOnLaunch").boolValue = true;
             so.FindProperty("launchToast").stringValue = "Springy! Collect parts for a bigger Boing!";
             so.ApplyModifiedPropertiesWithoutUndo();
@@ -1162,6 +1456,9 @@ namespace SpaceAndCrafts.EditorTools
             var boingSo = new SerializedObject(boing);
             boingSo.FindProperty("launchSpeed").floatValue = launchSpeed;
             boingSo.FindProperty("launchDirection").vector3Value = launchDirection;
+            // Unlockable pads are optional route shortcuts; they must never launch
+            // from routine walking when a generated scene is rebuilt.
+            boingSo.FindProperty("requiresInteraction").boolValue = true;
             boingSo.ApplyModifiedPropertiesWithoutUndo();
 
             var ghost = OrganicMeshFactory.CreateMeshObject(
@@ -1206,9 +1503,10 @@ namespace SpaceAndCrafts.EditorTools
 
         private static void CreateFallVolume(Transform parent, Vector3 fjordCenter)
         {
-            // Invisible water catch — collider only, no mesh.
+            // Invisible water catch â€” collider only, no mesh.
             var go = new GameObject("ART_FallVolume");
             go.transform.SetParent(parent, false);
+            go.transform.localScale = Vector3.one;
             // Runtime FallVolume follows the active checkpoint; this editor pose matches
             // the opening checkpoint until its first LateUpdate alignment.
             fjordCenter.y = -6.6f;
@@ -1217,7 +1515,14 @@ namespace SpaceAndCrafts.EditorTools
             col.isTrigger = true;
             // Keep the trigger inside the scenic water footprint so every fall it catches
             // lands over water; PlayerRespawn remains the global backup outside this square.
-            col.size = new Vector3(ArrivalFallRecoverySpan, 2f, ArrivalFallRecoverySpan);
+            // This object is parented to the 0.6-scale Arrival graybox. Collider size is local,
+            // while the runtime fjord is built in world space; compensate so the catch really
+            // spans 520 world metres instead of silently shrinking to 312.
+            var parentScale = go.transform.lossyScale;
+            col.size = new Vector3(
+                ArrivalFallRecoverySpan / Mathf.Max(Mathf.Abs(parentScale.x), 0.001f),
+                2f,
+                ArrivalFallRecoverySpan / Mathf.Max(Mathf.Abs(parentScale.z), 0.001f));
             go.AddComponent<FallVolume>();
         }
 
@@ -1316,6 +1621,7 @@ namespace SpaceAndCrafts.EditorTools
             boingSo.FindProperty("launchSpeed").floatValue = 26f;
             boingSo.FindProperty("launchDirection").vector3Value = new Vector3(0f, 0.85f, 1f);
             boingSo.FindProperty("cooldown").floatValue = 0.5f;
+            boingSo.FindProperty("requiresInteraction").boolValue = true;
             boingSo.ApplyModifiedPropertiesWithoutUndo();
 
             var idle = invention.AddComponent<SpaceAndCrafts.Gameplay.InventionIdlePresenter>();
@@ -1428,7 +1734,7 @@ namespace SpaceAndCrafts.EditorTools
             float smoothness = 0.4f,
             float metallic = 0.1f)
         {
-            // Organic subdivided slab (not a bare Unity cube) — still replaceable by commissioned kit.
+            // Organic subdivided slab (not a bare Unity cube) â€” still replaceable by commissioned kit.
             var go = new GameObject($"ART_{name}");
             go.transform.SetParent(parent, false);
             go.transform.localPosition = localPos;
@@ -1654,13 +1960,15 @@ namespace SpaceAndCrafts.EditorTools
                 .Replace("TEMP_ART_LABEL_", string.Empty)
                 .Replace('_', ' ');
             var banner = label.AddComponent<TempArtBanner>();
-            banner.SetLabel($"TEMP · {readable}");
+            banner.SetLabel($"TEMP Â· {readable}");
         }
 
         private static void WirePlayer(GameObject splat, GameObject cameraRig, SplatMotorSettings motorSettings, CameraSettings cameraSettings)
         {
             var inputReader = splat.GetComponent<SplatInputReader>();
             var motor = splat.GetComponent<SplatMotor>();
+            ArrivalOdysseyBootstrap.EnsureSplatAbilities(
+                splat, cameraRig != null ? cameraRig.GetComponentInChildren<Camera>() : null);
             if (motor != null)
             {
                 var so = new SerializedObject(motor);

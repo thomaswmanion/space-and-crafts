@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.Rendering;
+using SpaceAndCrafts.Player;
 
 namespace SpaceAndCrafts.Cameras
 {
@@ -51,7 +52,28 @@ namespace SpaceAndCrafts.Cameras
                 return;
             }
 
+            var splat = FindAnyObjectByType<SplatMotor>();
+            if (splat != null)
+            {
+                PresentSplatToCamera(splat);
+            }
+
             StartCoroutine(GuideAfterDelay());
+        }
+
+        private void PresentSplatToCamera(SplatMotor splat)
+        {
+            var routeDirection = lookTarget.position - splat.transform.position;
+            routeDirection.y = 0f;
+            if (routeDirection.sqrMagnitude < 0.01f)
+            {
+                return;
+            }
+
+            // The camera already frames the route. Face Splat toward the player so
+            // his handmade expression reads at rest; the motor owns facing as soon
+            // as movement begins.
+            splat.transform.rotation = Quaternion.LookRotation(-routeDirection.normalized, Vector3.up);
         }
 
         private System.Collections.IEnumerator GuideAfterDelay()
@@ -63,7 +85,7 @@ namespace SpaceAndCrafts.Cameras
 
             var point = lookTarget.position + Vector3.up * 6f;
             cameraRig.GuideLookAt(point, duration, pitchDegrees);
-            StoryBeatDirector.Ensure().PlayLookAt(lookTarget, duration * 0.35f);
+            StoryBeatDirector.Ensure().PlayLookAt(lookTarget, duration * 0.35f, pitchDegrees);
         }
 
         private System.Collections.IEnumerator ShowDistantBeaconSignal()

@@ -11,6 +11,12 @@ namespace SpaceAndCrafts.UI
     public sealed class CraftObjectiveBeacons : MonoBehaviour
     {
         private static Mesh _pickupBeaconRingMesh;
+
+        private void Awake()
+        {
+            Wire();
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Hook()
         {
@@ -85,7 +91,11 @@ namespace SpaceAndCrafts.UI
                 return;
             }
 
-            _pickupBeaconRingMesh ??= OrganicMeshFactory.Torus(0.24f, 0.04f, 36, 10);
+            // Keep the beacon recognizable from the open field route. The old
+            // 0.16 m star collapsed to a few pixels at first-spring distance;
+            // a restrained size increase improves pickup discovery without
+            // turning the whole route into oversized waypoint signage.
+            _pickupBeaconRingMesh ??= OrganicMeshFactory.FacetedStar(0.24f, 0.085f, 0.05f, 4);
             var beacon = new GameObject(name);
             beacon.name = name;
             beacon.transform.SetParent(host, false);
@@ -107,7 +117,7 @@ namespace SpaceAndCrafts.UI
                 }
             }
             var top = hasBounds ? hostBounds.max.y : host.position.y;
-            beacon.transform.position = new Vector3(host.position.x, top + height, host.position.z);
+            beacon.transform.position = new Vector3(host.position.x, top + height + 0.12f, host.position.z);
             beacon.transform.rotation = Quaternion.identity;
             var inheritedScale = host.lossyScale;
             beacon.transform.localScale = new Vector3(
@@ -115,7 +125,9 @@ namespace SpaceAndCrafts.UI
                 1f / Mathf.Max(Mathf.Abs(inheritedScale.y), 0.001f),
                 1f / Mathf.Max(Mathf.Abs(inheritedScale.z), 0.001f));
             beacon.AddComponent<MeshFilter>().sharedMesh = _pickupBeaconRingMesh;
-            beacon.AddComponent<MeshRenderer>();
+            var mr = beacon.AddComponent<MeshRenderer>();
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = false;
 
             var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
             if (shader != null)
@@ -133,31 +145,34 @@ namespace SpaceAndCrafts.UI
                 if (mat.HasProperty("_EmissionColor"))
                 {
                     mat.EnableKeyword("_EMISSION");
-                mat.SetColor("_EmissionColor", color * 0.42f);
+                    mat.SetColor("_EmissionColor", color * 1.35f);
                 }
 
-                beacon.GetComponent<Renderer>().sharedMaterial = mat;
+                mr.sharedMaterial = mat;
             }
 
             var lightGo = new GameObject("LIT_Beacon");
             lightGo.transform.SetParent(beacon.transform, false);
-            lightGo.transform.localPosition = Vector3.up;
+            lightGo.transform.localPosition = Vector3.up * 0.2f;
             var light = lightGo.AddComponent<Light>();
             light.type = LightType.Point;
             light.color = color;
-                light.intensity = 0.42f;
-                light.range = 1.5f;
+            light.intensity = 0.8f;
+            light.range = 4f;
 
             var pulse = beacon.AddComponent<BeaconPulse>();
-            pulse.spin = spin;
+            pulse.spin = true;
             pulse.baseScale = beacon.transform.localScale;
+            pulse.baseLocalY = beacon.transform.localPosition.y;
         }
 
         private sealed class BeaconPulse : MonoBehaviour
         {
             public bool spin;
             public Vector3 baseScale = Vector3.one;
+            public float baseLocalY;
             private float _phase;
+            private float _spinDegrees;
 
             private void Awake()
             {
@@ -166,13 +181,34 @@ namespace SpaceAndCrafts.UI
 
             private void Update()
             {
-                var t = Time.time * 2.2f + _phase;
-                var s = 1f + Mathf.Sin(t) * 0.12f;
-                transform.localScale = new Vector3(baseScale.x * s, baseScale.y, baseScale.z * s);
+                var t = Time.time * 2.4f + _phase;
+                var s = 1f + Mathf.Sin(t) * 0.14f;
+                transform.localScale = baseScale * s;
+                var pos = transform.localPosition;
+                pos.y = baseLocalY + Mathf.Sin(t * 0.9f) * 0.08f;
+                transform.localPosition = pos;
                 if (spin)
                 {
-                    transform.Rotate(0f, 70f * Time.deltaTime, 0f, Space.World);
+                    _spinDegrees = Mathf.Repeat(_spinDegrees + 85f * Time.deltaTime, 360f);
                 }
+            }
+
+            private void LateUpdate()
+            {
+                // The faceted star mesh lies in its local XZ plane. Keep that
+                // face toward the camera so it reads as a star from the route,
+                // not as a tiny floor sparkle that disappears at pickup range.
+                var camera = Camera.main;
+                if (camera == null)
+                    return;
+
+                var toCamera = camera.transform.position - transform.position;
+                if (toCamera.sqrMagnitude < 0.001f)
+                    return;
+
+                var facing = Quaternion.LookRotation(toCamera.normalized, Vector3.up)
+                    * Quaternion.Euler(-90f, 0f, 0f);
+                transform.rotation = facing * Quaternion.AngleAxis(_spinDegrees, Vector3.up);
             }
         }
     }

@@ -3,6 +3,7 @@ using SpaceAndCrafts.Audio;
 using SpaceAndCrafts.Art;
 using SpaceAndCrafts.Player;
 using SpaceAndCrafts.UI;
+using SpaceAndCrafts.VFX;
 using UnityEngine;
 
 namespace SpaceAndCrafts.AI
@@ -10,7 +11,7 @@ namespace SpaceAndCrafts.AI
     /// <summary>
     /// Hovering scrap foe — figure-8 drift + dive bump. Second archetype beside ScrapMite.
     /// </summary>
-    public sealed class ScrapFloater : MonoBehaviour
+    public sealed class ScrapFloater : MonoBehaviour, IWaterReactiveCraft
     {
         [SerializeField] private float orbitRadius = 1.8f;
         [SerializeField] private float orbitSpeed = 1.1f;
@@ -20,7 +21,10 @@ namespace SpaceAndCrafts.AI
         [SerializeField] private float bumpCooldown = 1.1f;
         [SerializeField] private float diveWindupDuration = 0.42f;
 
+        private const float MinimumDiveWindupDuration = 0.60f;
         private const float DiveRecoveryDuration = 0.60f;
+
+        private float EffectiveDiveWindupDuration => Mathf.Max(MinimumDiveWindupDuration, diveWindupDuration);
 
         private Vector3 _origin;
         private float _phase;
@@ -42,10 +46,17 @@ namespace SpaceAndCrafts.AI
         private Vector3 _animatedVisualRestScale;
         private Quaternion _animatedVisualRestRotation;
         private bool _aggroReported;
+        private float _waterStaggerUntil = -1f;
+        private float _waterShotImmuneUntil = -1f;
+        private bool _waterStaggerNeedsOrbitRecover;
+        private int _waterShotsReceived;
 
         public bool IsWindingUpForDiagnostics => _windingUp;
         public bool IsDivingForDiagnostics => _diving;
         public bool IsRecoveringForDiagnostics => _recoveringFromDive;
+        public bool IsWaterStaggeredForDiagnostics => Time.time < _waterStaggerUntil;
+        public float WaterShotImmunityRemainingForDiagnostics => Mathf.Max(0f, _waterShotImmuneUntil - Time.time);
+        public int WaterShotsReceivedForDiagnostics => _waterShotsReceived;
         public Vector3 RootEulerForDiagnostics => transform.eulerAngles;
         public Vector3 VisualEulerForDiagnostics => _animatedVisual != null
             ? _animatedVisual.localRotation.eulerAngles : Vector3.zero;
@@ -58,8 +69,27 @@ namespace SpaceAndCrafts.AI
             transform.position = origin;
         }
 
+        public bool ReceiveWaterShot(Vector3 impactPoint, Vector3 shotDirection, float staggerSeconds)
+        {
+            if (_defeated || staggerSeconds <= 0f || Time.time < _waterShotImmuneUntil) return false;
+
+            var staggerDuration = Mathf.Clamp(staggerSeconds, 0.1f, 1.1f);
+            _waterStaggerUntil = Time.time + staggerDuration;
+            _waterShotImmuneUntil = Time.time + Mathf.Clamp(Mathf.Max(1f, staggerDuration + 0.1f), 1f, 1.2f);
+            _waterStaggerNeedsOrbitRecover |= _windingUp || _diving || _recoveringFromDive;
+            _windingUp = false;
+            _diving = false;
+            _recoveringFromDive = false;
+            var animator = GetComponentInChildren<CraftEnemyAnimator>(true);
+            if (animator != null)
+                animator.TriggerHitFlash(new Color(0.48f, 0.88f, 1f), 0.24f);
+            _waterShotsReceived++;
+            return true;
+        }
+
         private void Awake()
         {
+            KinematicTriggerBody.EnsureFor(GetComponent<Collider>());
             _origin = transform.position;
             _phase = Random.Range(0f, Mathf.PI * 2f);
         }
@@ -74,7 +104,34 @@ namespace SpaceAndCrafts.AI
             EnsureSplat();
             _phase += Time.deltaTime * orbitSpeed;
 
-            var inNotice = _splat != null
+            var waterStaggered = IsWaterStaggeredForDiagnostics;
+            var playerInvisible = _splat != null && SplatAbilityController.IsPlayerInvisible(_splat);
+            if (playerInvisible && (_windingUp || _diving))
+            {
+                _waterStaggerNeedsOrbitRecover = true;
+                _windingUp = false;
+                _diving = false;
+                _recoveringFromDive = false;
+            }
+
+            if (waterStaggered)
+            {
+                // Hold the orbit phase while visibly interrupted, then resume from
+                // the current position instead of snapping after a mid-dive hit.
+                _phase -= Time.deltaTime * orbitSpeed;
+                _windingUp = false;
+                _diving = false;
+                _recoveringFromDive = false;
+            }
+            else if (_waterStaggerNeedsOrbitRecover)
+            {
+                _waterStaggerNeedsOrbitRecover = false;
+                _recoveringFromDive = true;
+                _diveRecoveryStartedAt = Time.time;
+                _diveRecoveryStartPosition = transform.position;
+            }
+
+            var inNotice = !playerInvisible && _splat != null
                 && (_splat.position - transform.position).sqrMagnitude < noticeRadius * noticeRadius;
 
             // The player can be destroyed during a scene transition. Do not leave
@@ -86,12 +143,12 @@ namespace SpaceAndCrafts.AI
                 _recoveringFromDive = false;
             }
 
-            ReportAggro(inNotice || _windingUp || _diving || _recoveringFromDive);
+            ReportAggro(!playerInvisible && (inNotice || _windingUp || _diving || _recoveringFromDive));
 
             var windupProgress = _windingUp
-                ? Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((Time.time - _windupStartedAt) / Mathf.Max(0.01f, diveWindupDuration)))
+                ? Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((Time.time - _windupStartedAt) / EffectiveDiveWindupDuration))
                 : 0f;
-            if (_windingUp && _splat != null)
+            if (!waterStaggered && _windingUp && _splat != null)
             {
                 transform.position = _windupPosition;
                 if (Time.time >= _windupUntil)
@@ -101,7 +158,7 @@ namespace SpaceAndCrafts.AI
                 }
             }
 
-            if (_diving && _splat != null)
+            if (!waterStaggered && _diving && _splat != null)
             {
                 transform.position = Vector3.MoveTowards(transform.position, _diveTarget, diveSpeed * Time.deltaTime);
                 if ((transform.position - _diveTarget).sqrMagnitude < 0.2f)
@@ -112,7 +169,7 @@ namespace SpaceAndCrafts.AI
                     _diveRecoveryStartPosition = transform.position;
                 }
             }
-            else if (_recoveringFromDive)
+            else if (!waterStaggered && _recoveringFromDive)
             {
                 // Return smoothly to the orbit instead of snapping to a distant
                 // point on the figure-eight as soon as the dive connects.
@@ -133,7 +190,7 @@ namespace SpaceAndCrafts.AI
                     _recoveringFromDive = false;
                 }
             }
-            else if (!_windingUp)
+            else if (!waterStaggered && !_windingUp)
             {
                 var x = Mathf.Sin(_phase) * orbitRadius;
                 var z = Mathf.Sin(_phase * 2f) * (orbitRadius * 0.55f);
@@ -144,11 +201,11 @@ namespace SpaceAndCrafts.AI
                 {
                     _windingUp = true;
                     _windupStartedAt = Time.time;
-                    _windupUntil = Time.time + Mathf.Max(0.1f, diveWindupDuration);
+                    _windupUntil = Time.time + EffectiveDiveWindupDuration;
                     _windupPosition = transform.position;
                     _diveTarget = _splat.position + Vector3.up * 0.6f;
                     _nextBump = _windupUntil + bumpCooldown;
-                    TempSfxPlayer.PlayWarn();
+                    TempSfxPlayer.PlayWarn("Scrap Floater dives!", EffectiveDiveWindupDuration, CraftEnemyAudioFamily.Floater);
                 }
             }
 
@@ -253,11 +310,14 @@ namespace SpaceAndCrafts.AI
                 return;
             }
 
-            var descending = !motor.IsGrounded && other.bounds.center.y > transform.position.y + 0.2f;
-            if (descending || motor.PlanarVelocity.sqrMagnitude > 80f)
+            // A height-only check also classified upward jump contacts as a
+            // stomp. Require actual downward motion before rewarding a top hit.
+            var descending = !motor.IsGrounded && motor.VerticalVelocity < -0.1f
+                && other.bounds.center.y > transform.position.y + 0.12f;
+            if (descending || motor.IsGroundPounding || motor.PlanarVelocity.sqrMagnitude > 80f)
             {
                 Defeat();
-                motor.ApplyLaunch(Vector3.up * 7f);
+                motor.ApplyStompBounce(2.8f, true);
                 return;
             }
 
@@ -274,10 +334,12 @@ namespace SpaceAndCrafts.AI
 
             _nextBump = Time.time + bumpCooldown;
             var push = other.transform.position - transform.position;
-            push.y = 0.4f;
-            respawn.ApplyKnockback(push);
+            push.y = 0.35f;
+            respawn.ApplyKnockback(push, 8.5f);
+            var craftAnim = GetComponentInChildren<CraftEnemyAnimator>(true);
+            if (craftAnim != null) craftAnim.TriggerHitFlash(new Color(1f, 0.55f, 0.15f), 0.14f);
             TempSfxPlayer.PlayOuch();
-            GameplayFeedback.Toast("Ow — pop the floater from above!");
+            GameplayFeedback.Toast("Ow — pop the Pinwheel Orb from above!");
             var voice = motor.GetComponent<CharacterVoicePlayer>();
             if (voice != null)
             {
@@ -299,8 +361,12 @@ namespace SpaceAndCrafts.AI
                 _aggroReported = false;
             }
 
-            TempSfxPlayer.PlayExpose();
-            GameplayFeedback.Toast("Floater popped!");
+            var craftAnim = GetComponentInChildren<CraftEnemyAnimator>(true);
+            if (craftAnim != null) craftAnim.TriggerHitFlash(Color.white, 0.18f);
+            TempSfxPlayer.PlayEnemyBonk(CraftEnemyAudioFamily.Floater);
+            GameplayFeedback.Toast("Pinwheel Orb popped!");
+            CraftVfxDirector.PlayEnemyPop(transform.position + Vector3.up * 0.4f, new Color(0.55f, 0.38f, 0.96f));
+            TempCraftSparkBurst.Spawn(transform.position + Vector3.up * 0.4f, 10, 0.45f);
             var collider = GetComponent<Collider>();
             if (collider != null) collider.enabled = false;
 

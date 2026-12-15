@@ -131,6 +131,16 @@ namespace SpaceAndCrafts.UI
             var mid = nearest != null ? nearest.transform.position : Vector3.Lerp(start, end, 0.45f);
             mid.y = 0f;
 
+            // When the authored World 1 Open-Land peninsula is installed, preserve its sculpted
+            // continuous terrain, bridges, architecture, URP lighting, and HDR post-processing!
+            if (GameObject.Find("World1_OpenLandRoot") != null)
+            {
+                UseOriginalSplatVisual();
+                ArrivalFjordBackdrop.Build(transform, start, end);
+                SoftenFloatingPickupShadows();
+                return;
+            }
+
             NormalizeSpurGrounds();
             UseOriginalSplatVisual();
             PlantMeshyCopies(start, mid, end);

@@ -1,4 +1,5 @@
 using SpaceAndCrafts.AI;
+using SpaceAndCrafts.Player;
 using UnityEngine;
 
 namespace SpaceAndCrafts.Art
@@ -22,6 +23,12 @@ namespace SpaceAndCrafts.Art
         private Transform _halo;
         private Light _glow;
         private Transform _player;
+        private ScrapSpitter _spitter;
+        private ScrapRoller _roller;
+        private ScrapMite _mite;
+        private bool _craftOwnsRoller;
+        private static Transform s_scenePlayer;
+        private static bool s_scenePlayerLookupAttempted;
         private readonly Transform[] _eyes = new Transform[2];
         private readonly Transform[] _pupils = new Transform[2];
         private readonly Vector3[] _eyeRestScales = new Vector3[2];
@@ -45,12 +52,20 @@ namespace SpaceAndCrafts.Art
         {
             UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoaded;
             UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnSceneLoaded;
+            ResetScenePlayerCache();
             Wire(UnityEngine.SceneManagement.SceneManager.GetActiveScene());
         }
 
         private static void OnSceneLoaded(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode _)
         {
+            ResetScenePlayerCache();
             Wire(scene);
+        }
+
+        private static void ResetScenePlayerCache()
+        {
+            s_scenePlayer = null;
+            s_scenePlayerLookupAttempted = false;
         }
 
         private static void Wire(UnityEngine.SceneManagement.Scene scene)
@@ -86,7 +101,7 @@ namespace SpaceAndCrafts.Art
             }
         }
 
-        /// <summary>Yellow museum discs under Scrap foes read as figurine bases — kill them.</summary>
+        /// <summary>Hide only explicitly-authored display bases near Scrap foes.</summary>
         private static void HideFigurinePads()
         {
             var foePts = new System.Collections.Generic.List<Vector3>(32);
@@ -122,25 +137,11 @@ namespace SpaceAndCrafts.Art
                 {
                     continue;
                 }
-
-                var mat = rend.sharedMaterial;
-                var yellow = false;
-                if (mat != null)
-                {
-                    var c = mat.HasProperty("_BaseColor") ? mat.GetColor("_BaseColor") : mat.color;
-                    yellow = c.r > 0.7f && c.g > 0.45f && c.b < 0.55f && (c.r + c.g) > c.b * 2.2f;
-                }
-
-                var namedPad = n.IndexOf("Pedestal", System.StringComparison.OrdinalIgnoreCase) >= 0
-                               || n.IndexOf("Pad", System.StringComparison.OrdinalIgnoreCase) >= 0
-                               || n.IndexOf("Disc", System.StringComparison.OrdinalIgnoreCase) >= 0
-                               || n.IndexOf("Plinth", System.StringComparison.OrdinalIgnoreCase) >= 0
-                               || n.IndexOf("Cylinder", System.StringComparison.OrdinalIgnoreCase) >= 0
-                               || n.IndexOf("Platform", System.StringComparison.OrdinalIgnoreCase) >= 0;
-
                 var roundish = Mathf.Abs(size.x - size.z) < size.x * 0.35f && size.x < 3.6f;
-                // Round yellow/named pads, or small round discs under foes = figurine bases.
-                if (!yellow && !namedPad && !roundish)
+                // Material and broad words such as "Pad", "Disc", or "Cylinder"
+                // also match enemy anatomy and real landing surfaces. Only an
+                // explicitly named display base is eligible for this cleanup.
+                if (!roundish || !IsAuthoredFigurineBase(rend.transform))
                 {
                     continue;
                 }
@@ -157,6 +158,41 @@ namespace SpaceAndCrafts.Art
                     }
                 }
             }
+        }
+
+        private static bool IsAuthoredFigurineBase(Transform candidate)
+        {
+            var explicitlyNamedBase = false;
+            for (var current = candidate; current != null; current = current.parent)
+            {
+                var name = current.name;
+                if (IsGameplayPlatformName(name))
+                {
+                    return false;
+                }
+
+                if (string.Equals(name, "EnemyFigurineBase", System.StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(name, "ART_EnemyFigurineBase", System.StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(name, "ScrapFigurineBase", System.StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(name, "ART_ScrapFigurineBase", System.StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(name, "EnemyDisplayPedestal", System.StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(name, "ART_EnemyDisplayPedestal", System.StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(name, "ScrapDisplayDisc", System.StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(name, "ART_ScrapDisplayDisc", System.StringComparison.OrdinalIgnoreCase))
+                {
+                    explicitlyNamedBase = true;
+                }
+            }
+
+            return explicitlyNamedBase;
+        }
+
+        private static bool IsGameplayPlatformName(string name)
+        {
+            return string.Equals(name, "PaintedPadTop", System.StringComparison.OrdinalIgnoreCase)
+                || name.EndsWith("_Deck", System.StringComparison.OrdinalIgnoreCase)
+                || name.IndexOf("Platform", System.StringComparison.OrdinalIgnoreCase) >= 0
+                || name.IndexOf("CraftStepCourse", System.StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         private static void CollectFoePoints<T>(System.Collections.Generic.List<Vector3> pts) where T : Component
@@ -209,6 +245,11 @@ namespace SpaceAndCrafts.Art
 
         private void Awake()
         {
+            TryGetComponent(out _spitter);
+            TryGetComponent(out _roller);
+            TryGetComponent(out _mite);
+            _craftOwnsRoller = _roller != null && GetComponentInChildren<CraftEnemyAnimator>(true) != null;
+
             _motionRoot = CreateMotionRoot();
             _restRot = _motionRoot.localRotation;
             _restScale = _motionRoot.localScale;
@@ -221,6 +262,20 @@ namespace SpaceAndCrafts.Art
             {
                 BuildFaceTell();
             }
+        }
+
+        private void Start()
+        {
+            // All scene objects have completed Awake before Start. Resolve Splat
+            // once per loaded scene so per-enemy Update paths never keep searching.
+            if (!s_scenePlayerLookupAttempted)
+            {
+                s_scenePlayerLookupAttempted = true;
+                var splat = GameObject.Find("Splat_TEMP");
+                s_scenePlayer = splat != null ? splat.transform : null;
+            }
+
+            _player = s_scenePlayer;
         }
 
         private Transform CreateMotionRoot()
@@ -253,7 +308,7 @@ namespace SpaceAndCrafts.Art
                 visualChildren[visualCount++] = child;
             }
 
-            if (GetComponent<ScrapRoller>() != null && visualCount > 0)
+            if (_roller != null && visualCount > 0)
             {
                 // The roller's attack rotates its rendered shell. Put that pivot
                 // at the existing model center while SetParent(..., true) below
@@ -304,8 +359,9 @@ namespace SpaceAndCrafts.Art
                 ? GetComponentInChildren<Animator>(true) : null;
             var hasRiggedSentinelFace = sentinelAnimator != null
                 && sentinelAnimator.runtimeAnimatorController != null;
+            var hasCraftAnimator = GetComponentInChildren<CraftEnemyAnimator>(true) != null;
             if (GetComponent<ScrapRoller>() != null || GetComponent<ScrapFloater>() != null
-                || GetComponent<ScrapMite>() != null || hasRiggedSentinelFace)
+                || GetComponent<ScrapMite>() != null || hasRiggedSentinelFace || hasCraftAnimator)
             {
                 return;
             }
@@ -314,7 +370,7 @@ namespace SpaceAndCrafts.Art
             face.transform.SetParent(_motionRoot != null ? _motionRoot : transform, false);
             // The ScrapSpitter's blob is under 1.1 m tall. Its former shared
             // eye anchor sat above the body and made both eyes appear detached.
-            var isSpitter = GetComponent<ScrapSpitter>() != null;
+            var isSpitter = _spitter != null;
             face.transform.localPosition = isSpitter
                 ? new Vector3(0f, 0.28f, 0.43f)
                 : new Vector3(0f, 0.85f, 0.55f) - _motionRootRestPosition;
@@ -413,7 +469,7 @@ namespace SpaceAndCrafts.Art
             // A horizontal warning ring at the Spitter's root height bisects
             // its hovering body. Its face and wind-up already provide a local
             // attack tell, so reserve the ring for ground-level archetypes.
-            if (GetComponent<ScrapSpitter>() == null)
+            if (_spitter == null)
             {
             // Thin threat ring — not a solid yellow figurine disc.
             var halo = new GameObject("ART_EnemyWarnHalo");
@@ -455,7 +511,10 @@ namespace SpaceAndCrafts.Art
             _glow.type = LightType.Point;
             _glow.color = warnColor;
             _glow.intensity = 0.35f;
-            _glow.range = 3.5f;
+            // Spitters begin telling at a longer range than grounded foes.
+            // Reach the full charge tell's notice edge so the rising light can
+            // help separate its silhouette from the route before it fires.
+            _glow.range = _spitter != null ? 7.5f : 3.5f;
         }
 
         private void Update()
@@ -466,21 +525,19 @@ namespace SpaceAndCrafts.Art
             var lean = Mathf.Sin(t * 0.7f) * leanDeg;
             if (_motionRoot != null)
             {
-                var spitter = GetComponent<ScrapSpitter>();
-                var windup = spitter != null ? spitter.WindupWeight : 0f;
-                var recoil = spitter != null ? spitter.RecoilWeight : 0f;
-                var roller = GetComponent<ScrapRoller>();
-                var rollerWindup = roller != null ? roller.WindupProgressForDiagnostics : 0f;
-                var rollerRecoil = roller != null ? roller.ChargeRecoilForDiagnostics : 0f;
-                var rollerRoll = roller != null ? roller.ChargeRollAngleForVisuals : 0f;
+                var windup = _spitter != null ? _spitter.WindupWeight : 0f;
+                var recoil = _spitter != null ? _spitter.RecoilWeight : 0f;
+                var rollerWindup = _roller != null && !_craftOwnsRoller ? _roller.WindupProgressForDiagnostics : 0f;
+                var rollerRecoil = _roller != null && !_craftOwnsRoller ? _roller.ChargeRecoilForDiagnostics : 0f;
+                var rollerRoll = _roller != null && !_craftOwnsRoller ? _roller.ChargeRollAngleForVisuals : 0f;
                 // Recoil the rendered shell away from the player, then snap it
                 // forward after firing. Keep this on the visual child so the
                 // trigger volume and enemy navigation root stay stable.
                 // The Spitter now keeps its AI/collision root upright, so let
                 // its visible shell carry a slightly clearer but still compact
                 // anticipation/recoil. Keep Roller tuning on its own envelope.
-                var spitterWindup = spitter != null ? windup : 0f;
-                var spitterRecoil = spitter != null ? recoil : 0f;
+                var spitterWindup = _spitter != null ? windup : 0f;
+                var spitterRecoil = _spitter != null ? recoil : 0f;
                 // The earlier player-camera release capture showed the face sliding
                 // toward the underside as the shell pitched back. Keep the clearer
                 // translation cue, but restrain Spitter pitch so its eyes and mouth
@@ -507,11 +564,10 @@ namespace SpaceAndCrafts.Art
                 // so the curled legs can reach down to it. Anchor the warning
                 // ring to that sampled surface instead of letting it cut through
                 // the lower body and obscure the stance animation.
-                var mite = GetComponent<ScrapMite>();
-                if (mite != null)
+                if (_mite != null)
                 {
                     var ringPosition = _halo.localPosition;
-                    ringPosition.y = mite.GroundYForVisuals - transform.position.y + 0.012f;
+                    ringPosition.y = _mite.GroundYForVisuals - transform.position.y + 0.012f;
                     _halo.localPosition = ringPosition;
                 }
 
@@ -526,7 +582,30 @@ namespace SpaceAndCrafts.Art
 
             if (_glow != null)
             {
-                _glow.intensity = hot ? 0.55f : 0.3f + 0.04f * Mathf.Sin(Time.time * 0.55f + _phase);
+                var idleGlow = hot ? 0.55f : 0.3f + 0.04f * Mathf.Sin(Time.time * 0.55f + _phase);
+                // Unlike grounded enemies, the Spitter has no floor halo. Let its
+                // existing warm light make the windup readable at the same time
+                // as the shell and pencil cannon, including beyond the close-range
+                // proximity threshold. This changes only light intensity; attack
+                // timing, range, and hitboxes remain owned by ScrapSpitter.
+                if (_spitter != null)
+                {
+                    var charge = Mathf.Clamp01(_spitter.WindupWeight);
+                    var release = Mathf.Clamp01(_spitter.RecoilWeight);
+                    // The rising, quicker pulse makes the charge legible at the
+                    // notice edge; the shot recoil gets one brief warm flash.
+                    // Both remain visual responses to AI-owned weights.
+                    var pulseDepth = Mathf.Lerp(0.025f, 0.11f, charge);
+                    var pulse = 1f + Mathf.Sin(Time.time * (5f + charge * 9f) + _phase) * pulseDepth;
+                    _glow.intensity = Mathf.Lerp(idleGlow, 1.25f, charge) * pulse + release * 0.35f;
+                    var chargeColor = Color.Lerp(warnColor, new Color(1f, 0.68f, 0.2f, warnColor.a), charge);
+                    _glow.color = Color.Lerp(chargeColor, new Color(1f, 0.82f, 0.52f, warnColor.a), release * 0.65f);
+                }
+                else
+                {
+                    _glow.intensity = idleGlow;
+                    _glow.color = warnColor;
+                }
             }
 
             AnimateFaceTell();
@@ -541,12 +620,12 @@ namespace SpaceAndCrafts.Art
 
             if (_player == null)
             {
-                var splat = GameObject.Find("Splat_TEMP");
-                if (splat != null) _player = splat.transform;
+                _player = s_scenePlayer;
             }
 
             var target = Vector2.zero;
             if (_player != null && _motionRoot != null
+                && !SplatAbilityController.IsPlayerInvisible(_player)
                 && (_player.position - transform.position).sqrMagnitude < 10f * 10f)
             {
                 var toward = _motionRoot.InverseTransformDirection(_player.position - _motionRoot.position);
@@ -584,9 +663,8 @@ namespace SpaceAndCrafts.Art
             // envelope close them briefly on the shot. This keeps the body shape
             // stable and makes anticipation readable even when its spherical form
             // has little silhouette change.
-            var spitter = GetComponent<ScrapSpitter>();
-            var spitterFocus = spitter != null ? spitter.WindupWeight : 0f;
-            var spitterRecoilBlink = spitter != null ? spitter.RecoilWeight * 0.78f : 0f;
+            var spitterFocus = _spitter != null ? _spitter.WindupWeight : 0f;
+            var spitterRecoilBlink = _spitter != null ? _spitter.RecoilWeight * 0.78f : 0f;
             blink = Mathf.Max(blink, spitterRecoilBlink);
             blink = Mathf.SmoothStep(0f, 1f, blink);
             for (var i = 0; i < _eyes.Length; i++)
@@ -612,11 +690,7 @@ namespace SpaceAndCrafts.Art
         {
             if (_player == null)
             {
-                var splat = GameObject.Find("Splat_TEMP");
-                if (splat != null)
-                {
-                    _player = splat.transform;
-                }
+                _player = s_scenePlayer;
             }
 
             if (_player == null)
@@ -624,7 +698,8 @@ namespace SpaceAndCrafts.Art
                 return false;
             }
 
-            return (_player.position - transform.position).sqrMagnitude < radius * radius;
+            return !SplatAbilityController.IsPlayerInvisible(_player)
+                && (_player.position - transform.position).sqrMagnitude < radius * radius;
         }
     }
 }

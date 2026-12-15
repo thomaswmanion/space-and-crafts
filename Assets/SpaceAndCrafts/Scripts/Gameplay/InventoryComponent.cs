@@ -25,6 +25,7 @@ namespace SpaceAndCrafts.Gameplay
 
             var progress = PlayerProgressSave.Current;
             AddSaved(progress.acquiredComponentIds);
+            AddSaved(progress.acquiredMaterialIds);
             AddSaved(progress.discoveryBadgeIds);
         }
 

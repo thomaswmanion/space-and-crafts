@@ -51,26 +51,5 @@ namespace SpaceAndCrafts.UI
                 backdrop.localPosition = _backdropRest + new Vector3(ox, oy, 0f);
             }
         }
-
-        private void OnGUI()
-        {
-            if (Time.time > _showUntil)
-            {
-                return;
-            }
-
-            var alpha = Mathf.Clamp01(_showUntil - Time.time);
-            var prev = GUI.color;
-            GUI.color = new Color(1f, 1f, 1f, alpha * 0.92f);
-            var style = new GUIStyle(GUI.skin.label)
-            {
-                fontSize = 22,
-                alignment = TextAnchor.LowerCenter,
-                wordWrap = true,
-                fontStyle = FontStyle.Bold
-            };
-            GUI.Label(new Rect(40f, Screen.height - 120f, Screen.width - 80f, 70f), tagline, style);
-            GUI.color = prev;
-        }
     }
 }

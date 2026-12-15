@@ -19,6 +19,7 @@ namespace SpaceAndCrafts.Gameplay
         private bool _claimed;
         private Vector3 _restScale;
         private Renderer[] _renderers;
+        private Player.SplatMotor _cachedMotor;
 
         public string WonderId => string.IsNullOrWhiteSpace(wonderId) ? gameObject.name : wonderId;
 
@@ -46,6 +47,11 @@ namespace SpaceAndCrafts.Gameplay
                 col.isTrigger = true;
             }
 
+            foreach (var trigger in GetComponents<Collider>())
+            {
+                SpaceAndCrafts.AI.KinematicTriggerBody.EnsureFor(trigger);
+            }
+
             // Continue restores saved wonders for this scene. Hide already claimed
             // beacons immediately so they cannot reappear as duplicate pickups.
             if (PlayerProgressSave.ShouldRestoreSessionProgress
@@ -66,11 +72,36 @@ namespace SpaceAndCrafts.Gameplay
             var t = 1f + Mathf.Sin(Time.time * pulseSpeed) * pulseAmp;
             transform.localScale = _restScale * t;
             transform.Rotate(0f, 35f * Time.deltaTime, 0f, Space.World);
+
+            if (_cachedMotor == null || !_cachedMotor.isActiveAndEnabled)
+            {
+                _cachedMotor = FindAnyObjectByType<Player.SplatMotor>();
+            }
+
+            if (_cachedMotor != null)
+            {
+                var delta = _cachedMotor.transform.position - transform.position;
+                var planarSq = delta.x * delta.x + delta.z * delta.z;
+                if (planarSq <= 1.25f * 1.25f && Mathf.Abs(delta.y) <= 1.5f)
+                {
+                    Claim();
+                }
+            }
         }
 
         private void OnTriggerEnter(Collider other)
         {
             if (_claimed || other.GetComponentInParent<Player.SplatMotor>() == null)
+            {
+                return;
+            }
+
+            Claim();
+        }
+
+        private void Claim()
+        {
+            if (_claimed)
             {
                 return;
             }

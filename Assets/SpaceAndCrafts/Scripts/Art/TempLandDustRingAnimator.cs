@@ -21,6 +21,14 @@ namespace SpaceAndCrafts.Art
             ? Mathf.Clamp01(_elapsed / _duration)
             : 1f;
 
+        private void Awake()
+        {
+            // The pooled burst is activated before its caller configures the ring.
+            // Allocate here as well as in Initialize so any lifecycle callback that
+            // reaches ApplyVisual during activation has a valid destination block.
+            EnsurePropertyBlock();
+        }
+
         public void Initialize(MeshRenderer targetRenderer, Vector3 maximumScale,
             float initialScale, float duration, Color color)
         {
@@ -28,8 +36,14 @@ namespace SpaceAndCrafts.Art
             _maximumScale = maximumScale;
             _initialScale = Mathf.Clamp(initialScale, 0.1f, 1f);
             _duration = Mathf.Max(0.05f, duration);
+            _elapsed = 0f;
             _color = color;
-            _properties ??= new MaterialPropertyBlock();
+            EnsurePropertyBlock();
+            if (_renderer != null)
+            {
+                _renderer.enabled = true;
+            }
+            enabled = true;
             ApplyVisual(0f);
         }
 
@@ -53,6 +67,15 @@ namespace SpaceAndCrafts.Art
 
         private void ApplyVisual(float progress)
         {
+            if (_renderer == null)
+            {
+                return;
+            }
+
+            // Do not rely on Initialize having run in the same frame as AddComponent
+            // or pooled reactivation. Renderer.GetPropertyBlock requires a non-null
+            // destination and throws ArgumentNullException otherwise.
+            EnsurePropertyBlock();
             var eased = 1f - Mathf.Pow(1f - progress, 2f);
             var scale = Mathf.Lerp(_initialScale, 1f, eased);
             transform.localScale = _maximumScale * scale;
@@ -62,6 +85,14 @@ namespace SpaceAndCrafts.Art
             _properties.SetColor(ColorId, tint);
             _properties.SetColor(BaseColorId, tint);
             _renderer.SetPropertyBlock(_properties);
+        }
+
+        private void EnsurePropertyBlock()
+        {
+            if (_properties == null)
+            {
+                _properties = new MaterialPropertyBlock();
+            }
         }
     }
 }

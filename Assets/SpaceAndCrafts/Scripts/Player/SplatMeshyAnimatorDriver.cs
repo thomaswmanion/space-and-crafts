@@ -6,8 +6,9 @@ using UnityEngine;
 namespace SpaceAndCrafts.Player
 {
     /// <summary>
-    /// Small bridge for a Meshy Generic-rig Splat candidate. It drives motor-based
-    /// locomotion and jump/land triggers without scaling the body or physics root.
+    /// Animation and grounding driver for Splat's authored Generic rig
+    /// (Splat_Hero_Odyssey and legacy Meshy fallback). Drives locomotion blending,
+    /// jump/land/reaction states, slope/skid polish, and exact sole-to-ground seating.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class SplatMeshyAnimatorDriver : MonoBehaviour
@@ -27,32 +28,67 @@ namespace SpaceAndCrafts.Player
         private static readonly int DiscoveryId = Animator.StringToHash("Discover");
         private static readonly int ListenId = Animator.StringToHash("Listen");
         private static readonly int OopsId = Animator.StringToHash("Oops");
+        private static readonly int JumpStateId = Animator.StringToHash("Base Layer.Jump");
+        private static readonly int HitStateId = Animator.StringToHash("Base Layer.Hit");
+        private static readonly int PersonalityStateId = Animator.StringToHash("Base Layer.Personality");
+        private static readonly int LocomotionStateId = Animator.StringToHash("Base Layer.Locomotion");
+        private static readonly int LandStateId = Animator.StringToHash("Base Layer.Land");
+        private const float GroundedJumpRecoveryDelay = 0.6f;
+        private const float HitLeanDurationSeconds = 0.30f;
+        private const float HitLeanSideDegrees = 10f;
+        private const float HitLeanForwardDegrees = 7f;
 
         [SerializeField] private Animator animator;
         [SerializeField] private SplatMotor motor;
-        [Tooltip("Motor speed at which the authored Walk clip reaches full weight in the Idle/Walk/Run blend tree.")]
-        [SerializeField, Min(0.01f)] private float fullWalkSpeed = 1.2f;
+        [Tooltip("Measured ground speed at which the authored Walk clip reaches full weight in the Idle/Walk/Run blend tree.")]
+        [SerializeField, Min(0.01f)] private float fullWalkSpeed = 1.6f;
         [SerializeField, Min(0.01f)] private float fullRunSpeed = 7.75f;
-        [SerializeField, Min(0f)] private float speedDampTime = 0.12f;
-        [SerializeField, Min(0f)] private float groundedSoleInset = 0f;
-        [SerializeField, Min(0.01f)] private float maxGroundCorrection = 0.12f;
+        [SerializeField, Min(0f)] private float speedDampTime = 0.10f;
+        [SerializeField, Min(0f)] private float groundedSoleInset = 0.004f;
+        [SerializeField, Min(0.01f)] private float maxGroundCorrection = 0.22f;
+        [Tooltip("Downward-speed threshold for the active Odyssey rig's landing brace.")]
+        [SerializeField, Min(0.01f)] private float descentPoseStartSpeed = 0.5f;
+        [SerializeField, Min(0.02f)] private float descentPoseFullSpeed = 14f;
+        [SerializeField, Range(0f, 20f)] private float descentBodyPitchDegrees = 10f;
+        [SerializeField, Range(0f, 30f)] private float descentArmReachDegrees = 21f;
+        [SerializeField, Range(0f, 20f)] private float descentArmSplayDegrees = 17f;
+        [SerializeField, Min(0.01f)] private float descentPoseResponse = 14f;
 
         private bool _hasGroundedState;
         private bool _wasGrounded;
+        private bool _fallPoseFallbackActive;
+        private bool _landedDuringHitReaction;
+        private bool _motorEventsBound;
+        private float _hitReactionUntil;
+        private float _hitLeanStartedAt = -1f;
+        private Vector3 _hitLeanDirectionLocal;
         private bool _preferInventionActionOnNextLaunch;
+        private bool _inventionLaunchActive;
+        private bool _isOdysseyRig;
+        private float _restLocalY;
+        private bool _hasRestLocalY;
         private Transform[] _animatedTransforms = System.Array.Empty<Transform>();
         private Vector3[] _restScales = System.Array.Empty<Vector3>();
         private SkinnedMeshRenderer[] _skinnedRenderers = System.Array.Empty<SkinnedMeshRenderer>();
         private Transform _idleHead;
         private Transform _idleLeftArm;
         private Transform _idleRightArm;
+        private Transform _odysseyBody;
+        private Transform _odysseyCap;
+        private Transform _odysseyEyeL;
+        private Transform _odysseyEyeR;
         private float _idleLifeWeight;
+        private float _descentPoseWeight;
+        private float _skidLeanAngle;
+        private Quaternion _slopeTilt = Quaternion.identity;
         private string _reactionPoseKind = string.Empty;
         private float _reactionPoseStartedAt;
         private RuntimeAnimatorController _parameterController;
         private AnimatorControllerParameter[] _cachedParameters = System.Array.Empty<AnimatorControllerParameter>();
-
+        private bool _retriedEmptyParameterCache;
+        private float _groundedSince = -1f;
         public float IdleLifeWeightForDiagnostics => _idleLifeWeight;
+        public float DescentPoseWeightForDiagnostics => _descentPoseWeight;
         public string ReactionPoseKindForDiagnostics => _reactionPoseKind;
         public string RuntimeControllerNameForDiagnostics => animator != null
             ? animator.runtimeAnimatorController?.name ?? "missing"
@@ -66,6 +102,31 @@ namespace SpaceAndCrafts.Player
                 return clips.Length > 0 && clips[0].clip != null ? clips[0].clip.name : "no current clip";
             }
         }
+        /// <summary>
+        /// Whether this driver's Animator is enabled on an active object. Resolve the
+        /// driver with FindForPlayer first so captures do not read the hidden rig.
+        /// </summary>
+        public bool RuntimeAnimatorActiveForDiagnostics => animator != null
+            && animator.isActiveAndEnabled
+            && animator.gameObject.activeInHierarchy
+            && animator.runtimeAnimatorController != null;
+        public EntityId RuntimeAnimatorInstanceIdForDiagnostics => animator != null ? animator.GetEntityId() : default;
+        public int RuntimeStateFullPathHashForDiagnostics => RuntimeAnimatorActiveForDiagnostics
+            ? animator.GetCurrentAnimatorStateInfo(0).fullPathHash
+            : 0;
+        public float RuntimeStateNormalizedTimeForDiagnostics => RuntimeAnimatorActiveForDiagnostics
+            ? animator.GetCurrentAnimatorStateInfo(0).normalizedTime
+            : 0f;
+        public bool RuntimeAnimatorIsTransitioningForDiagnostics => RuntimeAnimatorActiveForDiagnostics
+            && animator.IsInTransition(0);
+        public int RuntimeNextStateFullPathHashForDiagnostics => RuntimeAnimatorIsTransitioningForDiagnostics
+            ? animator.GetNextAnimatorStateInfo(0).fullPathHash
+            : 0;
+        public bool HasMoveSpeedParameterForDiagnostics => RuntimeAnimatorActiveForDiagnostics
+            && HasParameter(MoveSpeedId, AnimatorControllerParameterType.Float);
+        public float RuntimeMoveSpeedForDiagnostics => HasMoveSpeedParameterForDiagnostics
+            ? animator.GetFloat(MoveSpeedId)
+            : -1f;
         public bool HasTriggerForDiagnostics(string name) =>
             HasParameter(Animator.StringToHash(name), AnimatorControllerParameterType.Trigger);
         public bool IsPlayingActionForDiagnostics(string stateName)
@@ -101,6 +162,11 @@ namespace SpaceAndCrafts.Player
 
         private void Awake()
         {
+            if (!_hasRestLocalY)
+            {
+                _restLocalY = transform.localPosition.y;
+                _hasRestLocalY = true;
+            }
             CacheAnimator();
             CacheRestScales();
             BindMotor();
@@ -108,6 +174,11 @@ namespace SpaceAndCrafts.Player
 
         private void OnEnable()
         {
+            if (!_hasRestLocalY)
+            {
+                _restLocalY = transform.localPosition.y;
+                _hasRestLocalY = true;
+            }
             CacheAnimator();
             CacheRestScales();
             BindMotor();
@@ -119,39 +190,27 @@ namespace SpaceAndCrafts.Player
 
         private void LateUpdate()
         {
-            // Meshy clips can contain animated scale channels. On a single-shell
-            // round character, a stray parent scale key can stretch the whole
-            // silhouette dramatically. Preserve this candidate's authored bind
-            // scales after Animator evaluation; pose and translation channels
-            // still play normally.
-            for (var i = 0; i < _animatedTransforms.Length; i++)
+            if (!_isOdysseyRig)
             {
-                var target = _animatedTransforms[i];
-                if (target != null)
+                // Legacy Meshy clips can contain unwanted animated scale channels.
+                // Preserve their bind scales; our authored Odyssey rig intentionally
+                // animates EyeL/EyeR blinks, Discover widen, Victory squint, and Land squash!
+                for (var i = 0; i < _animatedTransforms.Length; i++)
                 {
-                    target.localScale = _restScales[i];
+                    var target = _animatedTransforms[i];
+                    if (target != null)
+                    {
+                        target.localScale = _restScales[i];
+                    }
                 }
             }
 
             ApplyGroundedIdleLife();
             ApplyReactionPose();
-
-            if (motor != null && motor.IsGrounded)
-            {
-                var controller = motor.GetComponent<CharacterController>();
-                if (controller != null && controller.enabled)
-                {
-                    var contactRepair = motor.GetComponent<SplatVisualRepair>();
-                    // Prefer independent, weighted foot seating for the Meshy rig.
-                    // The whole rendered bounds include Splat's round body and can
-                    // falsely position his feet over a slope or narrow platform.
-                    if (contactRepair == null
-                        || !contactRepair.AlignMeshyGroundedSolesAfterPose())
-                    {
-                        AlignVisualBottomToSupport(controller.bounds.min.y - groundedSoleInset);
-                    }
-                }
-            }
+            ApplyDirectionalHitLean();
+            ApplySlopeAndSkidPolish();
+            ApplyDescentBrace();
+            SeatVisualOnGround();
         }
 
         private void OnDisable()
@@ -165,8 +224,6 @@ namespace SpaceAndCrafts.Player
 
         private void HandleLevelCompleted()
         {
-            // Hold an attentive pose while the repaired gateway answers; the
-            // celebration belongs to Vesper's reply, not the boss's defeat.
             TriggerListen();
         }
 
@@ -193,12 +250,18 @@ namespace SpaceAndCrafts.Player
                 return;
             }
 
-            var speed = motor != null ? motor.PlanarVelocity.magnitude : 0f;
-            // The controller's authored blend thresholds are Idle=0, Walk=0.45,
-            // Run=2. Map the measured walking pace to the Walk threshold directly;
-            // a single linear 0..2 map left ordinary 1.2 m/s motion mostly blended
-            // with Idle and delayed full Walk until about 1.74 m/s. Keep Run at 2
-            // when the motor reaches its configured fullRunSpeed.
+            var grounded = motor == null || motor.IsGrounded;
+            var preservingGroundedPersonality = grounded && IsInOrEnteringPersonalityState();
+
+            // Drive the blend from the movement the CharacterController actually
+            // achieved, not requested momentum. A blocked Splat should settle to
+            // idle instead of running in place against scenery.
+            // Victory vistas temporarily disable the motor while retaining its
+            // last displacement sample. Treat a disabled motor as stationary so
+            // Splat does not keep a run blend during the staged ending shot.
+            var speed = motor != null && motor.isActiveAndEnabled
+                ? motor.LastAppliedPlanarVelocity.magnitude
+                : 0f;
             var walkSpeed = Mathf.Max(0.01f, fullWalkSpeed);
             var runSpeed = Mathf.Max(walkSpeed + 0.01f, fullRunSpeed);
             const float walkBlendThreshold = 0.45f;
@@ -209,10 +272,39 @@ namespace SpaceAndCrafts.Player
                     Mathf.Clamp01((speed - walkSpeed) / (runSpeed - walkSpeed)));
             if (HasParameter(MoveSpeedId, AnimatorControllerParameterType.Float))
             {
-                animator.SetFloat(MoveSpeedId, normalizedBlend, speedDampTime, Time.deltaTime);
+                if (preservingGroundedPersonality)
+                {
+                    // The authored Personality state is a one-shot with an exit
+                    // transition back to Locomotion. Keep its blend-tree input at
+                    // the idle value until that exit completes; stale last-frame
+                    // movement must not take the MoveSpeed exit at its crouched or
+                    // side-pose tail. Physics and higher-priority action/reaction
+                    // transitions still run normally.
+                    animator.SetFloat(MoveSpeedId, 0f);
+                }
+                else
+                {
+                    animator.SetFloat(MoveSpeedId, normalizedBlend, speedDampTime, Time.deltaTime);
+                }
             }
 
-            var grounded = motor == null || motor.IsGrounded;
+            _groundedSince = grounded
+                ? (_groundedSince < 0f ? Time.time : _groundedSince)
+                : -1f;
+            if (_landedDuringHitReaction)
+            {
+                if (!grounded)
+                {
+                    // The player jumped again before the hit pose finished.
+                    _landedDuringHitReaction = false;
+                }
+                else if (Time.time >= _hitReactionUntil)
+                {
+                    _landedDuringHitReaction = false;
+                    PlayLandingAnimation();
+                }
+            }
+
             if (!_hasGroundedState)
             {
                 _hasGroundedState = true;
@@ -222,14 +314,20 @@ namespace SpaceAndCrafts.Player
             {
                 if (_preferInventionActionOnNextLaunch)
                 {
-                    // The invention launch already chose a specific character
-                    // action. Do not replace it with the generic jump on the
-                    // same grounded-to-airborne edge.
                     _preferInventionActionOnNextLaunch = false;
                 }
                 else
                 {
-                    TriggerJump();
+                    // The actual Jumped event owns authored takeoff. A ledge
+                    // fall has the same grounding edge but must not play Jump.
+                    if (motor != null && motor.VerticalVelocity > 0.1f)
+                    {
+                        TriggerJump();
+                    }
+                    else
+                    {
+                        _fallPoseFallbackActive = true;
+                    }
                 }
             }
             else if (grounded)
@@ -238,26 +336,330 @@ namespace SpaceAndCrafts.Player
             }
 
             _wasGrounded = grounded;
+
+            // There is no authored Fall clip on the current rig. Preserve each
+            // one-shot action through its natural exit, then hold the existing
+            // locomotion blend at idle while the procedural descent brace/sway
+            // provides an airborne pose. This covers long Jump and UseInvention
+            // launches without replacing an active action or ground-pound.
+            if (!grounded && motor != null && !motor.IsGroundPounding
+                && motor.VerticalVelocity < -0.5f
+                && animator.HasState(0, JumpStateId)
+                && animator.HasState(0, LocomotionStateId))
+            {
+                var state = animator.GetCurrentAnimatorStateInfo(0);
+                if (!animator.IsInTransition(0) && state.fullPathHash == JumpStateId
+                    && state.normalizedTime >= 1f)
+                {
+                    animator.CrossFadeInFixedTime(LocomotionStateId, 0.12f, 0, 0f);
+                    _fallPoseFallbackActive = true;
+                }
+                else if (!animator.IsInTransition(0)
+                    && state.fullPathHash == LocomotionStateId)
+                {
+                    // An invention one-shot (notably Boing) may already have
+                    // exited to Locomotion before the long descent begins. The
+                    // guarded state check means the action has completed; do
+                    // not cut Personality, Hit, Dodge, or another response short.
+                    _fallPoseFallbackActive = true;
+                }
+            }
+
+            if (_fallPoseFallbackActive && HasParameter(MoveSpeedId, AnimatorControllerParameterType.Float))
+            {
+                animator.SetFloat(MoveSpeedId, 0f, speedDampTime, Time.deltaTime);
+            }
+
+            RecoverGroundedJumpPose();
+
+        }
+
+        private bool IsInOrEnteringPersonalityState()
+        {
+            if (animator == null || !animator.HasState(0, PersonalityStateId))
+            {
+                return false;
+            }
+
+            var current = animator.GetCurrentAnimatorStateInfo(0);
+            if (current.fullPathHash == PersonalityStateId)
+            {
+                return true;
+            }
+
+            return animator.IsInTransition(0)
+                && animator.GetNextAnimatorStateInfo(0).fullPathHash == PersonalityStateId;
+        }
+
+        private void RecoverGroundedJumpPose()
+        {
+            if (motor == null || !motor.IsGrounded || _groundedSince < 0f
+                || Time.time - _groundedSince < GroundedJumpRecoveryDelay
+                || animator == null || animator.runtimeAnimatorController == null
+                || !animator.HasState(0, JumpStateId)
+                || !animator.HasState(0, LocomotionStateId))
+            {
+                return;
+            }
+
+            var state = animator.GetCurrentAnimatorStateInfo(0);
+            var isJumpState = state.fullPathHash == JumpStateId;
+            var transitioningToJump = animator.IsInTransition(0)
+                && animator.GetNextAnimatorStateInfo(0).fullPathHash == JumpStateId;
+            if (!isJumpState && !transitioningToJump)
+            {
+                return;
+            }
+
+            // A real landing should leave Jump through the controller's Land
+            // transition. If that transition never takes, don't let an airborne
+            // pose remain on grounded Splat after a checkpoint recovery.
+            if (animator.IsInTransition(0)
+                && animator.GetNextAnimatorStateInfo(0).fullPathHash == LandStateId)
+            {
+                return;
+            }
+
+            ResetTriggerIfPresent(JumpId);
+            ResetTriggerIfPresent(LandId);
+            animator.CrossFadeInFixedTime(LocomotionStateId, 0.08f, 0, 0f);
+            _fallPoseFallbackActive = false;
         }
 
         private void CacheAnimator()
         {
-            if (animator == null)
+            // A prefab can retain a disabled rig Animator in this serialized slot
+            // while the promoted visual runs a different child Animator. Prefer
+            // the live controller so both animation updates and diagnostics follow
+            // the mesh the player can actually see.
+            if (animator == null || !animator.isActiveAndEnabled
+                || !animator.gameObject.activeInHierarchy
+                || animator.runtimeAnimatorController == null)
             {
-                animator = GetComponent<Animator>() ?? GetComponentInChildren<Animator>(true);
-                _skinnedRenderers = animator != null
-                    ? animator.GetComponentsInChildren<SkinnedMeshRenderer>(true)
-                    : System.Array.Empty<SkinnedMeshRenderer>();
+                var candidates = GetComponentsInChildren<Animator>(true);
+                Animator fallback = null;
+                Animator active = null;
+                for (var i = 0; i < candidates.Length; i++)
+                {
+                    var candidate = candidates[i];
+                    if (candidate == null || candidate.runtimeAnimatorController == null)
+                    {
+                        continue;
+                    }
+
+                    if (fallback == null)
+                    {
+                        fallback = candidate;
+                    }
+
+                    if (candidate.isActiveAndEnabled && candidate.gameObject.activeInHierarchy)
+                    {
+                        active = candidate;
+                        break;
+                    }
+                }
+
+                var resolved = active != null ? active : fallback;
+                if (resolved != animator)
+                {
+                    animator = resolved;
+                    _parameterController = null;
+                    _cachedParameters = System.Array.Empty<AnimatorControllerParameter>();
+                    _retriedEmptyParameterCache = false;
+                    _skinnedRenderers = animator != null
+                        ? animator.GetComponentsInChildren<SkinnedMeshRenderer>(true)
+                        : System.Array.Empty<SkinnedMeshRenderer>();
+                    CacheRestScales();
+                }
+            }
+        }
+
+        private void SeatVisualOnGround()
+        {
+            if (motor == null)
+            {
+                return;
+            }
+
+            var controller = motor.GetComponent<CharacterController>();
+            if (controller == null || !controller.enabled)
+            {
+                return;
+            }
+
+            if (_isOdysseyRig)
+            {
+                // Splat_Hero_Odyssey has exact flat soles at model local Y = 0.000.
+                // Seat directly to the real walkable surface beneath Splat — zero
+                // AABB jitter, zero floating, zero sinking on flat or sloped terrain!
+                if (motor.IsGrounded)
+                {
+                    // Use the exact support selected by SplatMotor. A second ray
+                    // from the capsule centre can hit an overlapping upper deck
+                    // or nearby slope and make the visual bob independently of
+                    // the collision state that says the player is grounded.
+                    var supportY = motor.GroundSupportPoint.y;
+                    var desiredWorldY = supportY - groundedSoleInset;
+                    var parentScaleY = transform.parent != null
+                        ? Mathf.Max(0.01f, Mathf.Abs(transform.parent.lossyScale.y))
+                        : 1f;
+                    var parentY = transform.parent != null ? transform.parent.position.y : 0f;
+                    var desiredLocalY = (desiredWorldY - parentY) / parentScaleY;
+                    var clampedLocalY = Mathf.Clamp(desiredLocalY,
+                        _restLocalY - maxGroundCorrection, _restLocalY + maxGroundCorrection);
+                    var lp = transform.localPosition;
+                    var blend = 1f - Mathf.Exp(-28f * Time.deltaTime);
+                    lp.x = 0f;
+                    lp.z = 0f;
+                    lp.y = Mathf.Lerp(lp.y, clampedLocalY, blend);
+                    transform.localPosition = lp;
+                }
+                else
+                {
+                    var lp = transform.localPosition;
+                    var blend = 1f - Mathf.Exp(-14f * Time.deltaTime);
+                    lp.x = 0f;
+                    lp.z = 0f;
+                    lp.y = Mathf.Lerp(lp.y, _restLocalY, blend);
+                    transform.localPosition = lp;
+                }
+                return;
+            }
+
+            if (motor.IsGrounded)
+            {
+                var contactRepair = motor.GetComponent<SplatVisualRepair>();
+                if (contactRepair == null || !contactRepair.AlignMeshyGroundedSolesAfterPose())
+                {
+                    AlignVisualBottomToSupport(controller.bounds.min.y - groundedSoleInset);
+                }
+            }
+        }
+
+        private void ApplySlopeAndSkidPolish()
+        {
+            if (!_isOdysseyRig || motor == null)
+            {
+                return;
+            }
+
+            // Gentle Mario-style slope alignment on rolling open-world hills (capped at 12 deg)
+            var targetTilt = Quaternion.identity;
+            if (motor.IsGrounded && motor.GroundNormal.sqrMagnitude > 0.5f)
+            {
+                var localNormal = transform.parent != null
+                    ? transform.parent.InverseTransformDirection(motor.GroundNormal).normalized
+                    : motor.GroundNormal.normalized;
+                var fullTilt = Quaternion.FromToRotation(Vector3.up, localNormal);
+                var angle = Quaternion.Angle(Quaternion.identity, fullTilt);
+                if (angle > 0.5f)
+                {
+                    var clampedFraction = Mathf.Min(1f, 12f / angle) * 0.55f;
+                    targetTilt = Quaternion.Slerp(Quaternion.identity, fullTilt, clampedFraction);
+                }
+            }
+
+            var tiltBlend = 1f - Mathf.Exp(-12f * Time.deltaTime);
+            _slopeTilt = Quaternion.Slerp(_slopeTilt, targetTilt, tiltBlend);
+            transform.localRotation = _slopeTilt;
+
+            // Playful Mario skid-turn lean back on Body bone!
+            var targetSkid = motor.IsGrounded && motor.IsSkidding ? -8f : 0f;
+            _skidLeanAngle = Mathf.Lerp(_skidLeanAngle, targetSkid, 1f - Mathf.Exp(-18f * Time.deltaTime));
+            if (_odysseyBody != null && Mathf.Abs(_skidLeanAngle) > 0.25f)
+            {
+                _odysseyBody.localRotation *= Quaternion.Euler(_skidLeanAngle, 0f, 0f);
+            }
+        }
+
+        private void ApplyDescentBrace()
+        {
+            if (!_isOdysseyRig || motor == null)
+            {
+                _descentPoseWeight = 0f;
+                return;
+            }
+
+            // The current authored Jump clip settles into one pose shortly after
+            // the apex. Blend toward a compact, forward-reaching brace as the
+            // motor descends so the fall reads as a deliberate landing phase.
+            var downwardSpeed = !motor.IsGrounded ? Mathf.Max(0f, -motor.VerticalVelocity) : 0f;
+            var normalizedDescent = Mathf.InverseLerp(
+                descentPoseStartSpeed,
+                Mathf.Max(descentPoseStartSpeed + 0.01f, descentPoseFullSpeed),
+                downwardSpeed);
+            var targetWeight = Mathf.SmoothStep(0f, 1f, normalizedDescent);
+            _descentPoseWeight = Mathf.MoveTowards(
+                _descentPoseWeight, targetWeight, Time.deltaTime * descentPoseResponse);
+            if (_descentPoseWeight <= 0.001f)
+            {
+                return;
+            }
+
+            var weight = _descentPoseWeight;
+            if (_odysseyBody != null)
+            {
+                _odysseyBody.localRotation *= Quaternion.Euler(descentBodyPitchDegrees * weight, 0f, 0f);
+            }
+
+            if (_idleLeftArm != null)
+            {
+                _idleLeftArm.localRotation *= Quaternion.Euler(
+                    descentArmReachDegrees * weight, 0f, descentArmSplayDegrees * weight);
+            }
+
+            if (_idleRightArm != null)
+            {
+                _idleRightArm.localRotation *= Quaternion.Euler(
+                    descentArmReachDegrees * weight, 0f, -descentArmSplayDegrees * weight);
+            }
+
+            // Add a restrained, asymmetrical air-current response during an
+            // ordinary fall. Keep ground-pound and all grounded/ascending
+            // poses on their existing paths.
+            if (!motor.IsGroundPounding && downwardSpeed > descentPoseStartSpeed)
+            {
+                const float fallSwayFrequencyHz = 1.05f;
+                const float bodyRollSwayDegrees = 2.25f;
+                const float armReachSwayDegrees = 2.5f;
+                const float armSplaySwayDegrees = 1.5f;
+
+                var fallWeight = Mathf.SmoothStep(0f, 1f, normalizedDescent);
+                var phase = Time.time * (2f * Mathf.PI * fallSwayFrequencyHz);
+                var sway = Mathf.Sin(phase) * fallWeight;
+                var armSway = Mathf.Sin(phase + 0.8f) * fallWeight;
+                if (_odysseyBody != null)
+                {
+                    _odysseyBody.localRotation *= Quaternion.Euler(0f, 0f, bodyRollSwayDegrees * sway);
+                }
+
+                if (_idleLeftArm != null)
+                {
+                    _idleLeftArm.localRotation *= Quaternion.Euler(
+                        armReachSwayDegrees * armSway, 0f, armSplaySwayDegrees * sway);
+                }
+
+                if (_idleRightArm != null)
+                {
+                    _idleRightArm.localRotation *= Quaternion.Euler(
+                        armReachSwayDegrees * -armSway, 0f, armSplaySwayDegrees * sway);
+                }
             }
         }
 
         /// <summary>
         /// Re-seats the skinned silhouette after Animator evaluation without
-        /// scaling the body or moving the gameplay collider. Used by the editor
-        /// preview to sample how grounded poses fit a flat support plane.
+        /// scaling the body or moving the gameplay collider.
         /// </summary>
         public float AlignVisualBottomToSupport(float supportY)
         {
+            if (_isOdysseyRig)
+            {
+                var delta = Mathf.Clamp(supportY - transform.position.y, -maxGroundCorrection, maxGroundCorrection);
+                transform.position += Vector3.up * delta;
+                return delta;
+            }
+
             if ((_skinnedRenderers == null || _skinnedRenderers.Length == 0) && animator != null)
             {
                 _skinnedRenderers = animator.GetComponentsInChildren<SkinnedMeshRenderer>(true);
@@ -301,12 +703,23 @@ namespace SpaceAndCrafts.Player
                 _idleHead = null;
                 _idleLeftArm = null;
                 _idleRightArm = null;
+                _odysseyBody = null;
+                _odysseyCap = null;
+                _odysseyEyeL = null;
+                _odysseyEyeR = null;
+                _isOdysseyRig = false;
                 return;
             }
 
             _animatedTransforms = animator.GetComponentsInChildren<Transform>(true);
             _skinnedRenderers = animator.GetComponentsInChildren<SkinnedMeshRenderer>(true);
-            _idleHead = FindRigTransform("Head");
+            _odysseyBody = FindRigTransform("Body");
+            _odysseyCap = FindRigTransform("Cap");
+            _odysseyEyeL = FindRigTransform("EyeL");
+            _odysseyEyeR = FindRigTransform("EyeR");
+            _isOdysseyRig = _odysseyBody != null && _odysseyEyeL != null && _odysseyEyeR != null;
+
+            _idleHead = FindRigTransform("Head") ?? _odysseyBody;
             _idleLeftArm = FindRigTransform("LeftArm");
             _idleRightArm = FindRigTransform("RightArm");
             _restScales = new Vector3[_animatedTransforms.Length];
@@ -338,9 +751,6 @@ namespace SpaceAndCrafts.Player
                 idle = animator.GetCurrentAnimatorStateInfo(0).IsName("Locomotion");
             }
 
-            // Blend the small secondary motion in/out with the base state so
-            // takeoff, landing, walking, and the Friendly Hello keep ownership
-            // of the same rig bones without a pose pop.
             _idleLifeWeight = Mathf.MoveTowards(_idleLifeWeight, idle ? 1f : 0f,
                 Time.deltaTime * 3f);
             if (_idleLifeWeight <= 0f)
@@ -348,11 +758,23 @@ namespace SpaceAndCrafts.Player
                 return;
             }
 
-            // Readable curious head tilt and shoulder counter-sway, layered on
-            // the genuine Meshy idle pose. Keep the secondary motion in the
-            // upper rig: the round shell, root, hips and feet retain their
-            // authored scales and grounded pose.
-            var phase = Time.time * (Mathf.PI * 2f / 3.4f);
+            // On the authored Odyssey rig, Splat_Idle already carries joyful breathing,
+            // blinking, and gentle sway — keep layered curiosity extra subtle so the
+            // round ball silhouette stays 100% poised and charming.
+            var phase = Time.time * (Mathf.PI * 2f / 3.8f);
+            if (_isOdysseyRig)
+            {
+                // Keep the authored idle clip's breathing/blink as the main motion;
+                // this additive layer should read as a tiny living tilt, not a wobble.
+                var gentleYaw = Mathf.Sin(phase) * 2.5f * _idleLifeWeight;
+                var gentleRoll = Mathf.Sin(phase * 0.5f + 0.3f) * 1.0f * _idleLifeWeight;
+                if (_odysseyBody != null)
+                {
+                    _odysseyBody.localRotation *= Quaternion.Euler(0f, gentleYaw, gentleRoll);
+                }
+                return;
+            }
+
             var yaw = (Mathf.Sin(phase) * 12f + Mathf.Sin(phase * 0.5f + 0.4f) * 2f) * _idleLifeWeight;
             var pitch = Mathf.Sin(phase * 0.5f + 1.1f) * 4.5f * _idleLifeWeight;
             var roll = Mathf.Sin(phase * 0.5f + 0.25f) * 3f * _idleLifeWeight;
@@ -377,42 +799,44 @@ namespace SpaceAndCrafts.Player
         private void BindMotor()
         {
             var found = GetComponentInParent<SplatMotor>();
-            if (found == motor)
+            if (found != motor)
             {
-                return;
+                UnbindMotor();
+                motor = found;
             }
 
-            UnbindMotor();
-            motor = found;
-            if (motor == null)
+            // Scene-authored instances serialize their motor reference. Do not
+            // mistake that reference for an existing event subscription: Awake
+            // and OnEnable both call BindMotor before any event has been bound.
+            if (motor == null || _motorEventsBound)
             {
                 return;
             }
 
             motor.Jumped += HandleJumped;
             motor.Landed += HandleLanded;
+            _motorEventsBound = true;
         }
 
         private void UnbindMotor()
         {
-            if (motor == null)
+            if (_motorEventsBound && motor != null)
             {
-                return;
+                motor.Jumped -= HandleJumped;
+                motor.Landed -= HandleLanded;
             }
 
-            motor.Jumped -= HandleJumped;
-            motor.Landed -= HandleLanded;
+            _motorEventsBound = false;
             motor = null;
         }
 
         private void HandleJumped()
         {
+            _fallPoseFallbackActive = false;
             if (_preferInventionActionOnNextLaunch)
             {
-                // A Boing-O-Matic launch already selected its invention action.
-                // Consume the synchronous motor event here so it cannot also set
-                // the generic Jump trigger and win the controller's transition race.
                 _preferInventionActionOnNextLaunch = false;
+                _inventionLaunchActive = true;
                 _hasGroundedState = true;
                 _wasGrounded = false;
                 return;
@@ -423,22 +847,89 @@ namespace SpaceAndCrafts.Player
 
         private void HandleLanded()
         {
+            if (Time.time < _hitReactionUntil)
+            {
+                // Keep the hit pose intact, then play the landing once the short
+                // damage reaction window has elapsed if Splat is still grounded.
+                _landedDuringHitReaction = true;
+                _fallPoseFallbackActive = false;
+                _inventionLaunchActive = false;
+                _hasGroundedState = true;
+                _wasGrounded = true;
+                return;
+            }
+
+            PlayLandingAnimation();
+        }
+
+        private void PlayLandingAnimation()
+        {
             if (animator != null && animator.runtimeAnimatorController != null)
             {
                 ResetTriggerIfPresent(JumpId);
-                SetTriggerIfPresent(LandId);
+                var currentState = animator.GetCurrentAnimatorStateInfo(0);
+                var locomotionOwnsFallPose = currentState.fullPathHash == LocomotionStateId
+                    || (animator.IsInTransition(0)
+                        && animator.GetNextAnimatorStateInfo(0).fullPathHash == LocomotionStateId);
+                if (_inventionLaunchActive && motor != null && motor.IsGrounded
+                    && animator.HasState(0, LandStateId))
+                {
+                    // Some active legacy Splat controllers give UseInvention only
+                    // an exit-time transition and no Land-trigger transition. Keep
+                    // the vault action intact in flight, then let the real grounded
+                    // Landed event own the landing pose for this crafted launch.
+                    animator.CrossFadeInFixedTime(LandStateId, 0.06f, 0, 0f);
+                }
+                else if (_fallPoseFallbackActive && locomotionOwnsFallPose
+                    && animator.HasState(0, LandStateId))
+                {
+                    // Land has no transition from Locomotion. Let the grounded
+                    // event interrupt only the fallback Locomotion blend; don't
+                    // steal an unrelated action/reaction transition.
+                    animator.CrossFadeInFixedTime(LandStateId, 0.06f, 0, 0f);
+                }
+                else
+                {
+                    SetTriggerIfPresent(LandId);
+                }
             }
 
+            _fallPoseFallbackActive = false;
+            _inventionLaunchActive = false;
             _hasGroundedState = true;
             _wasGrounded = true;
         }
 
         private void TriggerJump()
         {
+            // Knockback can emit the Jumped event after Hit has started. Keep
+            // the authored damage pose intact for its short clip, then allow
+            // subsequent player jumps normally.
+            if (Time.time < _hitReactionUntil)
+            {
+                _fallPoseFallbackActive = true;
+                _hasGroundedState = true;
+                _wasGrounded = false;
+                return;
+            }
+
             if (animator != null && animator.runtimeAnimatorController != null)
             {
                 ResetTriggerIfPresent(LandId);
-                SetTriggerIfPresent(JumpId);
+                if (animator.HasState(0, JumpStateId))
+                {
+                    // Personality clips have no Jump-trigger transition and
+                    // otherwise hold Splat until their exit time. A physics
+                    // takeoff is immediate, so preempt any idle/personality
+                    // state with the authored takeoff clip instead of showing
+                    // an airborne neutral pose before Jump begins.
+                    ResetTriggerIfPresent(JumpId);
+                    animator.CrossFadeInFixedTime(JumpStateId, 0.06f, 0, 0f);
+                }
+                else
+                {
+                    SetTriggerIfPresent(JumpId);
+                }
             }
 
             _hasGroundedState = true;
@@ -448,9 +939,24 @@ namespace SpaceAndCrafts.Player
         public void TriggerVictory()
         {
             _reactionPoseKind = string.Empty;
+            if (animator == null || animator.runtimeAnimatorController == null)
+            {
+                CacheAnimator();
+            }
+
             if (animator != null && animator.runtimeAnimatorController != null)
             {
-                SetTriggerIfPresent(VictoryId);
+                ResetTriggerIfPresent(PersonalityTriggerId);
+                ResetTriggerIfPresent(ListenId);
+                var victoryHash = Animator.StringToHash("Base Layer.Victory");
+                if (animator.HasState(0, victoryHash))
+                {
+                    animator.CrossFadeInFixedTime(victoryHash, 0.08f, 0, 0f);
+                }
+                else
+                {
+                    SetTriggerIfPresent(VictoryId);
+                }
             }
         }
 
@@ -475,15 +981,18 @@ namespace SpaceAndCrafts.Player
             _reactionPoseKind = stateName;
             _reactionPoseStartedAt = Time.time;
 
-            // A reaction should respond even if a jump/landing transition is
-            // already in progress. Trigger-only Any State transitions can be
-            // deferred by that blend, so crossfade into the authored same-rig
-            // reaction directly while retaining the controller's exit behavior.
+            // Clear competing triggers so a generic wave or locomotion edge
+            // can never overwrite Oops, Discover, or Listen!
+            ResetTriggerIfPresent(PersonalityTriggerId);
+            ResetTriggerIfPresent(PickupId);
+            ResetTriggerIfPresent(JumpId);
+            ResetTriggerIfPresent(LandId);
             ResetTriggerIfPresent(triggerId);
+
             var fullStateHash = Animator.StringToHash($"Base Layer.{stateName}");
             if (animator.HasState(0, fullStateHash))
             {
-                animator.CrossFadeInFixedTime(fullStateHash, 0.08f, 0, 0f);
+                animator.CrossFadeInFixedTime(fullStateHash, 0.07f, 0, 0f);
             }
             else
             {
@@ -504,6 +1013,13 @@ namespace SpaceAndCrafts.Player
                 return;
             }
 
+            // On the authored Odyssey rig, Splat_Oops / Splat_Discover / Splat_Listen
+            // already contain custom sculpted body, arm, brow, eye, and smile animation!
+            if (_isOdysseyRig)
+            {
+                return;
+            }
+
             var weight = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / 0.10f));
             if (!heldPose)
             {
@@ -517,19 +1033,16 @@ namespace SpaceAndCrafts.Player
             switch (_reactionPoseKind)
             {
                 case "Oops":
-                    // Sheepish inward flinch with a brief downward head dip.
                     head = new Vector3(10f, 0f, -11f);
                     leftArm = 24f;
                     rightArm = -24f;
                     break;
                 case "Discover":
-                    // Curious head tilt and open arms, visibly distinct from refusal.
                     head = new Vector3(-3f, 0f, 14f);
                     leftArm = 38f;
                     rightArm = -38f;
                     break;
                 case "Listen":
-                    // Hold one hand near the ear while Splat tilts toward the signal.
                     head = new Vector3(0f, 0f, 17f);
                     leftArm = 5f;
                     rightArm = -54f;
@@ -553,8 +1066,6 @@ namespace SpaceAndCrafts.Player
 
             if (animator != null && animator.runtimeAnimatorController != null)
             {
-                // The existing reviewed one-arm hello doubles as a friendly
-                // acknowledgement when Splat interacts with a character or prop.
                 if (HasParameter(PersonalityIdleId, AnimatorControllerParameterType.Int))
                 {
                     animator.SetInteger(PersonalityIdleId, 1);
@@ -565,13 +1076,11 @@ namespace SpaceAndCrafts.Player
             }
         }
 
-        /// <summary>Play the same-rig authored pickup gesture when Splat collects an item.</summary>
         public void TriggerPickup()
         {
             TriggerOneShot(PickupId);
         }
 
-        /// <summary>Play the controller's same-rig invention-use action for a crafted launch.</summary>
         public void TriggerUseInvention()
         {
             if (animator == null || animator.runtimeAnimatorController == null)
@@ -588,11 +1097,62 @@ namespace SpaceAndCrafts.Player
             TriggerOneShot(UseInventionId);
         }
 
-        /// <summary>Optional action hooks for future authored traversal/combat inputs.</summary>
         public void TriggerDodge() => TriggerOneShot(DodgeId);
         public void TriggerAirAttack() => TriggerOneShot(AirAttackId);
         public void TriggerRunJumpRoll() => TriggerOneShot(RunJumpRollId);
-        public void TriggerHitReaction() => TriggerOneShot(HitId);
+        public void TriggerHitReaction(Vector3 worldKnockbackDirection)
+        {
+            if (animator == null || animator.runtimeAnimatorController == null)
+            {
+                CacheAnimator();
+            }
+
+            if (animator == null || animator.runtimeAnimatorController == null)
+            {
+                return;
+            }
+
+            // Damage must interrupt a pending jump/land/action edge. Knockback
+            // commonly changes grounded state on the same frame, so the regular
+            // grounding update can otherwise CrossFade to Jump after Hit is set.
+            _reactionPoseKind = string.Empty;
+            _hitReactionUntil = Time.time + 0.55f;
+            worldKnockbackDirection.y = 0f;
+            if (worldKnockbackDirection.sqrMagnitude < 0.001f)
+            {
+                worldKnockbackDirection = -transform.forward;
+            }
+            _hitLeanDirectionLocal = transform.InverseTransformDirection(worldKnockbackDirection.normalized);
+            _hitLeanStartedAt = Time.time;
+            _landedDuringHitReaction = false;
+            ResetTriggerIfPresent(HitId);
+            ResetTriggerIfPresent(JumpId);
+            ResetTriggerIfPresent(LandId);
+            ResetTriggerIfPresent(PersonalityTriggerId);
+            ResetTriggerIfPresent(PickupId);
+            ResetTriggerIfPresent(VictoryId);
+            ResetTriggerIfPresent(DodgeId);
+            ResetTriggerIfPresent(AirAttackId);
+            ResetTriggerIfPresent(RunJumpRollId);
+            ResetTriggerIfPresent(UseInventionId);
+            ResetTriggerIfPresent(DiscoveryId);
+            ResetTriggerIfPresent(ListenId);
+            ResetTriggerIfPresent(OopsId);
+
+            if (animator.HasState(0, HitStateId))
+            {
+                // The active Odyssey controller has a short AnyState Hit clip.
+                // CrossFade gives it priority over the jump/land edge instead of
+                // waiting for Animator trigger ordering on the next evaluation.
+                animator.CrossFadeInFixedTime(HitStateId, 0.04f, 0, 0f);
+            }
+            else
+            {
+                // Older fallback controllers may expose the trigger without a
+                // state using the current naming convention.
+                SetTriggerIfPresent(HitId);
+            }
+        }
 
         private void TriggerOneShot(int triggerId)
         {
@@ -613,16 +1173,32 @@ namespace SpaceAndCrafts.Player
         public void ResetAfterRespawn()
         {
             _reactionPoseKind = string.Empty;
+            _hitReactionUntil = 0f;
+            _hitLeanStartedAt = -1f;
+            _hitLeanDirectionLocal = Vector3.zero;
+            _landedDuringHitReaction = false;
+            _fallPoseFallbackActive = false;
+            _inventionLaunchActive = false;
+            _preferInventionActionOnNextLaunch = false;
+            _groundedSince = -1f;
             if (animator == null || animator.runtimeAnimatorController == null)
             {
                 CacheAnimator();
             }
 
             if (animator == null || animator.runtimeAnimatorController == null) return;
+            // Respawn is a hard animation boundary: queued reactions and one-shot
+            // actions from the death frame must not replay over the safe spawn pose.
+            ResetTriggerIfPresent(HitId);
             ResetTriggerIfPresent(JumpId);
             ResetTriggerIfPresent(LandId);
             ResetTriggerIfPresent(PersonalityTriggerId);
+            ResetTriggerIfPresent(PickupId);
             ResetTriggerIfPresent(VictoryId);
+            ResetTriggerIfPresent(DodgeId);
+            ResetTriggerIfPresent(AirAttackId);
+            ResetTriggerIfPresent(RunJumpRollId);
+            ResetTriggerIfPresent(UseInventionId);
             ResetTriggerIfPresent(DiscoveryId);
             ResetTriggerIfPresent(ListenId);
             ResetTriggerIfPresent(OopsId);
@@ -632,6 +1208,33 @@ namespace SpaceAndCrafts.Player
             }
 
             animator.Play("Locomotion", 0, 0f);
+        }
+
+        private void ApplyDirectionalHitLean()
+        {
+            if (!_isOdysseyRig || _odysseyBody == null || _hitLeanStartedAt < 0f)
+            {
+                return;
+            }
+
+            var elapsed = Time.time - _hitLeanStartedAt;
+            if (elapsed >= HitLeanDurationSeconds)
+            {
+                _hitLeanStartedAt = -1f;
+                _hitLeanDirectionLocal = Vector3.zero;
+                return;
+            }
+
+            // The authored Hit clip already handles the full-body impact. This
+            // restrained directional overlay makes the force readable from a
+            // side view without changing the clip, movement, or hit duration.
+            var attack = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / 0.055f));
+            var release = 1f - Mathf.SmoothStep(0f, 1f,
+                Mathf.Clamp01((elapsed - 0.055f) / (HitLeanDurationSeconds - 0.055f)));
+            var weight = attack * release;
+            var pitch = _hitLeanDirectionLocal.z * HitLeanForwardDegrees * weight;
+            var roll = -_hitLeanDirectionLocal.x * HitLeanSideDegrees * weight;
+            _odysseyBody.localRotation *= Quaternion.Euler(pitch, 0f, roll);
         }
 
         private bool HasParameter(int id, AnimatorControllerParameterType type)
@@ -647,6 +1250,16 @@ namespace SpaceAndCrafts.Player
             if (currentController != _parameterController)
             {
                 _parameterController = currentController;
+                _cachedParameters = animator.parameters;
+                _retriedEmptyParameterCache = false;
+            }
+            else if (_cachedParameters.Length == 0 && !_retriedEmptyParameterCache)
+            {
+                // Animator.parameters can be empty on the first query while a
+                // runtime controller is still initializing. Retry once on the
+                // following query so triggers and blend parameters do not stay
+                // permanently disabled for this controller instance.
+                _retriedEmptyParameterCache = true;
                 _cachedParameters = animator.parameters;
             }
 
@@ -676,6 +1289,5 @@ namespace SpaceAndCrafts.Player
                 animator.SetTrigger(id);
             }
         }
-
     }
 }

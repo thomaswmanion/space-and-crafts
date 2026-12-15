@@ -1,0 +1,10 @@
+# Iteration 2903 — Development WebGL telemetry and first route attempt
+Date: 2026-12-13 (project-local)
+
+- Added the existing read-only Arrival wayfinder overlay to Editor and `DEVELOPMENT_BUILD`; release builds exclude it. Unity recompile succeeded with no errors.
+- Built exact Development WebGL profile to `Builds/Iteration2903-DevWayfinder-WebGL`: Succeeded, 141,532,105 bytes, 197.3 s, 0 errors, 3 existing `PerformanceBudgetGate.cs` CS0414 warnings. Fresh isolated browser reached Level 1 Arrival after the four story cards.
+- F9 did not show the overlay in the Development WebGL capture. The canvas accepted Enter/story input, but a focused 1.0 s W hold left the HUD at `0/3` and `Spring ahead W 11.9m`; no position/support telemetry was visible. This attempt does not prove whether gameplay movement occurred. Do not repeat this same held-key test without changing the input measurement surface.
+- The capture confirms the broad, grounded opening road and star-rich sky are present. It does not accept the first pickup route, player feel, combat, or audio. [Post-W capture](Iteration2903-Arrival-PostW.png).
+- Scores unchanged at **457/12 = 38.08 (38 rounded)**; **Game Length 10/100**. No playable content minutes added. Diagnostic tooling only; no player-facing feature-history entry.
+- Cleaned up: isolated browser/server stopped, ports 49435/8080 clear, temporary development profile removed, release WebGL profile reactivated, Editor Play Mode stopped/run-in-background off; project Unity service 7800 remains.
+- Next deliverable: a player-facing Splat grounded-idle silhouette pass using the existing character assets; verify the idle frame in the normal Arrival camera. Reopen route testing only after the input path provides measurable movement or pickup state.

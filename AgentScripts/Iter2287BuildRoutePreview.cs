@@ -1,0 +1,37 @@
+using System.Reflection;
+using System.Linq;
+using SpaceAndCrafts.Core;
+using SpaceAndCrafts.Gameplay;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+var previewScene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
+EditorSceneManager.SetActiveScene(previewScene);
+var sky = Resources.Load<Material>("Environment/ArrivalNordicFjordSkyboxV5");
+if (sky != null) RenderSettings.skybox = sky;
+var cameraObject = new GameObject("RouteReviewCamera");
+cameraObject.tag = "MainCamera";
+var camera = cameraObject.AddComponent<Camera>();
+camera.fieldOfView = 70f;
+cameraObject.transform.position = new Vector3(0f, 12f, -35f);
+cameraObject.transform.LookAt(new Vector3(0f, 92f, 190f));
+var player = new GameObject("RouteReviewPlayer");
+player.tag = "Player";
+player.transform.position = Vector3.zero;
+for (var i = 0; i < 3; i++) {
+    var gate = GameObject.CreatePrimitive(PrimitiveType.Cube);
+    gate.name = $"ART_DistantMeshyGateway_{i}";
+    gate.transform.position = new Vector3((i - 1) * 22f, 6f, 55f + (i == 1 ? 5f : 0f));
+    gate.transform.localScale = new Vector3(10f, 12f, 2f);
+}
+var host = new GameObject("RouteReviewPresenter");
+var presenter = host.AddComponent<GatewayRevealPresenter>();
+var catalog = AssetDatabase.LoadAssetAtPath<WorldCatalog>("Assets/SpaceAndCrafts/ScriptableObjects/Worlds/WorldCatalog.asset");
+typeof(GatewayRevealPresenter).GetField("worldCatalog", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(presenter, catalog);
+typeof(GatewayRevealPresenter).GetMethod("EnsureAwakenedRainbowRoutes", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(presenter, new object[] { true });
+var routes = host.GetComponentsInChildren<LineRenderer>(true);
+var lineNames = routes.Select(line => line.name).ToArray();
+var distinctRoutes = lineNames.Where(name => name.EndsWith("_0")).ToArray();
+var starMesh = host.GetComponentInChildren<MeshFilter>(true);
+return new { tempScene = previewScene.name, catalogWorlds = catalog != null ? catalog.worlds.Count : 0, routeCount = distinctRoutes.Length, railCount = routes.Length, starVertices = starMesh != null && starMesh.sharedMesh != null ? starMesh.sharedMesh.vertexCount : 0, destinations = distinctRoutes.Select(name => name.Substring(0, name.Length - 2)).ToArray() };

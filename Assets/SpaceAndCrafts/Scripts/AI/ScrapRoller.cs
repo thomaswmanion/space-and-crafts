@@ -2,6 +2,7 @@ using SpaceAndCrafts.Art;
 using SpaceAndCrafts.Audio;
 using SpaceAndCrafts.Player;
 using SpaceAndCrafts.UI;
+using SpaceAndCrafts.VFX;
 using UnityEngine;
 
 namespace SpaceAndCrafts.AI
@@ -9,16 +10,17 @@ namespace SpaceAndCrafts.AI
     /// <summary>
     /// Ground scrap roller — third combat archetype. Charges in a line with a telegraph stretch.
     /// </summary>
-    public sealed class ScrapRoller : MonoBehaviour
+    public sealed class ScrapRoller : MonoBehaviour, IWaterReactiveCraft
     {
         [SerializeField] private float noticeRadius = 6.5f;
         [SerializeField] private float chargeSpeed = 9.5f;
         [SerializeField] private float chargeDuration = 0.85f;
-        [SerializeField] private float windupDuration = 0.48f;
+        [SerializeField, Min(0.6f)] private float windupDuration = 0.6f;
         [SerializeField] private float windupPullback = 0.2f;
         [SerializeField] private float cooldown = 1.6f;
         [SerializeField] private float bumpForce = 7f;
         private const float DefeatAnimationDuration = 0.66f;
+        private const float MinimumWindupDuration = 0.6f;
 
         private Vector3 _origin;
         private float _nextCharge;
@@ -44,9 +46,15 @@ namespace SpaceAndCrafts.AI
         private Transform _animatedVisual;
         private Quaternion _animatedVisualRestRotation;
         private Quaternion _animatedVisualPose = Quaternion.identity;
+        private float _waterStaggerUntil = -1f;
+        private float _waterShotImmuneUntil = -1f;
+        private int _waterShotsReceived;
 
         public bool IsWindingUpForDiagnostics => _windupStartedAt >= 0f;
         public bool IsChargingForDiagnostics => _charging;
+        public bool IsWaterStaggeredForDiagnostics => Time.time < _waterStaggerUntil;
+        public float WaterShotImmunityRemainingForDiagnostics => Mathf.Max(0f, _waterShotImmuneUntil - Time.time);
+        public int WaterShotsReceivedForDiagnostics => _waterShotsReceived;
         public float ChargeSpeedWeightForDiagnostics => _chargeSpeedWeight;
         public float ChargeRecoilForDiagnostics => 1f - Mathf.SmoothStep(0f, 1f,
             Mathf.Clamp01((Time.time - _chargeEndedAt) / 0.32f));
@@ -54,7 +62,8 @@ namespace SpaceAndCrafts.AI
             : Mathf.LerpAngle(_chargeRecoveryStartAngle, 0f, 1f - ChargeRecoilForDiagnostics);
         public float WindupProgressForDiagnostics => _windupStartedAt < 0f ? 0f
             : Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(
-                (Time.time - _windupStartedAt) / Mathf.Max(0.01f, windupDuration)));
+                (Time.time - _windupStartedAt) / EffectiveWindupDuration));
+        private float EffectiveWindupDuration => Mathf.Max(MinimumWindupDuration, windupDuration);
         public float IdlePhaseOffsetForDiagnostics => _idlePhaseOffset;
         public Vector3 ChargeVisualLocalEulerForDiagnostics => _animatedVisual != null
             ? _animatedVisual.localRotation.eulerAngles : Vector3.zero;
@@ -67,8 +76,26 @@ namespace SpaceAndCrafts.AI
             transform.position = origin;
         }
 
+        public bool ReceiveWaterShot(Vector3 impactPoint, Vector3 shotDirection, float staggerSeconds)
+        {
+            if (_defeated || staggerSeconds <= 0f || Time.time < _waterShotImmuneUntil) return false;
+
+            var staggerDuration = Mathf.Clamp(staggerSeconds, 0.1f, 1.1f);
+            _waterStaggerUntil = Time.time + staggerDuration;
+            _waterShotImmuneUntil = Time.time + Mathf.Clamp(Mathf.Max(1f, staggerDuration + 0.1f), 1f, 1.2f);
+            if (_charging) FinishCharge();
+            _windupStartedAt = -1f;
+            _nextCharge = Mathf.Max(_nextCharge, _waterStaggerUntil + 0.25f);
+            var animator = GetComponentInChildren<CraftEnemyAnimator>(true);
+            if (animator != null)
+                animator.TriggerHitFlash(new Color(0.48f, 0.88f, 1f), 0.24f);
+            _waterShotsReceived++;
+            return true;
+        }
+
         private void Awake()
         {
+            KinematicTriggerBody.EnsureFor(GetComponent<Collider>());
             _origin = transform.position;
             _restRotation = transform.rotation;
             _nextCharge = Time.time + 0.4f;
@@ -86,11 +113,25 @@ namespace SpaceAndCrafts.AI
             EnsureStripe();
             EnsureAnimatedVisual();
 
-            var inNotice = _splat != null
+            var playerInvisible = _splat != null && SplatAbilityController.IsPlayerInvisible(_splat);
+            var inNotice = !playerInvisible && _splat != null
                 && (_splat.position - transform.position).sqrMagnitude < noticeRadius * noticeRadius;
-            ReportAggro(inNotice || _charging || IsWindingUpForDiagnostics);
+            var waterStaggered = IsWaterStaggeredForDiagnostics;
+            if (playerInvisible)
+            {
+                if (_charging) FinishCharge();
+                _windupStartedAt = -1f;
+            }
+            ReportAggro(!playerInvisible && (inNotice || _charging || IsWindingUpForDiagnostics));
 
-            if (_charging)
+            if (waterStaggered)
+            {
+                if (_charging) FinishCharge();
+                _windupStartedAt = -1f;
+                _nextCharge = Mathf.Max(_nextCharge, _waterStaggerUntil + 0.25f);
+                PoseIdleAndWindup(false);
+            }
+            else if (_charging)
             {
                 // Ease the final approach to a stop. Cutting from full charge
                 // speed directly to zero made the shell and collision root feel
@@ -100,7 +141,24 @@ namespace SpaceAndCrafts.AI
                 _chargeSpeedWeight = Mathf.SmoothStep(0f, 1f,
                     Mathf.Clamp01(timeRemaining / brakingWindow));
                 var currentChargeSpeed = chargeSpeed * _chargeSpeedWeight;
-                transform.position += _chargeDir * (currentChargeSpeed * Time.deltaTime);
+                var nextPos = transform.position + _chargeDir * (currentChargeSpeed * Time.deltaTime);
+                // Keep Tape Roller grounded on rolling open-land hills & tethered safely to its clearing.
+                var fromOrigin = nextPos - _origin;
+                fromOrigin.y = 0f;
+                if (fromOrigin.sqrMagnitude > 7.5f * 7.5f)
+                {
+                    FinishCharge();
+                }
+                else if (Physics.Raycast(nextPos + Vector3.up * 2.0f, Vector3.down, out var groundHit, 4.5f, 1 << 0, QueryTriggerInteraction.Ignore)
+                    && groundHit.normal.y >= 0.65f)
+                {
+                    nextPos.y = groundHit.point.y;
+                    transform.position = nextPos;
+                }
+                else
+                {
+                    FinishCharge();
+                }
                 // Roll only the rendered shell. Rotating the AI root left its
                 // trigger and navigation frame sideways after the charge ended.
                 _chargeRollDegrees = Mathf.Repeat(_chargeRollDegrees
@@ -131,7 +189,13 @@ namespace SpaceAndCrafts.AI
                 }
                 else
                 {
-                    transform.position = Vector3.MoveTowards(transform.position, _origin, 2.5f * Time.deltaTime);
+                    var returnPos = Vector3.MoveTowards(transform.position, _origin, 2.5f * Time.deltaTime);
+                    if (Physics.Raycast(returnPos + Vector3.up * 2.0f, Vector3.down, out var returnHit, 4.5f, 1 << 0, QueryTriggerInteraction.Ignore)
+                        && returnHit.normal.y >= 0.65f)
+                    {
+                        returnPos.y = returnHit.point.y;
+                    }
+                    transform.position = returnPos;
                     if (inNotice && Time.time >= _nextCharge)
                     {
                         BeginWindup();
@@ -155,7 +219,7 @@ namespace SpaceAndCrafts.AI
                     1f - Mathf.Exp(-8f * Time.deltaTime));
             }
 
-            if (_animatedVisual != null)
+            if (_animatedVisual != null && _animatedVisual.GetComponentInChildren<CraftEnemyAnimator>(true) == null)
             {
                 // Keep the collider/navigation root upright. Idle, anticipation,
                 // and recovery poses belong on the rendered body, composed with
@@ -182,8 +246,8 @@ namespace SpaceAndCrafts.AI
             _chargeDir = to.normalized;
             _windupStartPosition = transform.position;
             _windupStartedAt = Time.time;
-            _windupUntil = Time.time + Mathf.Max(0.1f, windupDuration);
-            TempSfxPlayer.PlayWarn();
+            _windupUntil = Time.time + EffectiveWindupDuration;
+            TempSfxPlayer.PlayWarn("Scrap Roller charges!", EffectiveWindupDuration, CraftEnemyAudioFamily.Roller);
         }
 
         private void BeginCharge()
@@ -257,7 +321,7 @@ namespace SpaceAndCrafts.AI
 
         private void OnTriggerEnter(Collider other)
         {
-            if (_defeated || !_charging)
+            if (_defeated)
             {
                 return;
             }
@@ -268,10 +332,28 @@ namespace SpaceAndCrafts.AI
                 return;
             }
 
+            // A height-only check also classified upward jump contacts as a
+            // stomp. Require actual downward motion before rewarding a top hit.
+            var descending = !motor.IsGrounded && motor.VerticalVelocity < -0.1f
+                && other.bounds.center.y > transform.position.y + (_charging ? 0.55f : 0.18f);
+            if (descending || motor.IsGroundPounding)
+            {
+                Defeat();
+                motor.ApplyStompBounce(2.6f, true);
+                return;
+            }
+
+            if (!_charging)
+            {
+                return;
+            }
+
             var push = _chargeDir * bumpForce + Vector3.up * 3.5f;
             motor.ApplyLaunch(push);
+            var craftAnim = GetComponentInChildren<CraftEnemyAnimator>(true);
+            if (craftAnim != null) craftAnim.TriggerHitFlash(new Color(1f, 0.55f, 0.15f), 0.14f);
             TempSfxPlayer.PlayOuch();
-            GameplayFeedback.Toast("Roller bump!");
+            GameplayFeedback.Toast("Tape Roller bump! Stomp from above!");
             FinishCharge();
         }
 
@@ -282,7 +364,7 @@ namespace SpaceAndCrafts.AI
                 return;
             }
 
-            // Ground stomp / slam defeats roller while idle near feet.
+            // Ground stomp / dash-bump defeats roller while idle near feet.
             var motor = other.GetComponentInParent<SplatMotor>();
             if (motor == null || !motor.IsGrounded)
             {
@@ -311,8 +393,11 @@ namespace SpaceAndCrafts.AI
                 _aggroReported = false;
             }
 
-            TempSfxPlayer.PlayExpose();
-            GameplayFeedback.Toast("Roller smashed!");
+            var craftAnim = GetComponentInChildren<CraftEnemyAnimator>(true);
+            if (craftAnim != null) craftAnim.TriggerHitFlash(Color.white, 0.18f);
+            TempSfxPlayer.PlayEnemyBonk(CraftEnemyAudioFamily.Roller);
+            GameplayFeedback.Toast("Tape Roller popped!");
+            CraftVfxDirector.PlayEnemyPop(transform.position + Vector3.up * 0.45f, new Color(1f, 0.85f, 0.45f));
             TempCraftSparkBurst.Spawn(transform.position, 10, 0.4f);
             _charging = false;
             _windupStartedAt = -1f;

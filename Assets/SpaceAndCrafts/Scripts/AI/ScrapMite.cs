@@ -1,9 +1,11 @@
 using System.Collections;
 using System.Collections.Generic;
 using SpaceAndCrafts.Art;
+using SpaceAndCrafts.Core;
 using SpaceAndCrafts.Audio;
 using SpaceAndCrafts.Player;
 using SpaceAndCrafts.UI;
+using SpaceAndCrafts.VFX;
 using UnityEngine;
 using Unity.Profiling;
 using UnityEngine.Rendering;
@@ -14,22 +16,37 @@ namespace SpaceAndCrafts.AI
     /// Simple Arrival foe: patrols, bumps Splat, flattens when stomped or launched into.
     /// TEMP ART mesh expected on the same object.
     /// </summary>
-    public sealed class ScrapMite : MonoBehaviour
+    public sealed class ScrapMite : MonoBehaviour, IWaterReactiveCraft
     {
         private static readonly ProfilerMarker UpdateMarker = new("ScrapMite.Update");
         private const int WalkableGroundMask = 1 << 0; // Project Default layer.
-        private const float PursuitStandOffMeters = 0.9f;
-        private const float AttackTelegraphEnterRangeMeters = 2.85f;
-        private const float AttackTelegraphExitRangeMeters = 3.2f;
+        private const float MinimumPursuitStandOffMeters = 0.15f;
+        private const float ContactOverlapInsetMeters = 0.25f;
+        private const float MinimumContactTriggerHeightMeters = 0.9f;
+        private const float MinimumStompLandingImpactSpeedMetersPerSecond = 2.5f;
+        private const float StompLandingGraceSeconds = 0.15f;
+        private const float StompTopContactMarginMeters = 0.06f;
+        private const float StompTopCrossingToleranceMeters = 0.12f;
+        private const float StompLandingTopCrossingToleranceMeters = 0.20f;
+        private const float AttackTelegraphEnterRangeMeters = 3.9f;
+        private const float AttackTelegraphExitRangeMeters = 4.15f;
+        private const float AttackStrikeStartRangeMeters = 1.5f;
+        private const float AttackStrikeSectorRadiusMeters = 1.8f;
         private const float AttackStrokeDurationSeconds = 0.42f;
         private const float AttackStrokeCycleSeconds = 0.92f;
+        private const float AttackRepeatTellDelaySeconds = 0.6f;
+        private const float AttackThreatCueDurationSeconds = 1.2f;
+        private const float AttackThreatCueRefreshSeconds = 0.6f;
+        private const float AttackStrikeHalfArcDegrees = 55f;
+        private const int CameraOccluderLayer = 31;
+        private const string CameraFadeProxyName = "CameraOcclusionFadeProxy";
         private static readonly List<ScrapMite> ActiveMites = new List<ScrapMite>(16);
         [SerializeField] private Transform pointA;
         [SerializeField] private Transform pointB;
         [SerializeField] private float moveSpeed = 2.2f;
         [SerializeField] private float turnSpeed = 540f;
         [SerializeField] private float bumpCooldown = 0.8f;
-        [SerializeField, Min(0f)] private float contactKnockbackSpeed = 10f;
+        [SerializeField, Min(0f)] private float contactKnockbackSpeed = 7f;
         [SerializeField] private float bobAmplitude = 0.025f;
         [SerializeField] private float defeatSquashDuration = 0.22f;
         [SerializeField] private float noticeRadius = 4.5f;
@@ -48,11 +65,16 @@ namespace SpaceAndCrafts.AI
         private bool _aggroReported;
         private Transform _body;
         private Transform _commissionedVisual;
+        private bool _visualRigCacheInitialized;
+        private float _nextMissingVisualScanTime;
+        private const float MissingVisualRescanIntervalSeconds = 0.5f;
         private ScrapMiteCommissionedAnimator _commissionedRigAnimator;
         private RainbowSpiderAnimatorDriver _commissionedMeshyAnimatorDriver;
+        private CraftEnemyAnimator _craftAnimator;
         private bool _commissionedVisualUsesPivotRig;
         private Renderer[] _commissionedVisualRenderers = System.Array.Empty<Renderer>();
         private MeshFilter[] _commissionedVisualMeshFilters = System.Array.Empty<MeshFilter>();
+        private BoxCollider _cameraFadeProxy;
         private static readonly Dictionary<Mesh, Vector3[]> MeshVertexCache = new Dictionary<Mesh, Vector3[]>();
         private Mesh _skinnedBoundsScratchMesh;
         private readonly List<Vector3> _skinnedBoundsScratchVertices = new List<Vector3>(4096);
@@ -89,6 +111,8 @@ namespace SpaceAndCrafts.AI
         private float _groundY;
         private float _rootGroundOffset;
         private bool _hasGroundSupport;
+        private Vector3 _lastGroundSamplePos;
+        private int _groundSampleSkip;
         private float _contactFlinchStartedAt = -1f;
         private Vector3 _contactFlinchDirectionLocal;
         private readonly RaycastHit[] _groundSupportHits = new RaycastHit[12];
@@ -97,14 +121,36 @@ namespace SpaceAndCrafts.AI
         private bool _isAttackTelegraphing;
         private float _attackStrokeStartedAt = -1f;
         private float _attackStrokeWeight;
+        private float _attackRecoveryUntil;
+        private float _nextAttackThreatCueRefreshTime;
+        private Vector3 _attackStrikeForward;
+        private bool _hasAttackStrikeForward;
         private bool _isPursuingPlayerForDiagnostics;
+        private float _waterStaggerUntil = -1f;
+        private float _waterShotImmuneUntil = -1f;
+        private int _waterShotsReceived;
+        private bool _lastKnockbackWasDuringStrike;
+        private Vector3 _stompFootprintCenterOffset;
+        private Vector3 _stompFootprintExtents;
+        private float _stompSurfaceOffsetY;
+        private bool _hasStompSurface;
+        private Transform _attackSectorVisual;
+        private MeshRenderer _attackSectorRenderer;
+        private Mesh _attackSectorMesh;
+        private Material _attackSectorMaterial;
+        private MaterialPropertyBlock _attackSectorProperties;
 
         private void OnDestroy()
         {
             ActiveMites.Remove(this);
-            if (_skinnedBoundsScratchMesh == null) return;
-            Destroy(_skinnedBoundsScratchMesh);
-            _skinnedBoundsScratchMesh = null;
+            if (_skinnedBoundsScratchMesh != null)
+            {
+                Destroy(_skinnedBoundsScratchMesh);
+                _skinnedBoundsScratchMesh = null;
+            }
+            if (_attackSectorMesh != null) Destroy(_attackSectorMesh);
+            if (_attackSectorMaterial != null) Destroy(_attackSectorMaterial);
+            if (_attackSectorVisual != null) Destroy(_attackSectorVisual.gameObject);
         }
 
         private void OnEnable()
@@ -116,6 +162,7 @@ namespace SpaceAndCrafts.AI
         {
             ActiveMites.Remove(this);
             _isPursuingPlayerForDiagnostics = false;
+            if (_attackSectorVisual != null) _attackSectorVisual.gameObject.SetActive(false);
         }
 
         public float AlertWeightForDiagnostics => _alertBlend;
@@ -139,7 +186,13 @@ namespace SpaceAndCrafts.AI
         }
         public float AttackStrokeElapsedForDiagnostics => _attackStrokeStartedAt >= 0f
             ? Time.time - _attackStrokeStartedAt : -1f;
+        public Vector3 AttackStrikeForwardForDiagnostics => _attackStrikeForward;
+        public float AttackContactCooldownRemainingForDiagnostics => Mathf.Max(0f, _nextBumpTime - Time.time);
         public bool IsAttackTelegraphingForDiagnostics => _isAttackTelegraphing;
+        public bool IsAttackStrikeActive => _isAttackTelegraphing
+            && _attackTelegraphBlend >= 0.92f
+            && _attackStrokeWeight >= 0.45f;
+        public bool LastKnockbackWasDuringStrikeForDiagnostics => _lastKnockbackWasDuringStrike;
         public float CommissionedGaitPhase => _stridePhase;
         public float CommissionedGaitWeight => _commissionedGaitWeight;
         public float CommissionedGaitRate => _commissionedGaitRate;
@@ -147,6 +200,9 @@ namespace SpaceAndCrafts.AI
         public float ContactFlinchWeightForDiagnostics => GetContactFlinchWeight();
         public float ContactKnockbackSpeedForDiagnostics => contactKnockbackSpeed;
         public bool IsDefeated => _defeated;
+        public bool IsWaterStaggeredForDiagnostics => Time.time < _waterStaggerUntil;
+        public float WaterShotImmunityRemainingForDiagnostics => Mathf.Max(0f, _waterShotImmuneUntil - Time.time);
+        public int WaterShotsReceivedForDiagnostics => _waterShotsReceived;
         public float DefeatPoseWeight => !_defeated || _contactFlinchStartedAt < 0f
             ? 0f
             : Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((Time.time - _contactFlinchStartedAt) / 0.36f));
@@ -183,6 +239,23 @@ namespace SpaceAndCrafts.AI
 
             _contactFlinchDirectionLocal = transform.InverseTransformDirection(awayDirection.normalized);
             _contactFlinchStartedAt = Time.time;
+        }
+
+        public bool ReceiveWaterShot(Vector3 impactPoint, Vector3 shotDirection, float staggerSeconds)
+        {
+            if (_defeated || staggerSeconds <= 0f || Time.time < _waterShotImmuneUntil) return false;
+
+            var staggerDuration = Mathf.Clamp(staggerSeconds, 0.1f, 1.1f);
+            _waterStaggerUntil = Time.time + staggerDuration;
+            _waterShotImmuneUntil = Time.time + Mathf.Clamp(Mathf.Max(1f, staggerDuration + 0.1f), 1f, 1.2f);
+            var awayDirection = shotDirection.sqrMagnitude > 0.001f
+                ? shotDirection.normalized
+                : transform.position - impactPoint;
+            TriggerContactFlinch(awayDirection);
+            if (_craftAnimator != null)
+                _craftAnimator.TriggerHitFlash(new Color(0.48f, 0.88f, 1f), 0.24f);
+            _waterShotsReceived++;
+            return true;
         }
 
         public void ConfigurePatrol(Transform a, Transform b, float speed)
@@ -247,6 +320,7 @@ namespace SpaceAndCrafts.AI
             _baseY = transform.position.y;
             CachePatrolPoints();
             _target = _patrolPointB;
+            CreateAttackSectorVisual();
         }
 
         private void OnTransformChildrenChanged()
@@ -281,12 +355,42 @@ namespace SpaceAndCrafts.AI
                 box.center = new Vector3(0f, 0.35f, 0f);
                 box.size = new Vector3(1.2f, 0.9f, 1.2f);
                 box.isTrigger = true;
-                return;
+                contact = box;
             }
 
             // These AI roots move directly and should report overlap without
             // pushing the CharacterController or changing patrol movement.
             contact.isTrigger = true;
+            KinematicTriggerBody.EnsureFor(contact);
+
+            // Keep the authored top as a gameplay surface before expanding a
+            // shallow trigger for reliable side-contact callbacks.
+            var authoredBounds = contact.bounds;
+            _stompFootprintCenterOffset = authoredBounds.center - transform.position;
+            _stompFootprintExtents = authoredBounds.extents;
+            _stompSurfaceOffsetY = authoredBounds.max.y - transform.position.y;
+            _hasStompSurface = authoredBounds.size.sqrMagnitude > 0.0001f;
+
+            // The Mites in the saved Arrival scene are scaled to 0.22, which
+            // turns the original 0.9-unit BoxCollider into a 0.20 m-high
+            // trigger. A falling CharacterController can reach the terrain
+            // before that shallow trigger reports its first overlap, making a
+            // stomp look like a grounded side bump. Preserve its X/Z footprint
+            // and center while guaranteeing a readable top-entry window.
+            if (contact is BoxCollider boxCollider)
+            {
+                var scaleY = Mathf.Abs(transform.lossyScale.y);
+                if (scaleY > 0.0001f)
+                {
+                    var minimumLocalHeight = MinimumContactTriggerHeightMeters / scaleY;
+                    if (boxCollider.size.y < minimumLocalHeight)
+                    {
+                        var size = boxCollider.size;
+                        size.y = minimumLocalHeight;
+                        boxCollider.size = size;
+                    }
+                }
+            }
         }
 
         private void Update()
@@ -301,14 +405,20 @@ namespace SpaceAndCrafts.AI
                 return;
             }
 
-            // Some world builders attach the organic mesh after this component's
-            // Awake; keep looking until that authored visual hierarchy exists.
-            if (_body == null && _legs[0] == null)
+            // Some world builders attach a visual after Awake. OnTransformChildrenChanged
+            // refreshes the cache immediately; retry only while no usable rig exists,
+            // rather than allocating a hierarchy array every frame for craft visuals
+            // that intentionally have no legacy body or leg transforms.
+            var hasUsableVisualRig = _body != null || _legs[0] != null
+                || (_commissionedVisual != null && _commissionedVisual.gameObject.activeInHierarchy);
+            if (!_visualRigCacheInitialized
+                || (!hasUsableVisualRig && Time.time >= _nextMissingVisualScanTime))
             {
                 CacheVisualRig();
             }
 
             var startled = IsStartled();
+            var waterStaggered = IsWaterStaggeredForDiagnostics;
             var pursuingPlayer = startled
                 && (!limitConcurrentPursuers || HasPursuitSlot());
             _isPursuingPlayerForDiagnostics = pursuingPlayer;
@@ -318,6 +428,12 @@ namespace SpaceAndCrafts.AI
             var playerDistance = _splat != null
                 ? Flat(_splat.position - transform.position).magnitude
                 : float.PositiveInfinity;
+            if (_attackStrokeStartedAt >= 0f
+                && Time.time - _attackStrokeStartedAt >= AttackStrokeCycleSeconds)
+            {
+                _attackStrokeStartedAt = -1f;
+                _attackRecoveryUntil = Time.time + AttackRepeatTellDelaySeconds;
+            }
             // Begin the tell while the Mite still has room to approach; the old
             // 2.15 m gate left less than half a second before contact at chase speed.
             var attackRange = _attackTelegraphBlend > 0.01f
@@ -327,44 +443,56 @@ namespace SpaceAndCrafts.AI
             // contact flinch is still visible, making the impact read like a pose
             // glitch instead of recoil followed by recovery.
             var recoveringFromContact = contactFlinch > 0.05f;
+            var recoveringFromAttackCycle = Time.time < _attackRecoveryUntil;
             var supportTelegraph = limitConcurrentPursuers
                 && playerDistance <= AttackTelegraphExitRangeMeters;
-            var telegraphing = !recoveringFromContact && startled
+            var telegraphing = !waterStaggered && !recoveringFromContact && startled
+                && !recoveringFromAttackCycle
                 && (playerDistance <= attackRange || supportTelegraph);
             var enteredAttackTelegraph = telegraphing && !_isAttackTelegraphing;
             _isAttackTelegraphing = telegraphing;
             if (enteredAttackTelegraph)
             {
+                var laneToPlayer = _splat != null
+                    ? Flat(_splat.position - transform.position)
+                    : Vector3.zero;
+                if (laneToPlayer.sqrMagnitude > 0.001f)
+                {
+                    _attackStrikeForward = laneToPlayer.normalized;
+                    _hasAttackStrikeForward = true;
+                }
                 // Pair the visible brace with one warning cue when it begins;
-                // do not repeat it every frame or during the lunge itself.
-                TempSfxPlayer.PlayWarn();
+                // each new stroke re-enters through its own visible tell.
+                TempSfxPlayer.PlayWarn(null, 1.1f, CraftEnemyAudioFamily.Mite);
+                RaiseAttackThreatCue();
+                GameEvents.RaiseScrapMiteTelegraphStarted();
+            }
+            else if (telegraphing && !GameplayPauseMenu.IsPaused
+                && Time.unscaledTime >= _nextAttackThreatCueRefreshTime)
+            {
+                // Support Mites can hold their brace outside strike range while
+                // another Mite owns the pursuit slot. Keep the warning alive for
+                // as long as that visible tell remains actionable.
+                RaiseAttackThreatCue();
             }
             var telegraphStep = telegraphing
                 ? Mathf.Min(Time.deltaTime * 4.5f, 0.14f)
                 : Time.deltaTime * 5f;
-            var previousAttackTelegraphBlend = _attackTelegraphBlend;
             _attackTelegraphBlend = Mathf.MoveTowards(_attackTelegraphBlend,
                 telegraphing ? 1f : 0f, telegraphStep);
             // Finish the loaded brace before beginning the body stroke. Starting
             // it at the first few percent made the imported one-piece Mite lunge
             // before its tell, then settle into a long frozen-looking lean.
-            if (previousAttackTelegraphBlend < 0.92f && _attackTelegraphBlend >= 0.92f)
+            if (_attackStrokeStartedAt < 0f && telegraphing
+                && _attackTelegraphBlend >= 0.92f
+                && playerDistance <= AttackStrikeStartRangeMeters)
             {
-                _attackStrokeStartedAt = Time.time;
+                BeginAttackStroke();
             }
             else if (_attackTelegraphBlend <= 0.01f)
             {
                 _attackStrokeStartedAt = -1f;
-            }
-            else if (telegraphing && _attackTelegraphBlend >= 0.92f
-                && _attackStrokeStartedAt >= 0f
-                && Time.time - _attackStrokeStartedAt >= AttackStrokeCycleSeconds)
-            {
-                // If Splat stays inside the close-range threat zone, do not leave
-                // the Mite frozen in its loaded pose after the first lunge. Repeat
-                // the scale-free strike with a short settle between strokes; a hit
-                // flinch or leaving range still interrupts the cycle immediately.
-                _attackStrokeStartedAt = Time.time;
+                _hasAttackStrikeForward = false;
             }
             ReportAggro(startled);
             var a = _patrolPointA;
@@ -377,10 +505,22 @@ namespace SpaceAndCrafts.AI
             // alert; retain `_target` as the saved patrol waypoint for when the
             // player leaves its notice radius.
             var movementTarget = _target;
-            if (recoveringFromContact)
+            if (waterStaggered)
+            {
+                movementTarget = previous;
+                speed = 0f;
+            }
+            else if (recoveringFromContact)
             {
                 // Let the recoil transforms read before pursuit starts again;
                 // the normal support pass continues to seat the feet meanwhile.
+                movementTarget = previous;
+                speed = 0f;
+            }
+            else if (recoveringFromAttackCycle)
+            {
+                // Hold position cleanly during the post-lunge recovery beat so Splat gets a
+                // fair landing/stomp/sidestep window before the repeat telegraph starts.
                 movementTarget = previous;
                 speed = 0f;
             }
@@ -397,11 +537,12 @@ namespace SpaceAndCrafts.AI
                 var toPlayer = Flat(_splat.position - previous);
                 if (toPlayer.sqrMagnitude > 0.0001f)
                 {
-                    // Stop at contact range instead of running through Splat's
-                    // center. The existing trigger then delivers the bump while
-                    // the Mite can hold its braced anticipation pose.
+                    // Stop just inside the actual world-space overlap of the
+                    // player and Mite triggers. Authored roots are scaled
+                    // differently across scenes, so a fixed distance can leave
+                    // the Mite telegraphing just out of reach forever.
                     movementTarget = _splat.position
-                        - toPlayer.normalized * PursuitStandOffMeters;
+                        - toPlayer.normalized * GetPursuitStandOffMeters();
                     movementTarget.y = _baseY;
                 }
                 else
@@ -439,7 +580,13 @@ namespace SpaceAndCrafts.AI
 
             if (facingDelta.sqrMagnitude > 0.0001f)
             {
-                var facing = Quaternion.LookRotation(facingDelta.normalized, Vector3.up);
+                // Hold the lunge's authored direction during its active strike.
+                // Otherwise the root tracks Splat through the full swing, making
+                // the forward-looking animation apply contact damage all around.
+                var strikeForward = _hasAttackStrikeForward
+                    ? _attackStrikeForward
+                    : facingDelta.normalized;
+                var facing = Quaternion.LookRotation(strikeForward, Vector3.up);
                 transform.rotation = Quaternion.RotateTowards(transform.rotation, facing, turnSpeed * Time.deltaTime);
             }
 
@@ -457,6 +604,20 @@ namespace SpaceAndCrafts.AI
 
         private void LateUpdate()
         {
+            UpdateAttackSectorVisual();
+            // CraftEnemyAnimator meshes are authored flush at local Y=0, so no expensive per-frame
+            // vertex baking is needed when our clean handmade craft visual is active.
+            if (_craftAnimator != null && _craftAnimator.isActiveAndEnabled)
+            {
+                if (_hasGroundSupport && _commissionedVisual != null)
+                {
+                    var pos = _commissionedVisual.position;
+                    pos.y = _groundY + 0.005f;
+                    _commissionedVisual.position = pos;
+                }
+                return;
+            }
+
             // The imported-rig driver performs this seat after its animation
             // overlays in LateUpdate. Keep this pass as a fallback for static or
             // un-driven commissioned visuals, but don't bake the same skinned
@@ -467,7 +628,111 @@ namespace SpaceAndCrafts.AI
                 AlignCommissionedVisualToGround();
         }
 
+        private void CreateAttackSectorVisual()
+        {
+            var shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color");
+            if (shader == null) return;
+
+            var segments = 18;
+            _attackSectorMesh = new Mesh { name = "~ScrapMiteStrikeSector" };
+            var vertices = new Vector3[segments + 2];
+            var triangles = new int[segments * 3];
+            vertices[0] = Vector3.zero;
+            for (var i = 0; i <= segments; i++)
+            {
+                var angle = Mathf.Lerp(-AttackStrikeHalfArcDegrees, AttackStrikeHalfArcDegrees,
+                    i / (float)segments) * Mathf.Deg2Rad;
+                vertices[i + 1] = new Vector3(
+                    Mathf.Sin(angle) * AttackStrikeSectorRadiusMeters,
+                    0f,
+                    Mathf.Cos(angle) * AttackStrikeSectorRadiusMeters);
+                if (i < segments)
+                {
+                    var triangle = i * 3;
+                    triangles[triangle] = 0;
+                    triangles[triangle + 1] = i + 1;
+                    triangles[triangle + 2] = i + 2;
+                }
+            }
+            _attackSectorMesh.vertices = vertices;
+            _attackSectorMesh.triangles = triangles;
+            _attackSectorMesh.RecalculateNormals();
+            _attackSectorMesh.RecalculateBounds();
+
+            _attackSectorMaterial = new Material(shader) { name = "~ScrapMiteStrikeSectorMat" };
+            if (_attackSectorMaterial.HasProperty("_Surface"))
+            {
+                _attackSectorMaterial.SetFloat("_Surface", 1f);
+                _attackSectorMaterial.SetFloat("_Blend", 0f);
+                _attackSectorMaterial.SetFloat("_ZWrite", 0f);
+                _attackSectorMaterial.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
+                _attackSectorMaterial.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
+                _attackSectorMaterial.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                _attackSectorMaterial.renderQueue = (int)RenderQueue.Transparent;
+            }
+
+            var visual = new GameObject("~MiteStrikeSector");
+            // Keep the ground marker out of the possibly scaled creature rig so
+            // its world-space radius and flat footprint stay consistent.
+            var filter = visual.AddComponent<MeshFilter>();
+            filter.sharedMesh = _attackSectorMesh;
+            _attackSectorRenderer = visual.AddComponent<MeshRenderer>();
+            _attackSectorRenderer.sharedMaterial = _attackSectorMaterial;
+            _attackSectorRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            _attackSectorRenderer.receiveShadows = false;
+            _attackSectorProperties = new MaterialPropertyBlock();
+            _attackSectorVisual = visual.transform;
+            visual.SetActive(false);
+        }
+
+        private void UpdateAttackSectorVisual()
+        {
+            if (_attackSectorVisual == null || _attackSectorRenderer == null) return;
+
+            var telegraphWeight = Mathf.Clamp01(_attackTelegraphBlend);
+            var visible = !_defeated && _hasAttackStrikeForward && telegraphWeight > 0.015f;
+            if (_attackSectorVisual.gameObject.activeSelf != visible)
+            {
+                _attackSectorVisual.gameObject.SetActive(visible);
+            }
+            if (!visible) return;
+
+            var position = transform.position;
+            position.y = (_hasGroundSupport ? _groundY : transform.position.y) + 0.035f;
+            _attackSectorVisual.SetPositionAndRotation(position,
+                Quaternion.LookRotation(_attackStrikeForward, Vector3.up));
+            _attackSectorVisual.localScale = Vector3.one;
+
+            // Keep the cue quiet during approach, then brighten during the actual
+            // attack stroke. Its shape matches the same 55-degree half-arc used by
+            // contact damage, so players can read the safe sidestep/recovery lane.
+            var alpha = _attackStrokeWeight > 0.05f
+                ? 0.34f
+                : Mathf.Lerp(0.08f, 0.22f, telegraphWeight);
+            _attackSectorProperties.Clear();
+            _attackSectorProperties.SetColor("_BaseColor", new Color(1f, 0.20f, 0.12f, alpha));
+            _attackSectorProperties.SetColor("_Color", new Color(1f, 0.20f, 0.12f, alpha));
+            _attackSectorRenderer.SetPropertyBlock(_attackSectorProperties);
+        }
+
         private static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
+
+        private float GetPursuitStandOffMeters()
+        {
+            var miteContact = GetComponent<Collider>();
+            var playerContact = _splat != null ? _splat.GetComponent<CharacterController>() : null;
+            var miteRadius = miteContact != null
+                ? Mathf.Max(miteContact.bounds.extents.x, miteContact.bounds.extents.z)
+                : 0.2f;
+            var playerRadius = playerContact != null
+                ? Mathf.Max(playerContact.bounds.extents.x, playerContact.bounds.extents.z)
+                : 0.3f;
+
+            // A small inset ensures the overlap event registers despite contact
+            // skin and uneven ground while keeping the Mite outside Splat's core.
+            return Mathf.Max(MinimumPursuitStandOffMeters,
+                miteRadius + playerRadius - ContactOverlapInsetMeters);
+        }
 
         private bool HasPursuitSlot()
         {
@@ -494,8 +759,15 @@ namespace SpaceAndCrafts.AI
                     continue;
                 }
 
-                var tieBreak = Mathf.Abs(otherDistance - selfDistance) <= 0.0001f
-                    && string.CompareOrdinal(other.name, name) < 0;
+                var sameDistance = Mathf.Abs(otherDistance - selfDistance) <= 0.0001f;
+                var nameOrder = string.CompareOrdinal(other.name, name);
+                // Most Arrival Mites share the same authored GameObject name.
+                // A name-only tie leaves an overlapping group with every Mite
+                // believing it owns the same pursuit slot. Use the entity handle
+                // only as a final tie-break so exactly one actor wins that case.
+                var tieBreak = sameDistance
+                    && (nameOrder < 0 || (nameOrder == 0
+                        && other.GetEntityId().CompareTo(GetEntityId()) < 0));
                 if (otherDistance < selfDistance || tieBreak)
                 {
                     closerPursuers++;
@@ -507,6 +779,16 @@ namespace SpaceAndCrafts.AI
             }
 
             return true;
+        }
+
+        private void RaiseAttackThreatCue()
+        {
+            GameEvents.RaiseCombatThreatCue(new CombatThreatCue(
+                CombatThreatSource.ScrapMite,
+                "SCRAP MITE  ·  LUNGE",
+                AttackThreatCueDurationSeconds,
+                80));
+            _nextAttackThreatCueRefreshTime = Time.unscaledTime + AttackThreatCueRefreshSeconds;
         }
 
         private void AlignCommissionedVisualToGround()
@@ -647,6 +929,21 @@ namespace SpaceAndCrafts.AI
 
         private bool UpdateGroundSupport(Vector3 nextPosition)
         {
+            // Throttle redundant downward raycasts when stationary or stepping tiny distances
+            // on flat ground, cutting ScrapMite.Update CPU time dramatically for 60 FPS WebGL.
+            if (_hasGroundSupport)
+            {
+                var movedSq = (nextPosition - _lastGroundSamplePos).sqrMagnitude;
+                _groundSampleSkip++;
+                if (movedSq < 0.0064f && _groundSampleSkip < 5)
+                {
+                    return true;
+                }
+            }
+
+            _groundSampleSkip = 0;
+            _lastGroundSamplePos = nextPosition;
+
             // Follow route height changes over several frames. At 30 fps, the old
             // 12 m/s rate could move the root nearly 0.4 m in one update, which
             // read as a vertical pop even after support feet were allowed to replant.
@@ -749,6 +1046,8 @@ namespace SpaceAndCrafts.AI
 
         private void CacheVisualRig()
         {
+            _visualRigCacheInitialized = true;
+            _nextMissingVisualScanTime = Time.time + MissingVisualRescanIntervalSeconds;
             _eyeCount = 0;
             _pupilCount = 0;
             System.Array.Clear(_eyes, 0, _eyes.Length);
@@ -775,6 +1074,8 @@ namespace SpaceAndCrafts.AI
                     ? _commissionedVisual.GetComponent<ScrapMiteCommissionedAnimator>() : null;
                 _commissionedMeshyAnimatorDriver = _commissionedVisual != null
                     ? _commissionedVisual.GetComponentInChildren<RainbowSpiderAnimatorDriver>(true) : null;
+                _craftAnimator = _commissionedVisual != null
+                    ? _commissionedVisual.GetComponentInChildren<CraftEnemyAnimator>(true) : null;
                 if (_commissionedVisual != null)
                 {
                     _commissionedVisualRestPosition = _commissionedVisual.localPosition;
@@ -877,6 +1178,83 @@ namespace SpaceAndCrafts.AI
             {
                 _nextEyeBlinkAt = Time.time + Random.Range(1.1f, 2.1f);
             }
+
+            EnsureCameraFadeProxy();
+        }
+
+        private void EnsureCameraFadeProxy()
+        {
+            var renderers = GetComponentsInChildren<Renderer>(true);
+            var hasBounds = false;
+            var worldBounds = new Bounds();
+            for (var i = 0; i < renderers.Length; i++)
+            {
+                var renderer = renderers[i];
+                if (renderer == null || !renderer.enabled || !renderer.gameObject.activeInHierarchy
+                    || renderer.transform == transform
+                    || (_cameraFadeProxy != null && renderer.transform.IsChildOf(_cameraFadeProxy.transform)))
+                {
+                    continue;
+                }
+
+                if (!hasBounds)
+                {
+                    worldBounds = renderer.bounds;
+                    hasBounds = true;
+                }
+                else
+                {
+                    worldBounds.Encapsulate(renderer.bounds);
+                }
+            }
+
+            if (_cameraFadeProxy == null)
+            {
+                var existing = transform.Find(CameraFadeProxyName);
+                if (existing != null) _cameraFadeProxy = existing.GetComponent<BoxCollider>();
+                if (_cameraFadeProxy == null)
+                {
+                    var proxyObject = new GameObject(CameraFadeProxyName);
+                    proxyObject.layer = CameraOccluderLayer;
+                    _cameraFadeProxy = proxyObject.AddComponent<BoxCollider>();
+                    _cameraFadeProxy.isTrigger = true;
+                    proxyObject.transform.SetParent(transform, false);
+                }
+            }
+
+            if (_cameraFadeProxy == null) return;
+            _cameraFadeProxy.gameObject.layer = CameraOccluderLayer;
+            _cameraFadeProxy.isTrigger = true;
+            _cameraFadeProxy.enabled = hasBounds;
+            if (!hasBounds) return;
+
+            // Transform the renderer union into Mite-root local space so the
+            // child trigger inherits root scaling while still matching the
+            // visible model's world silhouette.
+            var localMin = new Vector3(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity);
+            var localMax = new Vector3(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity);
+            var worldMin = worldBounds.min;
+            var worldMax = worldBounds.max;
+            for (var x = 0; x < 2; x++)
+            for (var y = 0; y < 2; y++)
+            for (var z = 0; z < 2; z++)
+            {
+                var worldCorner = new Vector3(
+                    x == 0 ? worldMin.x : worldMax.x,
+                    y == 0 ? worldMin.y : worldMax.y,
+                    z == 0 ? worldMin.z : worldMax.z);
+                var localCorner = transform.InverseTransformPoint(worldCorner);
+                localMin = Vector3.Min(localMin, localCorner);
+                localMax = Vector3.Max(localMax, localCorner);
+            }
+
+            var inverseScalePadding = new Vector3(
+                0.12f / Mathf.Max(0.001f, transform.TransformVector(Vector3.right).magnitude),
+                0.12f / Mathf.Max(0.001f, transform.TransformVector(Vector3.up).magnitude),
+                0.12f / Mathf.Max(0.001f, transform.TransformVector(Vector3.forward).magnitude));
+            _cameraFadeProxy.center = (localMin + localMax) * 0.5f;
+            _cameraFadeProxy.size = Vector3.Max(localMax - localMin + inverseScalePadding * 2f,
+                new Vector3(0.1f, 0.1f, 0.1f));
         }
 
         private void AnimateLocomotion(float planarSpeed, bool startled)
@@ -948,12 +1326,13 @@ namespace SpaceAndCrafts.AI
             // so its anticipation and locomotion do not continue on hidden bones.
             if (_commissionedVisual != null && _commissionedVisual.gameObject.activeInHierarchy)
             {
-                var importedAnimatorOwnsPose = _commissionedMeshyAnimatorDriver != null
-                    && _commissionedMeshyAnimatorDriver.DrivesImportedRig;
+                var importedAnimatorOwnsPose = (_commissionedMeshyAnimatorDriver != null
+                    && _commissionedMeshyAnimatorDriver.DrivesImportedRig)
+                    || (_craftAnimator != null && _craftAnimator.isActiveAndEnabled);
                 if ((_commissionedRigAnimator != null && _commissionedRigAnimator.enabled)
                     || importedAnimatorOwnsPose)
                 {
-                    // Let the articulated pivot driver show its limb gait and
+                    // Let the articulated pivot/craft animator show its limb gait and
                     // attack pose without adding the old whole-mesh jelly wobble.
                     _commissionedVisual.localPosition = _commissionedVisualRestPosition;
                     _commissionedVisual.localRotation = _commissionedVisualRestRotation;
@@ -1003,19 +1382,21 @@ namespace SpaceAndCrafts.AI
                 // its pose in LateUpdate. Its dedicated driver performs that
                 // single post-animation correction; here we only keep legacy
                 // pivot rigs and unrigged commissioned art aligned.
-                if (_commissionedMeshyAnimatorDriver == null
-                    || !_commissionedMeshyAnimatorDriver.DrivesImportedRig)
+                if ((_craftAnimator == null || !_craftAnimator.isActiveAndEnabled)
+                    && (_commissionedMeshyAnimatorDriver == null
+                        || !_commissionedMeshyAnimatorDriver.DrivesImportedRig))
                 {
                     AlignCommissionedVisualToGround();
                 }
             }
 
             if ((_commissionedRigAnimator != null && _commissionedRigAnimator.enabled)
+                || (_craftAnimator != null && _craftAnimator.isActiveAndEnabled)
                 || (_commissionedMeshyAnimatorDriver != null
                     && _commissionedMeshyAnimatorDriver.DrivesImportedRig))
             {
                 // Eye tracking/blinks above still respond to Splat. The dedicated
-                // pivot animator owns the remaining articulated body parts.
+                // pivot/craft animator owns the remaining articulated body parts.
                 return;
             }
 
@@ -1297,6 +1678,11 @@ namespace SpaceAndCrafts.AI
                 return false;
             }
 
+            if (SplatAbilityController.IsPlayerInvisible(_splat))
+            {
+                return false;
+            }
+
             var delta = _splat.position - transform.position;
             delta.y = 0f;
             return delta.sqrMagnitude <= noticeRadius * noticeRadius;
@@ -1305,6 +1691,23 @@ namespace SpaceAndCrafts.AI
         private void OnTriggerEnter(Collider other) => HandleContact(other);
 
         private void OnTriggerStay(Collider other) => HandleContact(other);
+
+        private void BeginAttackStroke()
+        {
+            _attackStrokeStartedAt = Time.time;
+            if (_hasAttackStrikeForward) return;
+            _attackStrikeForward = Flat(transform.forward).normalized;
+            _hasAttackStrikeForward = _attackStrikeForward.sqrMagnitude > 0.001f;
+        }
+
+        private bool IsInsideAttackStrikeArc(Transform target)
+        {
+            if (!_hasAttackStrikeForward || target == null) return true;
+            var toTarget = Flat(target.position - transform.position);
+            if (toTarget.sqrMagnitude <= 0.001f) return true;
+            var minimumFacingDot = Mathf.Cos(AttackStrikeHalfArcDegrees * Mathf.Deg2Rad);
+            return Vector3.Dot(_attackStrikeForward, toTarget.normalized) >= minimumFacingDot;
+        }
 
         private void HandleContact(Collider other)
         {
@@ -1319,10 +1722,64 @@ namespace SpaceAndCrafts.AI
                 return;
             }
 
-            var descending = !motor.IsGrounded && other.bounds.center.y > transform.position.y + 0.2f;
-            if (descending || motor.IsGroundPounding || motor.PlanarVelocity.sqrMagnitude > 80f)
+            var hardLandingWasRecent = motor.IsGrounded
+                && motor.LastLandingImpactSpeed >= MinimumStompLandingImpactSpeedMetersPerSecond
+                && motor.LastLandingTime >= 0f
+                && Time.time - motor.LastLandingTime <= StompLandingGraceSeconds;
+            var approachingTop = IsDescendingTowardStompTop(motor, other);
+            var descending = !motor.IsGrounded
+                && motor.VerticalVelocity < -0.1f
+                && IsDescendingAcrossStompTop(other);
+            var landedOnTop = hardLandingWasRecent && IsRecentLandingAcrossStompTop(motor);
+            if (approachingTop || motor.IsStompBounceProtected)
+            {
+                return;
+            }
+
+            var respawn = other.GetComponentInParent<PlayerRespawn>();
+            var planarSpeedSquared = motor.PlanarVelocity.sqrMagnitude;
+            var fastImpact = Time.time >= _nextBumpTime && planarSpeedSquared > 80f;
+            var stompCandidate = descending || landedOnTop || motor.IsGroundPounding;
+            if (stompCandidate)
+            {
+                var landingStomp = landedOnTop && !descending && !motor.IsGroundPounding;
+                if (!IsPreferredStompTarget(motor, other, landingStomp, motor.IsGroundPounding))
+                {
+                    return;
+                }
+
+                var consumed = landingStomp
+                    ? motor.TryConsumeLandingStompContact()
+                    : motor.TryConsumeAirborneStompContact();
+                if (!consumed)
+                {
+                    return;
+                }
+
+                Defeat(transform.position - other.transform.position);
+                motor.ApplyStompBounce(2.4f, true);
+                return;
+            }
+
+            // Shimmer blocks ordinary contact, including a fast side impact.
+            // Keep the deliberate stomp path above valid while invisible.
+            if (SplatAbilityController.IsPlayerInvisible(motor.transform))
+            {
+                return;
+            }
+
+            if (fastImpact)
             {
                 Defeat(transform.position - other.transform.position);
+                return;
+            }
+
+            // Ordinary contact is dangerous only during the visible strike beat.
+            // The warning/brace and recovery are safe response windows; without
+            // this gate, merely touching the Mite during its approach could hurt
+            // Splat before or after the authored lunge pose.
+            if (!IsAttackStrikeActive || !IsInsideAttackStrikeArc(motor.transform))
+            {
                 return;
             }
 
@@ -1331,7 +1788,6 @@ namespace SpaceAndCrafts.AI
                 return;
             }
 
-            var respawn = other.GetComponentInParent<PlayerRespawn>();
             if (respawn == null || respawn.IsInvulnerable)
             {
                 return;
@@ -1339,12 +1795,111 @@ namespace SpaceAndCrafts.AI
 
             var push = other.transform.position - transform.position;
             push.y = 0.4f;
+            _lastKnockbackWasDuringStrike = IsAttackStrikeActive;
             respawn.ApplyKnockback(push, contactKnockbackSpeed);
             TriggerContactFlinch(-push);
+            if (_craftAnimator != null)
+            {
+                _craftAnimator.TriggerHitFlash(new Color(1f, 0.5f, 0.2f), 0.14f);
+            }
             TempSfxPlayer.PlayOuch();
             // Tell grammar: combat flash + knockback own the read; no toast spam.
             _nextBumpTime = Time.time + bumpCooldown;
         }
+
+        private bool IsDescendingAcrossStompTop(Collider playerCollider)
+        {
+            if (!_hasStompSurface || playerCollider == null || !IsPlayerCenteredOverStompFootprint(playerCollider.bounds.center))
+            {
+                return false;
+            }
+
+            var surfaceY = transform.position.y + _stompSurfaceOffsetY;
+            var playerBounds = playerCollider.bounds;
+            return playerBounds.min.y <= surfaceY + StompTopCrossingToleranceMeters
+                && playerBounds.max.y >= surfaceY - StompTopCrossingToleranceMeters;
+        }
+
+        private bool IsDescendingTowardStompTop(SplatMotor motor, Collider playerCollider)
+        {
+            if (!_hasStompSurface || motor == null || playerCollider == null || motor.IsGrounded
+                || motor.VerticalVelocity >= -0.1f
+                || !IsPlayerCenteredOverStompFootprint(playerCollider.bounds.center))
+            {
+                return false;
+            }
+
+            var surfaceY = transform.position.y + _stompSurfaceOffsetY;
+            return playerCollider.bounds.min.y > surfaceY + StompTopCrossingToleranceMeters;
+        }
+
+        private bool IsRecentLandingAcrossStompTop(SplatMotor motor)
+        {
+            if (!_hasStompSurface || motor.LastLandingSequenceId <= 0
+                || !IsPlayerCenteredOverStompFootprint(motor.LastLandingPosition))
+            {
+                return false;
+            }
+
+            var surfaceY = transform.position.y + _stompSurfaceOffsetY;
+            var previousFeetY = !float.IsNaN(motor.LastLandingPreviousAirborneFeetY)
+                ? motor.LastLandingPreviousAirborneFeetY
+                : motor.LastLandingApproachFeetY;
+            return !float.IsNaN(previousFeetY)
+                && !float.IsNaN(motor.LastLandingFeetY)
+                && previousFeetY >= surfaceY - StompLandingTopCrossingToleranceMeters
+                && motor.LastLandingFeetY <= surfaceY + StompLandingTopCrossingToleranceMeters;
+        }
+
+        private bool IsPlayerCenteredOverStompFootprint(Vector3 playerPosition)
+        {
+            var center = transform.position + _stompFootprintCenterOffset;
+            var offset = playerPosition - center;
+            return Mathf.Abs(offset.x) <= _stompFootprintExtents.x + StompTopContactMarginMeters
+                && Mathf.Abs(offset.z) <= _stompFootprintExtents.z + StompTopContactMarginMeters;
+        }
+
+        private bool IsPreferredStompTarget(SplatMotor motor, Collider playerCollider,
+            bool landingStomp, bool groundPound)
+        {
+            var playerPosition = landingStomp ? motor.LastLandingPosition : playerCollider.bounds.center;
+            var preferred = this;
+            var preferredDistance = Flat(playerPosition - GetStompFootprintCenter()).sqrMagnitude;
+            for (var i = 0; i < ActiveMites.Count; i++)
+            {
+                var candidate = ActiveMites[i];
+                if (candidate == null || candidate == this || candidate._defeated
+                    || !candidate.isActiveAndEnabled)
+                {
+                    continue;
+                }
+
+                var candidateCollider = candidate.GetComponent<Collider>();
+                var candidateIsEligible = groundPound
+                    ? candidateCollider != null && candidateCollider.enabled
+                        && candidateCollider.bounds.Intersects(playerCollider.bounds)
+                    : landingStomp
+                        ? candidate.IsRecentLandingAcrossStompTop(motor)
+                        : candidate.IsDescendingAcrossStompTop(playerCollider);
+                if (!candidateIsEligible)
+                {
+                    continue;
+                }
+
+                var candidateDistance = Flat(playerPosition - candidate.GetStompFootprintCenter()).sqrMagnitude;
+                var sameDistance = Mathf.Abs(candidateDistance - preferredDistance) <= 0.0001f;
+                if (candidateDistance < preferredDistance
+                    || (sameDistance && candidate.GetEntityId().CompareTo(preferred.GetEntityId()) < 0))
+                {
+                    preferred = candidate;
+                    preferredDistance = candidateDistance;
+                }
+            }
+
+            return preferred == this;
+        }
+
+        private Vector3 GetStompFootprintCenter() => transform.position + _stompFootprintCenterOffset;
 
         private void Defeat(Vector3 impactDirection)
         {
@@ -1361,8 +1916,13 @@ namespace SpaceAndCrafts.AI
             }
 
             TriggerContactFlinch(impactDirection);
-            TempSfxPlayer.PlaySlam();
-            GameplayFeedback.Toast("ScrapMite flattened!");
+            if (_craftAnimator != null)
+            {
+                _craftAnimator.TriggerHitFlash(Color.white, 0.18f);
+            }
+            TempSfxPlayer.PlayEnemyBonk(CraftEnemyAudioFamily.Mite);
+            GameplayFeedback.Toast("Scrap Mite popped!");
+            CraftVfxDirector.PlayEnemyPop(transform.position + Vector3.up * 0.4f, new Color(1f, 0.32f, 0.36f));
             TempCraftSparkBurst.Spawn(transform.position + Vector3.up * 0.3f, 10, 0.4f);
             StartCoroutine(DefeatRoutine());
         }

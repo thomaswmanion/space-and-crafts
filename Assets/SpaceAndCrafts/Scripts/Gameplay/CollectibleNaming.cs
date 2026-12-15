@@ -15,11 +15,28 @@ namespace SpaceAndCrafts.Gameplay
                 return "?";
             }
 
-            return id
+            var cleaned = id
                 .Replace("component_", string.Empty)
                 .Replace("discovery_badge_", string.Empty)
                 .Replace("material_", string.Empty)
-                .Replace('_', ' ');
+                .Replace('_', ' ')
+                .Trim();
+
+            if (cleaned.Length == 0)
+            {
+                return "?";
+            }
+
+            var sb = new StringBuilder(cleaned.Length);
+            var capitalizeNext = true;
+            for (var i = 0; i < cleaned.Length; i++)
+            {
+                var ch = cleaned[i];
+                sb.Append(capitalizeNext ? char.ToUpperInvariant(ch) : ch);
+                capitalizeNext = ch == ' ';
+            }
+
+            return sb.ToString();
         }
 
         public static string BuildMissingMessage(IEnumerable<string> requiredIds, System.Func<string, bool> hasId)

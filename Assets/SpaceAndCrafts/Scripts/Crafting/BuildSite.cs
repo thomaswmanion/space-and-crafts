@@ -38,8 +38,42 @@ namespace SpaceAndCrafts.Crafting
         private bool _building;
         private bool _shaking;
         private Vector3 _restLocalPos;
+        private Transform _readinessRing;
+        private Material _readinessRingMaterial;
+        private Mesh _readinessRingMesh;
+        private float _nextReadySparkTime;
 
-        public override bool CanInteract => base.CanInteract && !_building && HasUnbuiltRecipe();
+        public override bool CanInteract => base.CanInteract && !_building &&
+            (HasUnbuiltRecipe() || CanUseSelectedBuiltInvention());
+        public override string DisplayPrompt
+        {
+            get
+            {
+                EnsureLegacyRecipe();
+                var recipe = GetSelectedRecipe();
+                var boing = assembledInventionRoot != null
+                    ? assembledInventionRoot.GetComponentInChildren<BoingOMatic>(true)
+                    : null;
+                if (recipe != null && IsBuilt(recipe) && boing != null && boing.CanInteract)
+                {
+                    return boing.DisplayPrompt;
+                }
+
+                return PromptLabel;
+            }
+        }
+
+        private bool CanUseSelectedBuiltInvention()
+        {
+            var recipe = GetSelectedRecipe();
+            if (recipe == null || !IsBuilt(recipe) || assembledInventionRoot == null)
+            {
+                return false;
+            }
+
+            var boing = assembledInventionRoot.GetComponentInChildren<BoingOMatic>(true);
+            return boing != null && boing.CanInteract;
+        }
 
         public string PromptLabel
         {
@@ -134,8 +168,101 @@ namespace SpaceAndCrafts.Crafting
                 assemblyPresenter = GetComponentInChildren<BuildAssemblyPresenter>(true);
             }
 
+            if (assemblyPresenter == null)
+            {
+                // Ensure every BuildSite has tactile flying-part craft assembly even if
+                // a scene omitted the serialized BuildAssemblyPresenter component.
+                assemblyPresenter = gameObject.AddComponent<BuildAssemblyPresenter>();
+            }
+
+            assemblyPresenter.BindInventionRoot(assembledInventionRoot);
             EnsureLegacyRecipe();
             RestoreBuiltRecipes();
+            CreateReadinessRing();
+            ArrivalTrailCraftsDirector.EnsureForArrival();
+        }
+
+        private void OnDestroy()
+        {
+            if (_readinessRingMesh != null) Destroy(_readinessRingMesh);
+            if (_readinessRingMaterial != null) Destroy(_readinessRingMaterial);
+        }
+
+        private void Update()
+        {
+            if (_readinessRing == null || _readinessRingMaterial == null)
+            {
+                return;
+            }
+
+            if (!HasUnbuiltRecipe())
+            {
+                if (_readinessRing.gameObject.activeSelf)
+                {
+                    _readinessRing.gameObject.SetActive(false);
+                }
+                return;
+            }
+
+            if (!_readinessRing.gameObject.activeSelf)
+            {
+                _readinessRing.gameObject.SetActive(true);
+            }
+
+            var recipe = GetSelectedRecipe();
+            var isReady = recipe != null && inventory != null && inventory.HasAll(recipe.requiredCollectibleIds);
+            var targetColor = isReady
+                ? new Color(0.28f, 0.96f, 1f, 0.92f)
+                : new Color(1f, 0.72f, 0.28f, 0.72f);
+            var spinSpeed = isReady ? 65f : 18f;
+            var pulseSpeed = isReady ? 4.8f : 2.1f;
+            var pulse = 1f + Mathf.Sin(Time.time * pulseSpeed) * (isReady ? 0.08f : 0.03f);
+            _readinessRing.localScale = Vector3.one * pulse;
+            _readinessRing.Rotate(0f, spinSpeed * Time.deltaTime, 0f, Space.Self);
+
+            if (_readinessRingMaterial.HasProperty("_BaseColor"))
+            {
+                _readinessRingMaterial.SetColor("_BaseColor", targetColor);
+            }
+            else
+            {
+                _readinessRingMaterial.color = targetColor;
+            }
+
+            if (_readinessRingMaterial.HasProperty("_EmissionColor"))
+            {
+                _readinessRingMaterial.SetColor("_EmissionColor", targetColor * (isReady ? 1.5f : 0.45f));
+            }
+
+            if (isReady && !_building && Time.time >= _nextReadySparkTime)
+            {
+                TempCraftSparkBurst.Spawn(transform.position + Vector3.up * 0.85f, 3, 0.25f);
+                _nextReadySparkTime = Time.time + 1.4f;
+            }
+        }
+
+        private void CreateReadinessRing()
+        {
+            var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            if (shader == null) return;
+
+            var ringObj = new GameObject("~BuildSiteReadinessRing");
+            ringObj.transform.SetParent(transform, false);
+            ringObj.transform.localPosition = Vector3.up * 0.12f;
+            var lossy = transform.lossyScale;
+            var invScale = 1f / Mathf.Max(0.15f, (Mathf.Abs(lossy.x) + Mathf.Abs(lossy.z)) * 0.5f);
+            _readinessRingMesh = OrganicMeshFactory.Torus(1.15f * invScale, 0.05f * invScale, 32, 10);
+            ringObj.AddComponent<MeshFilter>().sharedMesh = _readinessRingMesh;
+            var renderer = ringObj.AddComponent<MeshRenderer>();
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            _readinessRingMaterial = new Material(shader) { name = "~BuildSiteReadinessMat" };
+            if (_readinessRingMaterial.HasProperty("_EmissionColor"))
+            {
+                _readinessRingMaterial.EnableKeyword("_EMISSION");
+            }
+            renderer.sharedMaterial = _readinessRingMaterial;
+            _readinessRing = ringObj.transform;
         }
 
         private void RestoreBuiltRecipes()
@@ -217,6 +344,23 @@ namespace SpaceAndCrafts.Crafting
 
         protected override void HandleInteract(GameObject interactor)
         {
+            EnsureLegacyRecipe();
+            var recipe = GetSelectedRecipe();
+            if (recipe != null && IsBuilt(recipe))
+            {
+                var boing = assembledInventionRoot != null
+                    ? assembledInventionRoot.GetComponentInChildren<BoingOMatic>(true)
+                    : null;
+                if (boing != null && boing.CanInteract)
+                {
+                    boing.Interact(interactor);
+                    return;
+                }
+
+                GameplayFeedback.Toast($"{recipe.displayName} is already built. Choose another recipe.");
+                return;
+            }
+
             if (inventory == null)
             {
                 inventory = interactor.GetComponentInParent<InventoryComponent>();
@@ -229,8 +373,6 @@ namespace SpaceAndCrafts.Crafting
                 return;
             }
 
-            EnsureLegacyRecipe();
-            var recipe = GetSelectedRecipe();
             if (recipe == null)
             {
                 RefuseFeedback();
@@ -251,7 +393,7 @@ namespace SpaceAndCrafts.Crafting
                 return;
             }
 
-            StartCoroutine(AssembleRoutine(recipe));
+            StartCoroutine(AssembleRoutine(recipe, interactor != null ? interactor.transform : null));
         }
 
         private void RefuseFeedback()
@@ -282,7 +424,7 @@ namespace SpaceAndCrafts.Crafting
             _shaking = false;
         }
 
-        private IEnumerator AssembleRoutine(BuildRecipe recipe)
+        private IEnumerator AssembleRoutine(BuildRecipe recipe, Transform builderTransform)
         {
             _building = true;
             // Set recipe flavor before the presenter reveals its trigger, so Turbo is
@@ -290,13 +432,16 @@ namespace SpaceAndCrafts.Crafting
             ApplyRecipeToInvention(recipe);
             assemblyStarted?.Invoke();
 
+            var cam = FindAnyObjectByType<SpaceAndCrafts.Cameras.PlatformingCameraRig>();
+            cam?.SetSoftFramingHint(transform.position + Vector3.up * 1.1f, 1.8f, 0.55f, 0.4f, 2f);
+
             if (assemblyPresenter != null && assemblyPresenter.isActiveAndEnabled)
             {
                 // UnityEvent wiring remains authorable, while this fallback makes the
                 // build site robust if the presenter listener was omitted from a scene.
                 if (!assemblyPresenter.IsAssembling)
                 {
-                    assemblyPresenter.PlayAssembly();
+                    assemblyPresenter.PlayAssembly(recipe, builderTransform);
                 }
 
                 while (assemblyPresenter.IsAssembling)
@@ -314,6 +459,8 @@ namespace SpaceAndCrafts.Crafting
                 assembledInventionRoot.SetActive(true);
             }
 
+            ActivateBuiltContraptions(recipe);
+
             _builtInventionIds.Add(recipe.inventionId);
             _building = false;
             SetCanInteract(HasUnbuiltRecipe());
@@ -322,6 +469,26 @@ namespace SpaceAndCrafts.Crafting
             GameplayFeedback.Toast(
                 $"{recipe.displayName} assembled!",
                 playBlip: TempSfxPlayer.Instance == null);
+        }
+
+        private void ActivateBuiltContraptions(BuildRecipe recipe)
+        {
+            if (assembledInventionRoot == null)
+            {
+                return;
+            }
+
+            var bridge = assembledInventionRoot.GetComponentInChildren<CraftBridgeContraption>(true);
+            if (bridge != null && !bridge.IsDeployed)
+            {
+                bridge.Deploy(immediate: false);
+            }
+
+            var pinwheel = assembledInventionRoot.GetComponentInChildren<CraftPinwheelBoost>(true);
+            if (pinwheel != null && !pinwheel.IsUnlocked)
+            {
+                pinwheel.Unlock();
+            }
         }
 
         private void ApplyRecipeToInvention(BuildRecipe recipe)
@@ -334,6 +501,10 @@ namespace SpaceAndCrafts.Crafting
             var boing = assembledInventionRoot.GetComponentInChildren<BoingOMatic>(true);
             if (boing != null)
             {
+                // This is the optional route shortcut. Requiring an intentional
+                // interaction keeps the newly activated trigger from launching Splat
+                // out of the craft site before the player can choose the safe trail.
+                boing.RequireInteractionToLaunch();
                 boing.ApplyRecipeFlavor(recipe);
             }
         }

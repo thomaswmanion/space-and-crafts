@@ -1,0 +1,7 @@
+<linker>
+  <!-- GameObject.CreatePrimitive(Cylinder) adds a CapsuleCollider internally.
+       Preserve the component type because IL2CPP cannot infer that native factory use. -->
+  <assembly fullname="UnityEngine.PhysicsModule">
+    <type fullname="UnityEngine.CapsuleCollider" preserve="all" />
+  </assembly>
+</linker>

@@ -1,6 +1,5 @@
 using System.Collections;
 using SpaceAndCrafts.Art;
-using SpaceAndCrafts.Audio;
 using SpaceAndCrafts.Cameras;
 using SpaceAndCrafts.Core;
 using SpaceAndCrafts.Gameplay;
@@ -66,11 +65,6 @@ namespace SpaceAndCrafts.Crafting
                 InventionCompatibility.Satisfies("boing_o_matic", inventionId)
                     ? admireToast
                     : $"Ooh — {inventionId} looks ready!");
-            var music = FindAnyObjectByType<WorldMusicDirector>();
-            if (music != null)
-            {
-                music.PlayCraftStinger();
-            }
         }
 
         private static Transform FindInventionFocus()

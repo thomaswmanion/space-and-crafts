@@ -9,6 +9,9 @@ namespace SpaceAndCrafts.Cameras
     {
         private const string MouseSensitivityKey = "SpaceAndCrafts.Camera.MouseSensitivity";
         private const string GamepadSensitivityKey = "SpaceAndCrafts.Camera.GamepadSensitivity";
+        private const string ReduceCameraShakeKey = "SpaceAndCrafts.Camera.ReduceShake";
+
+        public static bool ReduceCameraShake => PlayerPrefs.GetInt(ReduceCameraShakeKey, 0) != 0;
 
         public static float GetMouseLookSensitivity(float defaultValue)
         {
@@ -29,6 +32,12 @@ namespace SpaceAndCrafts.Cameras
         public static void SetGamepadLookMultiplier(float value)
         {
             PlayerPrefs.SetFloat(GamepadSensitivityKey, Mathf.Clamp(value, 0.5f, 2.5f));
+            PlayerPrefs.Save();
+        }
+
+        public static void SetReduceCameraShake(bool reduce)
+        {
+            PlayerPrefs.SetInt(ReduceCameraShakeKey, reduce ? 1 : 0);
             PlayerPrefs.Save();
         }
     }

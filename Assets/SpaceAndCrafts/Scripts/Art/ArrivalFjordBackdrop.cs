@@ -14,7 +14,8 @@ namespace SpaceAndCrafts.Art
         // silhouettes beneath it, including the outer edge of a wayward fall.
         public const float FjordSpan = 460f;
         public const float FjordCatchSpan = FjordSpan + 60f;
-        private const float FjordWaterSpan = FjordCatchSpan + 8f;
+        public const float FjordWaterSpan = FjordCatchSpan + 8f;
+        public const float FjordWaterLevel = -6.4f;
         private const int NearWallSegments = 39;
         private const int FarRidgeSegments = 31;
         private const int HorizonRidgeSegments = 96;
@@ -41,21 +42,24 @@ namespace SpaceAndCrafts.Art
             var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
             if (shader == null) return;
 
+            var hasOpenLand = GameObject.Find("World1_OpenLandRoot") != null;
             var calmWaterAlbedo = Resources.Load<Texture2D>("Environment/ArrivalFjordWaterCalmV2");
             var waterAlbedo = calmWaterAlbedo != null
                 ? calmWaterAlbedo
                 : Resources.Load<Texture2D>("Environment/ArrivalFjordWaterAlbedo");
-            var waterTint = calmWaterAlbedo != null
-                ? new Color(0.88f, 0.98f, 1.02f)
-                : waterAlbedo != null
-                    ? new Color(1.08f, 1.17f, 1.2f)
-                    : new Color(0.075f, 0.30f, 0.39f);
+            var waterTint = hasOpenLand
+                ? new Color(0.95f, 1.06f, 1.10f)
+                : calmWaterAlbedo != null
+                    ? new Color(0.88f, 0.98f, 1.02f)
+                    : waterAlbedo != null
+                        ? new Color(1.08f, 1.17f, 1.2f)
+                        : new Color(0.075f, 0.30f, 0.39f);
             var water = MakeMaterial(shader, waterTint,
-                waterAlbedo != null ? (calmWaterAlbedo != null ? 0.42f : 0.62f) : 0.42f, 0.02f);
+                hasOpenLand ? 0.68f : (waterAlbedo != null ? (calmWaterAlbedo != null ? 0.42f : 0.62f) : 0.42f), 0.04f);
             ApplyWaterAlbedo(water, waterAlbedo);
             var waterGo = MakeObject(root.transform, "ART_FjordWater",
                 MakeWaterMesh(FjordWaterSpan, FjordWaterSpan, 54), water);
-            waterGo.transform.position = new Vector3(midpoint.x, -6.4f, midpoint.z);
+            waterGo.transform.position = new Vector3(midpoint.x, FjordWaterLevel, midpoint.z);
             waterGo.AddComponent<ArrivalFjordWaterAnimator>();
             var waterRenderer = waterGo.GetComponent<MeshRenderer>();
             if (waterRenderer != null)
@@ -63,6 +67,17 @@ namespace SpaceAndCrafts.Art
                 waterRenderer.shadowCastingMode = ShadowCastingMode.Off;
                 waterRenderer.receiveShadows = false;
             }
+
+            if (hasOpenLand)
+            {
+                // Arrival's star panorama already carries the distant aurora. Keep the
+                // open-land sky clean so world-space ribbon meshes cannot flatten into a
+                // horizon stripe above the physical hills.
+                return;
+            }
+
+            var auroraAqua = MakeAuroraMaterial(new Color(0.28f, 0.88f, 0.78f, 0.14f));
+            var auroraLilac = MakeAuroraMaterial(new Color(0.64f, 0.62f, 0.98f, 0.085f));
 
             var slateAlbedo = Resources.Load<Texture2D>("Environment/ArrivalNordicSlateAlbedoV2")
                 ?? Resources.Load<Texture2D>("Environment/ArrivalSlateCliffAlbedo");
@@ -80,8 +95,6 @@ namespace SpaceAndCrafts.Art
             ApplyCliffAlbedo(distantCliff, slateAlbedo);
             var snow = MakeMaterial(shader, new Color(0.72f, 0.84f, 0.87f), 0.24f, 0.01f);
             var falls = MakeMaterial(shader, new Color(0.48f, 0.78f, 0.82f), 0.34f, 0.01f);
-            var auroraAqua = MakeAuroraMaterial(new Color(0.28f, 0.82f, 0.72f, 0.14f));
-            var auroraLilac = MakeAuroraMaterial(new Color(0.58f, 0.62f, 0.96f, 0.085f));
             if (falls.HasProperty("_EmissionColor"))
             {
                 falls.EnableKeyword("_EMISSION");

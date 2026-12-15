@@ -26,7 +26,9 @@ namespace SpaceAndCrafts.Art
         private void Awake()
         {
             var filter = GetComponent<MeshFilter>();
-            _mesh = filter != null ? filter.sharedMesh : null;
+            // Imported FBX meshes are immutable assets. The MeshFilter.mesh accessor
+            // creates a per-instance runtime copy before this component deforms it.
+            _mesh = filter != null && filter.sharedMesh != null ? filter.mesh : null;
             if (_mesh == null)
             {
                 return;
@@ -37,6 +39,18 @@ namespace SpaceAndCrafts.Art
             _waveVertices = new Vector3[_restVertices.Length];
             CacheWaterAlbedo();
             _nextUpdateAt = Time.time;
+        }
+
+        private void OnDestroy()
+        {
+            if (_mesh != null)
+            {
+                Destroy(_mesh);
+            }
+            if (_waterMaterial != null)
+            {
+                Destroy(_waterMaterial);
+            }
         }
 
         private void LateUpdate()
@@ -66,7 +80,9 @@ namespace SpaceAndCrafts.Art
         private void CacheWaterAlbedo()
         {
             var renderer = GetComponent<MeshRenderer>();
-            _waterMaterial = renderer != null ? renderer.sharedMaterial : null;
+            // Texture offset is animated every frame, so keep the imported/shared
+            // material asset pristine as well.
+            _waterMaterial = renderer != null ? renderer.material : null;
             if (_waterMaterial == null)
             {
                 return;

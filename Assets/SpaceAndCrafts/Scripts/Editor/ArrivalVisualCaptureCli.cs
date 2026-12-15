@@ -119,8 +119,8 @@ namespace SpaceAndCrafts.EditorTools
                 "Assets/SpaceAndCrafts/Art/Animations/Authoring/Iter850/Splat_Animations_Iter850.blend",
                 "Assets/SpaceAndCrafts/Art/Characters/Splat/Splat_Rigged.blend",
                 "Assets/SpaceAndCrafts/Resources/Characters/Splat_Rigged.fbx",
-                "Assets/SpaceAndCrafts/Resources/Characters/Splat_Rigged_Candidate_Iter378.fbx",
-                "Assets/SpaceAndCrafts/Resources/Characters/Splat_AnimationActions_Iter911.fbx"
+                "Assets/SpaceAndCrafts/Art/Characters/Splat/ReviewOnly/Splat_Rigged_Candidate_Iter378.fbx",
+                "Assets/SpaceAndCrafts/Art/Characters/Splat/ReviewOnly/Splat_AnimationActions_Iter911.fbx"
             };
             for (var i = 0; i < paths.Length; i++)
             {
@@ -698,7 +698,7 @@ namespace SpaceAndCrafts.EditorTools
 
         public static void InspectSplatRigBindingCoverageIter624()
         {
-            const string prefabPath = "Assets/SpaceAndCrafts/Resources/Characters/Splat_Rigged_Candidate_Iter378.fbx";
+            const string prefabPath = "Assets/SpaceAndCrafts/Art/Characters/Splat/ReviewOnly/Splat_Rigged_Candidate_Iter378.fbx";
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
             if (prefab == null)
             {
@@ -13447,7 +13447,7 @@ namespace SpaceAndCrafts.EditorTools
         {
             // Capture the promoted rig as it is wired in the real Arrival scene,
             // using the production motor and its normal camera-follow path.
-            BeginCapture("splat-world01-meshy-run-jump-land-iter2069/frame.png",
+            BeginCapture("splat-world01-meshy-run-jump-land-iter2265/frame.png",
                 frontFacing: false, poseAction: SplatSkeletonAnimator.Action.Run,
                 captureAfterFrames: 18, simulateRun: true, runCaptureDelaySeconds: 0.02f,
                 fixedStepRunCapture: true, fixedStepRunMaxSpeed: 1.2f,
@@ -13458,6 +13458,49 @@ namespace SpaceAndCrafts.EditorTools
                 sequenceCaptureIntervalSeconds: 0.0167f,
                 capturePlatformEulerOffset: Vector3.zero, capturePlatformScale: 1f,
                 followFocusCamera: true,
+                fixedStepRunInput: Vector2.up, useFixedStepRunInput: true);
+            SessionState.SetBool(PulseJumpInSequenceKey, true);
+            SessionState.SetInt(PulseJumpSequenceFrameKey, 9);
+            SessionState.SetBool(DisableTeachPadsForCaptureKey, true);
+            SessionState.SetBool(AlignSplatContactBeforeSequenceFrameKey, false);
+        }
+
+        public static void CaptureSplatProductionCameraRunJumpLandIter2266()
+        {
+            // Preserve the saved gameplay camera. The focus-camera helper used by
+            // review captures replaces its transform and FOV, so it cannot judge
+            // player-camera framing or follow behavior.
+            BeginCapture("splat-production-camera-run-jump-land-iter2266/frame.png",
+                frontFacing: false, poseAction: SplatSkeletonAnimator.Action.Run,
+                captureAfterFrames: 18, simulateRun: true, runCaptureDelaySeconds: 0.02f,
+                fixedStepRunCapture: true, fixedStepRunMaxSpeed: 1.2f,
+                runStopDelaySeconds: 0.35f, captureScenePath: ScenePath,
+                placementPlatform: "ART_FjordLandform", focusObjectName: "Splat_TEMP",
+                isolateFocusObject: false, hideOverlayUi: true,
+                captureTargetFrameRate: 60, sequenceFrameCount: 90,
+                sequenceCaptureIntervalSeconds: 0.0167f,
+                capturePlatformEulerOffset: Vector3.zero, capturePlatformScale: 1f,
+                preserveSceneCamera: true,
+                fixedStepRunInput: Vector2.up, useFixedStepRunInput: true);
+            SessionState.SetBool(PulseJumpInSequenceKey, true);
+            SessionState.SetInt(PulseJumpSequenceFrameKey, 9);
+            SessionState.SetBool(DisableTeachPadsForCaptureKey, true);
+            SessionState.SetBool(AlignSplatContactBeforeSequenceFrameKey, false);
+        }
+
+        public static void CaptureSplatProductionCameraCloseFramingABIter2266()
+        {
+            BeginCapture("splat-production-camera-close-ab-iter2266/frame.png",
+                frontFacing: false, poseAction: SplatSkeletonAnimator.Action.Run,
+                captureAfterFrames: 18, simulateRun: true, runCaptureDelaySeconds: 0.02f,
+                fixedStepRunCapture: true, fixedStepRunMaxSpeed: 1.2f,
+                runStopDelaySeconds: 0.35f, captureScenePath: ScenePath,
+                placementPlatform: "ART_FjordLandform", focusObjectName: "Splat_TEMP",
+                isolateFocusObject: false, hideOverlayUi: true,
+                captureTargetFrameRate: 60, sequenceFrameCount: 90,
+                sequenceCaptureIntervalSeconds: 0.0167f,
+                capturePlatformEulerOffset: Vector3.zero, capturePlatformScale: 1f,
+                preserveSceneCamera: true,
                 fixedStepRunInput: Vector2.up, useFixedStepRunInput: true);
             SessionState.SetBool(PulseJumpInSequenceKey, true);
             SessionState.SetInt(PulseJumpSequenceFrameKey, 9);
@@ -16207,6 +16250,16 @@ namespace SpaceAndCrafts.EditorTools
                             return;
                         }
 
+                        var sampledCamera = Camera.main ?? Object.FindAnyObjectByType<Camera>();
+                        var cameraRig = sampledCamera != null
+                            ? sampledCamera.GetComponentInParent<SpaceAndCrafts.Cameras.PlatformingCameraRig>()
+                            : null;
+                        if (cameraRig == null)
+                        {
+                            cameraRig = Object.FindAnyObjectByType<SpaceAndCrafts.Cameras.PlatformingCameraRig>();
+                        }
+                        Debug.Log($"[Space & Crafts] Production camera sample: frame={sequenceFrameIndex}/{sequenceFrameCount}, camera={(sampledCamera != null ? sampledCamera.name : "missing")}, position={(sampledCamera != null ? sampledCamera.transform.position.ToString("F3") : "missing")}, focus={(cameraRig != null ? cameraRig.FocusPointForDiagnostics.ToString("F3") : "missing rig")}, armDistance={(cameraRig != null ? cameraRig.CameraArmDistanceForDiagnostics.ToString("F2") : "missing rig")}, orbitDistance={(cameraRig != null ? cameraRig.OrbitDistanceForDiagnostics.ToString("F2") : "missing rig")}, fov={(sampledCamera != null ? sampledCamera.fieldOfView.ToString("F1") : "missing")}, preserveSceneCamera={SessionState.GetBool(PreserveSceneCameraKey, false)}.");
+
                         if (sequenceFrameIndex == SessionState.GetInt(PulseJumpSequenceFrameKey, 0)
                             && SessionState.GetBool(PulseJumpInSequenceKey, false))
                         {
@@ -16310,6 +16363,21 @@ namespace SpaceAndCrafts.EditorTools
                             splatPlayerRoot.AddComponent<SplatRunContactCorrectionReviewIter1836>();
                         var meshAnimatorState = meshAnimator != null && meshAnimator.runtimeAnimatorController != null
                             ? meshAnimator.GetCurrentAnimatorStateInfo(0) : default;
+                        var activeMeshClips = "none";
+                        if (meshAnimator != null)
+                        {
+                            var currentClips = meshAnimator.GetCurrentAnimatorClipInfo(0);
+                            if (currentClips.Length > 0)
+                            {
+                                activeMeshClips = string.Empty;
+                                for (var clipIndex = 0; clipIndex < currentClips.Length; clipIndex++)
+                                {
+                                    if (clipIndex > 0) activeMeshClips += "+";
+                                    activeMeshClips += currentClips[clipIndex].clip.name
+                                        + "@" + currentClips[clipIndex].weight.ToString("F2");
+                                }
+                            }
+                        }
                         var reactionDriverForDiagnostics = splatPlayerRoot != null
                             ? SplatMeshyAnimatorDriver.FindForPlayer(splatPlayerRoot.transform) : null;
                         if (!string.IsNullOrEmpty(SessionState.GetString(MeshReactionKey, string.Empty)))
@@ -16321,16 +16389,12 @@ namespace SpaceAndCrafts.EditorTools
                             Debug.Log($"[Space & Crafts] Meshy reaction frame state: frame={sequenceFrameIndex}, requestedSequence={requestedReaction}, controller={reactionDriverForDiagnostics?.RuntimeControllerNameForDiagnostics ?? "missing"}, clip={reactionDriverForDiagnostics?.RuntimeClipNameForDiagnostics ?? "missing"}, Oops={reactionOops}, Discover={reactionDiscover}, Listen={reactionListen}.");
                         }
                         var helloState = meshAnimator != null && meshAnimatorState.IsName("Friendly Hello");
-                        var locomotionState = meshAnimator != null && meshAnimatorState.IsName("Locomotion");
+                        var locomotionState = meshAnimator != null
+                            && meshAnimatorState.IsName("Splat Odyssey Idle Walk Run");
                         var personalityIdleValue = meshAnimator != null && meshAnimator.runtimeAnimatorController != null
                             ? meshAnimator.GetInteger(Animator.StringToHash("PersonalityIdle")) : -1;
-                        var meshAnimatorPath = "missing";
-                        for (var cursor = meshAnimator != null ? meshAnimator.transform : null;
-                             cursor != null && splatPlayerRoot != null; cursor = cursor.parent)
-                        {
-                            meshAnimatorPath = cursor.name + (cursor.parent == splatPlayerRoot.transform ? "/" + meshAnimatorPath : "/" + meshAnimatorPath);
-                            if (cursor == splatPlayerRoot.transform) break;
-                        }
+                        var meshAnimatorPath = meshAnimator != null
+                            ? GetPath(meshAnimator.transform) : "missing";
                         var personalityDriver = splatPlayerRoot != null
                             ? splatPlayerRoot.GetComponentInChildren<SplatMeshyIdlePersonalityDriver>(true) : null;
                         var meshIdleDriver = meshVisual != null
@@ -16348,6 +16412,7 @@ namespace SpaceAndCrafts.EditorTools
                             ? splatAnimator.GetComponent<SplatRunContactCorrectionReviewIter1836>() : null;
                         if (runContactReview != null)
                             Debug.Log($"[Space & Crafts] Splat Iter1840 review-only run contact frame {sequenceFrameIndex}: {runContactReview.Diagnostics}.");
+                        Debug.Log($"[Space & Crafts] Active Splat animator state: path={meshAnimatorPath}, controller={(meshAnimator != null ? meshAnimator.runtimeAnimatorController?.name ?? "missing" : "missing")}, locomotionState={locomotionState}, stateHash={meshAnimatorState.shortNameHash}, clips={activeMeshClips}.");
                         Debug.Log($"[Space & Crafts] Splat scale audit frame {sequenceFrameIndex}/{sequenceFrameCount}: visualLossyScale={visualScale:F3}, squashBoneLocalScale={squashBoneScale:F3}, firstSkinBoundsHeight={visibleSkinHeight:F3}, skins=[{skinBounds}].");
                         if (meshIdleDriver != null)
                             Debug.Log($"[Space & Crafts] Splat mesh idle layer frame {sequenceFrameIndex}/{sequenceFrameCount}: weight={meshIdleDriver.IdleLifeWeightForDiagnostics:F2}, headBound={meshIdleDriver.IdleHeadBoundForDiagnostics}, headEuler={meshIdleDriver.IdleHeadEulerForDiagnostics:F1}, leftArmBound={meshIdleDriver.IdleLeftArmBoundForDiagnostics}, leftArmEuler={meshIdleDriver.IdleLeftArmEulerForDiagnostics:F1}, rightArmBound={meshIdleDriver.IdleRightArmBoundForDiagnostics}, rightArmEuler={meshIdleDriver.IdleRightArmEulerForDiagnostics:F1}.");
@@ -17994,7 +18059,10 @@ namespace SpaceAndCrafts.EditorTools
             string candidateResource, bool restPose)
         {
             var hero = GameObject.Find("Splat_TEMP");
-            var prefab = Resources.Load<GameObject>(candidateResource);
+            var candidateName = Path.GetFileName(candidateResource);
+            var candidateAssetPath = $"Assets/SpaceAndCrafts/Art/Characters/Splat/ReviewOnly/{candidateName}.fbx";
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(candidateAssetPath)
+                ?? Resources.Load<GameObject>(candidateResource);
             if (hero == null || prefab == null)
             {
                 Debug.LogError($"Could not prepare Splat candidate diagnostic; hero or resource '{candidateResource}' is missing.");
@@ -18595,16 +18663,20 @@ namespace SpaceAndCrafts.EditorTools
                     var motor = contactHero.GetComponent<SplatMotor>();
                     var splatAnimator = contactHero.GetComponent<SplatSkeletonAnimator>();
                     var contactRepair = contactHero.GetComponent<SplatVisualRepair>();
-                    var visual = contactHero.transform.Find("ART_SplatVisual");
+                    var visual = SplatMeshyVisualMode.ResolveVisual(contactHero.transform)
+                        ?? contactHero.transform.Find("ART_SplatVisual");
                     var renderers = visual != null
                         ? visual.GetComponentsInChildren<SkinnedMeshRenderer>(true)
                         : System.Array.Empty<SkinnedMeshRenderer>();
                     var visibleSole = float.PositiveInfinity;
                     var visibleTop = float.NegativeInfinity;
+                    var activeSkinnedCount = 0;
                     for (var i = 0; i < renderers.Length; i++)
                     {
-                        if (renderers[i] != null && renderers[i].enabled && renderers[i].sharedMesh != null)
+                        if (renderers[i] != null && renderers[i].enabled
+                            && renderers[i].gameObject.activeInHierarchy && renderers[i].sharedMesh != null)
                         {
+                            activeSkinnedCount++;
                             visibleSole = Mathf.Min(visibleSole, renderers[i].bounds.min.y);
                             visibleTop = Mathf.Max(visibleTop, renderers[i].bounds.max.y);
                         }
@@ -18612,8 +18684,9 @@ namespace SpaceAndCrafts.EditorTools
 
                     if (controller != null && !float.IsInfinity(visibleSole))
                     {
-                        var clearance = visibleSole - controller.bounds.min.y;
-                        Debug.Log($"[Space & Crafts] Splat rendered bounds: action={splatAnimator?.CurrentAction}, landingImpactSpeed={(motor != null ? motor.LastLandingImpactSpeed : 0f):F2}, landingImpactStrength={(splatAnimator != null ? splatAnimator.LandingImpactStrengthForDiagnostics : 0f):F2}, grounded={motor != null && motor.IsGrounded}, verticalSpeed={(motor != null ? motor.VerticalVelocity : 0f):F2}, controllerBottom={controller.bounds.min.y:F4}, skinnedBoundsBottom={visibleSole:F4}, clearance={clearance:F4}m, skinnedHeight={visibleTop - visibleSole:F3}m, legRoots=({splatAnimator?.BoundLeftLegLocalPosition.ToString("F3")},{splatAnimator?.BoundRightLegLocalPosition.ToString("F3")}), soleContact={(contactRepair != null ? contactRepair.SoleContactDiagnostics : "missing repair")}.");
+                        var supportY = motor != null ? motor.GroundSupportPoint.y : float.NaN;
+                        var supportClearance = visibleSole - supportY;
+                        Debug.Log($"[Space & Crafts] Splat active rendered bounds: visual={(visual != null ? visual.name : "missing")}, activeSkins={activeSkinnedCount}, legacyAction={splatAnimator?.CurrentAction}, legacyPoseEnabled={(splatAnimator != null && splatAnimator.enabled)}, landingImpactSpeed={(motor != null ? motor.LastLandingImpactSpeed : 0f):F2}, landingImpactStrength={(splatAnimator != null ? splatAnimator.LandingImpactStrengthForDiagnostics : 0f):F2}, grounded={motor != null && motor.IsGrounded}, verticalSpeed={(motor != null ? motor.VerticalVelocity : 0f):F2}, controllerBottom={controller.bounds.min.y:F4}, supportPointY={supportY:F4}, activeSkinBottom={visibleSole:F4}, activeSkinClearanceFromSupport={supportClearance:F4}m, activeSkinHeight={visibleTop - visibleSole:F3}m, soleContact={(contactRepair != null ? contactRepair.SoleContactDiagnostics : "missing repair")}.");
                         if (splatAnimator != null && (splatAnimator.CurrentAction == SplatSkeletonAnimator.Action.Land
                             || splatAnimator.CurrentAction == SplatSkeletonAnimator.Action.Idle))
                         {
@@ -18828,9 +18901,9 @@ namespace SpaceAndCrafts.EditorTools
             var clipAction = actionName.EndsWith(versionSuffix, System.StringComparison.Ordinal)
                 ? actionName.Substring(0, actionName.Length - versionSuffix.Length) : actionName;
             var assetPath = nameRetargeted
-                ? "Assets/SpaceAndCrafts/Resources/Characters/Splat_AnimationActions_Iter911.fbx"
+                ? "Assets/SpaceAndCrafts/Art/Characters/Splat/ReviewOnly/Splat_AnimationActions_Iter911.fbx"
                 : combinedRigClip
-                ? "Assets/SpaceAndCrafts/Resources/Characters/Splat_AnimationActions_Iter911.fbx"
+                ? "Assets/SpaceAndCrafts/Art/Characters/Splat/ReviewOnly/Splat_AnimationActions_Iter911.fbx"
                 : $"Assets/SpaceAndCrafts/Art/Animations/Authoring/{sourceVersion}/Splat_{clipAction}_{sourceVersion}.fbx";
             AnimationClip clip = null;
             foreach (var asset in AssetDatabase.LoadAllAssetsAtPath(assetPath))
@@ -18917,7 +18990,7 @@ namespace SpaceAndCrafts.EditorTools
 
         private static void SampleMotorDrivenRetargetedClipForCapture()
         {
-            const string clipAssetPath = "Assets/SpaceAndCrafts/Resources/Characters/Splat_AnimationActions_Iter911.fbx";
+            const string clipAssetPath = "Assets/SpaceAndCrafts/Art/Characters/Splat/ReviewOnly/Splat_AnimationActions_Iter911.fbx";
             var hero = GameObject.Find("Splat_TEMP");
             var motor = hero != null ? hero.GetComponent<SplatMotor>() : null;
             var animator = hero != null ? hero.GetComponent<SplatSkeletonAnimator>() : null;
@@ -19028,8 +19101,8 @@ namespace SpaceAndCrafts.EditorTools
 
         private static void SampleClipRetargetedByBoneName(AnimationClip clip, float sampleTime, Transform targetRig)
         {
-            const string sourcePath = "Assets/SpaceAndCrafts/Resources/Characters/Splat_AnimationActions_Iter911.fbx";
-            const string targetPath = "Assets/SpaceAndCrafts/Resources/Characters/Splat_Rigged_Candidate_Iter378.fbx";
+            const string sourcePath = "Assets/SpaceAndCrafts/Art/Characters/Splat/ReviewOnly/Splat_AnimationActions_Iter911.fbx";
+            const string targetPath = "Assets/SpaceAndCrafts/Art/Characters/Splat/ReviewOnly/Splat_Rigged_Candidate_Iter378.fbx";
             var sourceAsset = AssetDatabase.LoadAssetAtPath<GameObject>(sourcePath);
             var targetAsset = AssetDatabase.LoadAssetAtPath<GameObject>(targetPath);
             if (sourceAsset == null || targetAsset == null || clip == null || targetRig == null)
@@ -19321,4 +19394,3 @@ namespace SpaceAndCrafts.EditorTools
     }
 }
 #endif
-

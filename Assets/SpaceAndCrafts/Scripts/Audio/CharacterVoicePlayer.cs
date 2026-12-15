@@ -54,6 +54,8 @@ namespace SpaceAndCrafts.Audio
             GameEvents.CollectibleAcquired += OnCollect;
             GameEvents.BuildCompleted += OnCraft;
             GameEvents.LevelCompleted += OnComplete;
+            AudioPreferences.Changed += ApplyVolume;
+            ApplyVolume();
         }
 
         private void OnDisable()
@@ -67,6 +69,15 @@ namespace SpaceAndCrafts.Audio
             GameEvents.CollectibleAcquired -= OnCollect;
             GameEvents.BuildCompleted -= OnCraft;
             GameEvents.LevelCompleted -= OnComplete;
+            AudioPreferences.Changed -= ApplyVolume;
+        }
+
+        private void ApplyVolume()
+        {
+            if (_source != null)
+            {
+                _source.volume = voiceVolume * AudioPreferences.EffectiveVoiceGain;
+            }
         }
 
         private void Update()
@@ -91,11 +102,16 @@ namespace SpaceAndCrafts.Audio
                 PlayBark(380f, 520f, 0.07f, 0.22f);
             }
 
-            _nextFootVoice = Time.time + Mathf.Lerp(0.55f, 0.32f, Mathf.InverseLerp(3.5f, 7.5f, speed));
+            // Keep the effort cue occasional: a brief 70 ms chirp repeated every
+            // few tenths of a second competed with footsteps and enemy tells.
+            // Faster running can prompt Splat a little sooner, but never more
+            // often than once every 1.6 seconds.
+            _nextFootVoice = Time.time + Mathf.Lerp(2.4f, 1.6f, Mathf.InverseLerp(3.5f, 7.5f, speed));
         }
 
         public void PlayHurt()
         {
+            GameEvents.RaisePlayerCaptionRequested("Splat: [cries out]");
             if (_voHurt != null)
             {
                 _source.PlayOneShot(_voHurt, 0.45f);
@@ -120,6 +136,7 @@ namespace SpaceAndCrafts.Audio
 
         private void OnJump()
         {
+            GameEvents.RaisePlayerCaptionRequested("Splat: [jumps]");
             if (_voJump != null)
             {
                 _source.PlayOneShot(_voJump, 0.4f);
@@ -132,6 +149,12 @@ namespace SpaceAndCrafts.Audio
 
         private void OnLand()
         {
+            // Skip initial spawn settle touchdown so opening vistas stay clean.
+            if (Time.timeSinceLevelLoad > 0.9f)
+            {
+                GameEvents.RaisePlayerCaptionRequested("Splat: [lands]", 1.1f);
+            }
+
             if (_voLand != null)
             {
                 _source.PlayOneShot(_voLand, 0.35f);

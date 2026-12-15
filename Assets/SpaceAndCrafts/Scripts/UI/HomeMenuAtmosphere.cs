@@ -1,4 +1,6 @@
 using UnityEngine;
+using UnityEngine.SceneManagement;
+using SpaceAndCrafts.Art;
 
 namespace SpaceAndCrafts.UI
 {
@@ -11,7 +13,18 @@ namespace SpaceAndCrafts.UI
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void EnsureOnHome()
         {
-            var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            SceneManager.sceneLoaded -= OnSceneLoaded;
+            SceneManager.sceneLoaded += OnSceneLoaded;
+            EnsureForScene(SceneManager.GetActiveScene());
+        }
+
+        private static void OnSceneLoaded(Scene scene, LoadSceneMode _)
+        {
+            EnsureForScene(scene);
+        }
+
+        private static void EnsureForScene(Scene scene)
+        {
             if (scene.name == null || !scene.name.Contains("HomeMenu"))
             {
                 return;
@@ -38,54 +51,47 @@ namespace SpaceAndCrafts.UI
             if (cam != null)
             {
                 cam.clearFlags = CameraClearFlags.SolidColor;
-                cam.backgroundColor = new Color(0.45f, 0.72f, 0.95f);
+                cam.backgroundColor = new Color(0.46f, 0.76f, 0.98f);
                 // Brand-first Home: frame Splat center-stage under the title, dock sits below.
                 cam.transform.position = new Vector3(0.55f, 1.55f, -5.35f);
                 cam.transform.rotation = Quaternion.Euler(5f, -4f, 0f);
                 cam.fieldOfView = 38f;
             }
 
-            // Soft sky / haze bands behind hero (quads face -Z toward camera by default).
-            Quad("ART_TitleSky", new Vector3(0.6f, 2.2f, 8f), new Vector3(22f, 14f, 1f),
-                new Color(0.55f, 0.82f, 1f, 1f));
-            Quad("ART_TitleHaze", new Vector3(0.4f, 0.4f, 7f), new Vector3(18f, 6f, 1f),
-                new Color(1f, 0.55f, 0.85f, 0.35f));
+            // Bright painted Nordic Rainbow sky panorama behind the craft stage.
+            BuildPaintedSkyBackdrop();
 
-            // Stage floor — craft platformer ground, not void.
-            var floor = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            floor.name = "ART_TitleFloor";
+            // Rich sunlit meadow grass island floor + warm honey-wood inlay ring (zero neon mint!).
+            var floor = RuntimeCylinderVisual.Create("ART_TitleFloor");
             floor.transform.SetParent(transform, false);
             floor.transform.localPosition = new Vector3(0.2f, -0.05f, 1.2f);
-            floor.transform.localScale = new Vector3(7.5f, 0.08f, 7.5f);
-            Object.Destroy(floor.GetComponent<Collider>());
-            Tint(floor, new Color(0.72f, 0.38f, 0.62f), 0.18f, 0.04f);
+            floor.transform.localScale = new Vector3(8.5f, 0.08f, 8.5f);
+            Tint(floor, new Color(0.22f, 0.45f, 0.21f), 0.08f, 0.0f);
 
-            var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            ring.name = "ART_TitleRing";
+            var ring = RuntimeCylinderVisual.Create("ART_TitleRing");
             ring.transform.SetParent(transform, false);
             ring.transform.localPosition = new Vector3(0.2f, 0.02f, 1.2f);
-            ring.transform.localScale = new Vector3(3.2f, 0.04f, 3.2f);
-            Object.Destroy(ring.GetComponent<Collider>());
-            Tint(ring, new Color(0.35f, 0.95f, 1f), 0.35f, 0.4f);
+            ring.transform.localScale = new Vector3(3.4f, 0.04f, 3.4f);
+            Tint(ring, new Color(0.84f, 0.68f, 0.36f), 0.18f, 0.06f);
 
-            // Soft key keeps the matte lavender silhouette readable against the stage.
+            // Warm balanced Mario-Odyssey sunlight so the craft tree, gateway, and meadow read naturally.
             var key = new GameObject("LIT_TitleKey");
             key.transform.SetParent(transform, false);
-            key.transform.localPosition = new Vector3(-2.5f, 4.5f, -2f);
+            key.transform.localPosition = new Vector3(-2.5f, 5.5f, -3f);
             var light = key.AddComponent<Light>();
             light.type = LightType.Directional;
-            light.color = new Color(0.92f, 0.94f, 1f);
-            light.intensity = 0.38f;
-            key.transform.rotation = Quaternion.Euler(35f, 40f, 0f);
+            light.color = new Color(1f, 0.95f, 0.86f);
+            light.intensity = 1.05f;
+            key.transform.rotation = Quaternion.Euler(32f, 32f, 0f);
 
             var fill = new GameObject("LIT_TitleFill");
             fill.transform.SetParent(transform, false);
-            fill.transform.localPosition = new Vector3(3f, 2f, -1f);
+            fill.transform.localPosition = new Vector3(3.2f, 2.4f, -2.0f);
             var fillLight = fill.AddComponent<Light>();
             fillLight.type = LightType.Point;
-            fillLight.color = new Color(0.65f, 0.7f, 1f);
-            fillLight.intensity = 0.55f;
-            fillLight.range = 10f;
+            fillLight.color = new Color(0.70f, 0.86f, 1f);
+            fillLight.intensity = 0.90f;
+            fillLight.range = 14f;
 
             // Meshy hero + tree + gateway own the stage (no primitive rainbow cubes).
             PlantTitleMeshyStage();
@@ -106,19 +112,53 @@ namespace SpaceAndCrafts.UI
 
             var faceLit = new GameObject("LIT_TitleFace");
             faceLit.transform.SetParent(transform, false);
-            faceLit.transform.position = new Vector3(-0.2f, 1.55f, -1.15f);
+            faceLit.transform.position = new Vector3(-0.2f, 1.85f, -2.0f);
             var faceLight = faceLit.AddComponent<Light>();
             faceLight.type = LightType.Spot;
-            faceLight.color = new Color(0.95f, 0.96f, 1f);
-            faceLight.intensity = 0.85f;
-            faceLight.range = 7f;
-            faceLight.spotAngle = 42f;
+            faceLight.color = new Color(1f, 0.98f, 0.92f);
+            faceLight.intensity = 1.55f;
+            faceLight.range = 10f;
+            faceLight.spotAngle = 52f;
             faceLit.transform.rotation = Quaternion.LookRotation(
-                new Vector3(0.35f, 1.2f, 0.2f) - faceLit.transform.position);
+                new Vector3(0.35f, 1.1f, 0.6f) - faceLit.transform.position);
 
-            RenderSettings.ambientIntensity = 0.35f;
-            RenderSettings.ambientLight = new Color(0.35f, 0.42f, 0.55f);
-            RenderSettings.reflectionIntensity = 0.2f;
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.62f, 0.82f, 1f);
+            RenderSettings.ambientEquatorColor = new Color(0.72f, 0.78f, 0.86f);
+            RenderSettings.ambientGroundColor = new Color(0.36f, 0.50f, 0.38f);
+            RenderSettings.ambientIntensity = 0.95f;
+            RenderSettings.reflectionIntensity = 0.45f;
+
+            SpaceAndCrafts.VFX.CraftVfxPool.Ensure()?.EnsureAmbientMotes(
+                new Vector3(0.3f, 1.8f, 1.0f), new Vector3(8f, 3.6f, 4f));
+        }
+
+        private void BuildPaintedSkyBackdrop()
+        {
+            var panorama = Resources.Load<Texture2D>("Environment/ArrivalNordicFjordPanoramaStarsV3")
+                ?? Resources.Load<Texture2D>("Environment/ArrivalNordicFjordPanoramaPaintedV1")
+                ?? Resources.Load<Texture2D>("Environment/ArrivalNordicFjordPanorama");
+            var sky = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            sky.name = "ART_TitleSky";
+            sky.transform.SetParent(transform, false);
+            sky.transform.localPosition = new Vector3(0.55f, 2.2f, 9.2f);
+            sky.transform.localScale = new Vector3(24f, 13.5f, 1f);
+            Object.Destroy(sky.GetComponent<Collider>());
+
+            var rend = sky.GetComponent<Renderer>();
+            var unlit = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Texture") ?? Shader.Find("Standard");
+            if (panorama != null && unlit != null && rend != null)
+            {
+                var mat = new Material(unlit) { name = "ART_TitleSky_Mat" };
+                if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", panorama);
+                mat.mainTexture = panorama;
+                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", new Color(1f, 0.98f, 0.95f, 1f));
+                rend.sharedMaterial = mat;
+            }
+            else
+            {
+                Tint(sky, new Color(0.52f, 0.82f, 1f, 1f), 0.05f, 0f);
+            }
         }
 
         /// <summary>Use the shared soft, expressive mascot at title scale; retain Meshy scenery.</summary>
@@ -355,8 +395,7 @@ namespace SpaceAndCrafts.UI
 
             if (mat.HasProperty("_EmissionColor"))
             {
-                mat.EnableKeyword("_EMISSION");
-                mat.SetColor("_EmissionColor", color * 0.05f);
+                mat.SetColor("_EmissionColor", Color.black);
             }
 
             rend.sharedMaterial = mat;

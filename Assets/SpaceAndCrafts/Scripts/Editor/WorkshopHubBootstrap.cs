@@ -106,7 +106,7 @@ namespace SpaceAndCrafts.EditorTools
             var worldLabel = CreateWorldText(
                 root.transform,
                 "WorldSelect",
-                "World  <  01 Rainbow Kingdom  >",
+                "KINGDOM 01 / 10  <  01 Rainbow Kingdom  >",
                 new Vector3(0f, -1.6f, 0f),
                 0.07f,
                 new Color(0.75f, 0.95f, 1f));
@@ -147,7 +147,7 @@ namespace SpaceAndCrafts.EditorTools
             CreateWorldText(
                 root.transform,
                 "CTA",
-                "JUMP / ENTER — Launch world   ·   H — Home   ·   F9 — Reset save",
+                "JUMP / ENTER — Launch world   ·   H — Home",
                 new Vector3(0f, -2.2f, 0f),
                 0.055f,
                 new Color(1f, 0.65f, 0.85f));

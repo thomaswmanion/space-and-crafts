@@ -6256,8 +6256,7 @@ TextMesh:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1741615337}
-  m_Text: "JUMP / ENTER \u2014 Launch world   \xB7   H \u2014 Home   \xB7   F9 \u2014
-    Reset save"
+  m_Text: "JUMP / ENTER \u2014 Launch world   \xB7   H \u2014 Home"
   m_OffsetZ: 0
   m_CharacterSize: 0.055
   m_LineSpacing: 1

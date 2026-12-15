@@ -76,6 +76,7 @@ namespace SpaceAndCrafts.EditorTools
 
             visual.name = SplatMeshyVisualMode.MeshyVisualRootName;
             visual.transform.SetParent(root.transform, false);
+            SplatBackwardCapBillProduction.AttachToMeshyVisual(visual.transform);
             var mode = root.GetComponent<SplatMeshyVisualMode>() ?? root.AddComponent<SplatMeshyVisualMode>();
             mode.enabled = true;
 

@@ -32,6 +32,7 @@ namespace SpaceAndCrafts.Core
 
             var progress = PlayerProgressSave.Current;
             AddUnique(acquiredCollectibleIds, progress.acquiredComponentIds);
+            AddUnique(acquiredCollectibleIds, progress.acquiredMaterialIds);
             AddUnique(acquiredCollectibleIds, progress.discoveryBadgeIds);
             AddUnique(completedInventionIds, progress.unlockedInventionIds);
         }

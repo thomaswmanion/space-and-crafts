@@ -1,0 +1,23 @@
+Iteration 2904 — Calmer Splat idle timing
+Date: 2026-12-13 project-local
+
+Implementation
+- SplatMeshyIdlePersonalityDriver first gesture delay: 12 s.
+- Subsequent grounded idle gestures: 18–26 s apart.
+- Matching serialized values in Splat_TEMP.prefab and RainbowWorld_Arrival.unity.
+
+Unity and build
+- Scene reloaded in the project Editor; compilation completed with compilationFailed=false.
+- Release WebGL build: Builds/Iteration2904-CalmerSplatIdle-WebGL.
+- Build result: Succeeded; 141,533,449 bytes; 183,651 ms; 0 errors; 3 existing CS0414 warnings in PerformanceBudgetGate.cs.
+
+Fresh-origin smoke
+- Dedicated Chrome profile loaded the built player and showed Level 1/10, Rainbow Kingdom Hub.
+- Four story cards advanced to the playable Arrival scene.
+- Arrival HUD showed 0/3 craft parts and “Spring ahead W 11.9m”.
+- No movement input was sent after entering Arrival. Captures about 31 seconds apart show Splat changing from a mostly front-facing crouch to a side-facing crouch.
+- The screenshots do not establish the exact first-gesture threshold or active animation clip. The side-facing pose still reads awkwardly; Splat's normal idle silhouette is not accepted. No movement, pickup, combat, or human-feel acceptance is claimed.
+
+Evidence
+- [Arrival start](Iteration2904-Arrival-WebGL-Start.png)
+- [Arrival after idle wait](Iteration2904-Arrival-WebGL-IdleWait.png)

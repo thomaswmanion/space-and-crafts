@@ -26,6 +26,8 @@ namespace SpaceAndCrafts.Cameras
         public float PitchSensitivity = 100f;
         [Tooltip("Mouse degrees per pixel; mouse delta bypasses stick shaping and frame-time scaling.")]
         public float MouseLookSensitivity = 0.11f;
+        [Tooltip("Caps a single mouse update so pointer entry or cursor jumps cannot whip the camera. Normal motion remains proportional to sensitivity.")]
+        [Min(1f)] public float MaxMouseLookDegreesPerFrame = 8f;
         [Tooltip("Multiplier applied when look input comes from a gamepad stick.")]
         public float GamepadLookMultiplier = 1.35f;
 
@@ -45,7 +47,9 @@ namespace SpaceAndCrafts.Cameras
         public float CollisionRadius = 0.25f;
         public float CollisionBuffer = 0.15f;
         [Tooltip("Keeps the camera far enough from the focus to avoid clipping into Splat when scenery crowds the orbit arm.")]
-        public float MinimumCollisionDistance = 3f;
+        public float MinimumCollisionDistance = 2.0f;
+        [Tooltip("Minimum clearance above rolling terrain surfaces so the camera never clips into hills.")]
+        public float GroundClearance = 0.55f;
         public LayerMask CollisionMask = ~0;
     }
 }

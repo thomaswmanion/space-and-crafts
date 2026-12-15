@@ -14,6 +14,7 @@ namespace SpaceAndCrafts.EditorTools
     public static class GameStartSceneBootstrap
     {
         private const string StartScenePath = "Assets/SpaceAndCrafts/Scenes/Menus/HomeMenu.unity";
+        private const string ArrivalSmokeSessionKey = "SpaceAndCrafts.ArrivalPlayModeSmoke";
         private static bool startSceneOpenQueued;
 
         static GameStartSceneBootstrap()
@@ -73,20 +74,30 @@ namespace SpaceAndCrafts.EditorTools
 
         private static void EnsurePlayableSceneBeforePlay()
         {
+            // The Arrival smoke runner deliberately opens its own authored scene
+            // immediately before entering Play Mode. Do not redirect that explicit
+            // verification session through the normal Home Menu fallback.
+            if (SessionState.GetBool(ArrivalSmokeSessionKey, false))
+            {
+                return;
+            }
+
             var activeScene = SceneManager.GetActiveScene();
             var isDefaultUntitledScene = activeScene.IsValid() &&
                                          string.IsNullOrEmpty(activeScene.path) &&
                                          IsDefaultCameraAndLightOnly(activeScene);
             var isEmptyRecoveryScene = IsEmptyUnityRecoveryBackup(activeScene);
-            // An untouched Unity default scene is only a camera/light recovery
-            // stub, so replacing it cannot discard game content. Asking Unity to
-            // save it can leave Play Mode on that empty scene if the prompt is
-            // cancelled or dismissed. Keep the save guard for every authored
-            // scene, but route default-only scenes directly to Home Menu.
-            if ((!isDefaultUntitledScene && !isEmptyRecoveryScene) && !CanReplaceActiveScene())
+            // Play Mode from an authored scene is an intentional scene selection.
+            // Only route Unity's empty untitled/recovery stubs to Home Menu; a clean
+            // Arrival or Workshop scene is still user-selected content and must run.
+            if (!isDefaultUntitledScene && !isEmptyRecoveryScene)
             {
                 return;
             }
+
+            // A dirty recovery stub may contain unsaved work. Keep the existing
+            // save/discard guard before replacing that scene with Home Menu.
+            if (!CanReplaceActiveScene()) return;
 
             if (LoadStartScene())
             {

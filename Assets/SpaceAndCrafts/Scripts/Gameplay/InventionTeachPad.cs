@@ -42,6 +42,7 @@ namespace SpaceAndCrafts.Gameplay
 
         public string InventionId => inventionId;
         public TraversalBeat Beat => beat;
+        public int ActivationCountForDiagnostics { get; private set; }
 
         private void Reset()
         {
@@ -49,7 +50,17 @@ namespace SpaceAndCrafts.Gameplay
             col.isTrigger = true;
         }
 
+        private void Awake()
+        {
+            foreach (var trigger in GetComponents<Collider>())
+            {
+                SpaceAndCrafts.AI.KinematicTriggerBody.EnsureFor(trigger);
+            }
+        }
+
         private void OnTriggerEnter(Collider other) => TryTeach(other);
+
+        private void OnTriggerStay(Collider other) => TryTeach(other);
 
         private void TryTeach(Collider other)
         {
@@ -72,6 +83,7 @@ namespace SpaceAndCrafts.Gameplay
                 return;
             }
 
+            ActivationCountForDiagnostics++;
             ApplyBeat(motor);
             InventionRemixDirector.Ensure().NotifyPadActivated(inventionId + ":" + beat);
             if (!string.IsNullOrEmpty(successToast))
@@ -120,32 +132,25 @@ namespace SpaceAndCrafts.Gameplay
                     ApplyPullTowardAnchor(motor, launchSpeed);
                     break;
                 case TraversalBeat.BubbleFloat:
-                    motor.ApplyBriefFloat(floatDuration, 3.2f);
+                    ApplyBubbleFloat(motor);
                     break;
                 case TraversalBeat.BridgeBoost:
-                    motor.ApplyTemporaryMoveBoost(boostMultiplier, boostDuration);
-                    motor.ApplyLaunch(ResolveForward(motor) * (launchSpeed * 0.55f) + Vector3.up * 4f);
-                    TryDeployBridge();
+                    ApplyBridgeBoost(motor);
                     break;
                 case TraversalBeat.TorchDash:
-                    motor.ApplyLaunch(ResolveForward(motor) * launchSpeed + Vector3.up * 6f);
-                    motor.ApplyTemporaryMoveBoost(boostMultiplier, boostDuration * 0.75f);
-                    TryFireTorch();
+                    ApplyTorchDash(motor);
                     break;
                 case TraversalBeat.BoomLaunch:
-                    motor.ApplyLaunch(Vector3.up * launchSpeed);
+                    ApplyBoomLaunch(motor);
                     break;
                 case TraversalBeat.VacuumSpit:
-                    motor.ApplyLaunch(ResolveForward(motor) * launchSpeed + Vector3.up * 5f);
+                    ApplyVacuumSkim(motor);
                     break;
                 case TraversalBeat.StarFloat:
-                    motor.ApplyBriefFloat(floatDuration, 4f);
-                    TryPlantStarSeed(motor);
+                    ApplyStarFloat(motor);
                     break;
                 case TraversalBeat.GlassBoost:
-                    motor.ApplyTemporaryMoveBoost(boostMultiplier, boostDuration);
-                    motor.ApplyLaunch(ResolveForward(motor) * (launchSpeed * 0.7f) + Vector3.up * 8f);
-                    TryRaiseShield();
+                    ApplyGlassBoost(motor);
                     break;
             }
         }
@@ -155,33 +160,86 @@ namespace SpaceAndCrafts.Gameplay
             var anchor = ResolveAnchor();
             if (anchor == null)
             {
-                motor.ApplyLaunch(Vector3.up * launchSpeed + ResolveForward(motor) * 6f);
+                motor.ApplyCraftedLaunch(Vector3.up * launchSpeed + ResolveForward(motor) * 6f, 0.35f);
                 return;
             }
 
             var spooler = FindAnyObjectByType<VineSpooler>();
-            if (spooler != null)
+            if (spooler == null)
             {
-                spooler.AttachOwner(motor.transform);
-                spooler.LatchTo(anchor.position);
-                return;
+                var inactiveSpooler = FindAnyObjectByType<VineSpooler>(FindObjectsInactive.Include);
+                if (inactiveSpooler != null)
+                {
+                    inactiveSpooler.gameObject.SetActive(true);
+                    spooler = inactiveSpooler;
+                }
+                else
+                {
+                    spooler = motor.GetComponent<VineSpooler>() ?? motor.gameObject.AddComponent<VineSpooler>();
+                }
             }
 
-            var to = anchor.position - motor.transform.position;
-            motor.ApplyLaunch(to.normalized * launchSpeed + Vector3.up * 2f);
+            spooler.AttachOwner(motor.transform);
+            var pingAnchor = anchor.GetComponent<PinglineAnchor>();
+            if (pingAnchor != null)
+            {
+                spooler.LatchToAnchor(pingAnchor);
+            }
+            else
+            {
+                spooler.LatchTo(anchor.position);
+            }
         }
 
         private void ApplyPullTowardAnchor(SplatMotor motor, float speed)
         {
             var anchor = ResolveAnchor();
+            if (beat == TraversalBeat.MagnetPull)
+            {
+                var gauntlet = FindAnyObjectByType<JunkMagnetGauntlet>();
+                if (gauntlet == null)
+                {
+                    var inactiveGauntlet = FindAnyObjectByType<JunkMagnetGauntlet>(FindObjectsInactive.Include);
+                    if (inactiveGauntlet != null)
+                    {
+                        inactiveGauntlet.gameObject.SetActive(true);
+                        gauntlet = inactiveGauntlet;
+                    }
+                    else
+                    {
+                        gauntlet = motor.GetComponent<JunkMagnetGauntlet>() ?? motor.gameObject.AddComponent<JunkMagnetGauntlet>();
+                    }
+                }
+
+                gauntlet.AttachOwner(motor.transform);
+                if (anchor != null)
+                {
+                    var magnetAnchor = anchor.GetComponent<MagnetAnchor>();
+                    if (magnetAnchor != null)
+                    {
+                        gauntlet.PullToAnchor(magnetAnchor);
+                    }
+                    else
+                    {
+                        gauntlet.PullTo(anchor.position);
+                    }
+                }
+                else
+                {
+                    gauntlet.PullTo(motor.transform.position + ResolveForward(motor) * 8f + Vector3.up * 2.2f);
+                }
+
+                return;
+            }
+
             if (anchor == null)
             {
-                motor.ApplyLaunch(ResolveForward(motor) * speed + Vector3.up * 4f);
+                motor.ApplyCraftedLaunch(ResolveForward(motor) * speed + Vector3.up * 4f, 0.35f);
                 return;
             }
 
             var to = anchor.position - motor.transform.position;
-            motor.ApplyLaunch(to.normalized * speed + Vector3.up * 1.5f);
+            motor.ApplyCraftedLaunch(to.normalized * speed + Vector3.up * 1.5f, 0.35f);
         }
 
         private Transform ResolveAnchor()
@@ -234,6 +292,151 @@ namespace SpaceAndCrafts.Gameplay
             var fwd = motor.transform.forward;
             fwd.y = 0f;
             return fwd.sqrMagnitude > 0.01f ? fwd.normalized : Vector3.forward;
+        }
+
+        private void ApplyBubbleFloat(SplatMotor motor)
+        {
+            var raft = FindAnyObjectByType<PaintBubbleRaft>();
+            if (raft == null)
+            {
+                var inactiveRaft = FindAnyObjectByType<PaintBubbleRaft>(FindObjectsInactive.Include);
+                if (inactiveRaft != null)
+                {
+                    inactiveRaft.gameObject.SetActive(true);
+                    raft = inactiveRaft;
+                }
+                else
+                {
+                    raft = motor.GetComponent<PaintBubbleRaft>() ?? motor.gameObject.AddComponent<PaintBubbleRaft>();
+                }
+            }
+
+            raft.LaunchBubbleFloat(motor, ResolveForward(motor), floatDuration);
+        }
+
+        private void ApplyBridgeBoost(SplatMotor motor)
+        {
+            var bug = FindAnyObjectByType<WindUpBridgeBug>();
+            if (bug == null)
+            {
+                var inactiveBug = FindAnyObjectByType<WindUpBridgeBug>(FindObjectsInactive.Include);
+                if (inactiveBug != null)
+                {
+                    inactiveBug.gameObject.SetActive(true);
+                    bug = inactiveBug;
+                }
+                else
+                {
+                    bug = motor.GetComponent<WindUpBridgeBug>() ?? motor.gameObject.AddComponent<WindUpBridgeBug>();
+                }
+            }
+
+            bug.LaunchBridgeDash(motor, transform.position, ResolveForward(motor), boostMultiplier, boostDuration);
+        }
+
+        private void ApplyTorchDash(SplatMotor motor)
+        {
+            var torch = FindAnyObjectByType<HeatTapeTorch>();
+            if (torch == null)
+            {
+                var inactive = FindAnyObjectByType<HeatTapeTorch>(FindObjectsInactive.Include);
+                if (inactive != null)
+                {
+                    inactive.gameObject.SetActive(true);
+                    torch = inactive;
+                }
+                else
+                {
+                    torch = motor.GetComponent<HeatTapeTorch>() ?? motor.gameObject.AddComponent<HeatTapeTorch>();
+                }
+            }
+
+            torch.LaunchTorchDash(motor, ResolveForward(motor), boostMultiplier, boostDuration * 0.85f);
+        }
+
+        private void ApplyBoomLaunch(SplatMotor motor)
+        {
+            var dish = FindAnyObjectByType<BoomDishRedirector>();
+            if (dish == null)
+            {
+                var inactive = FindAnyObjectByType<BoomDishRedirector>(FindObjectsInactive.Include);
+                if (inactive != null)
+                {
+                    inactive.gameObject.SetActive(true);
+                    dish = inactive;
+                }
+                else
+                {
+                    dish = motor.GetComponent<BoomDishRedirector>() ?? motor.gameObject.AddComponent<BoomDishRedirector>();
+                }
+            }
+
+            dish.LaunchSonicBoost(motor, ResolveForward(motor), launchSpeed);
+        }
+
+        private void ApplyVacuumSkim(SplatMotor motor)
+        {
+            var vac = FindAnyObjectByType<VacuumSkimmer>();
+            if (vac == null)
+            {
+                var inactive = FindAnyObjectByType<VacuumSkimmer>(FindObjectsInactive.Include);
+                if (inactive != null)
+                {
+                    inactive.gameObject.SetActive(true);
+                    vac = inactive;
+                }
+                else
+                {
+                    vac = motor.GetComponent<VacuumSkimmer>() ?? motor.gameObject.AddComponent<VacuumSkimmer>();
+                }
+            }
+
+            vac.LaunchVacuumSkim(motor, ResolveForward(motor), launchSpeed);
+        }
+
+        private void ApplyStarFloat(SplatMotor motor)
+        {
+            var planter = FindAnyObjectByType<StarSeedPlanter>();
+            if (planter == null)
+            {
+                var inactive = FindAnyObjectByType<StarSeedPlanter>(FindObjectsInactive.Include);
+                if (inactive != null)
+                {
+                    inactive.gameObject.SetActive(true);
+                    planter = inactive;
+                }
+                else
+                {
+                    planter = motor.GetComponent<StarSeedPlanter>() ?? motor.gameObject.AddComponent<StarSeedPlanter>();
+                }
+            }
+
+            var spot = ResolveAnchor();
+            var forward = ResolveForward(motor);
+            var point = spot != null
+                ? spot.position
+                : motor.transform.position + forward * 3f + Vector3.up * 0.2f;
+            planter.LaunchStarBloomFloat(motor, point, forward, floatDuration);
+        }
+
+        private void ApplyGlassBoost(SplatMotor motor)
+        {
+            var shield = FindAnyObjectByType<GlassSailShield>();
+            if (shield == null)
+            {
+                var inactive = FindAnyObjectByType<GlassSailShield>(FindObjectsInactive.Include);
+                if (inactive != null)
+                {
+                    inactive.gameObject.SetActive(true);
+                    shield = inactive;
+                }
+                else
+                {
+                    shield = motor.GetComponent<GlassSailShield>() ?? motor.gameObject.AddComponent<GlassSailShield>();
+                }
+            }
+
+            shield.LaunchGlassSailBoost(motor, ResolveForward(motor), boostMultiplier, boostDuration, launchSpeed);
         }
 
         private void TryDeployBridge()

@@ -1,0 +1,10 @@
+using UnityEngine;
+var p = GameObject.FindWithTag("Player");
+if (p == null) return "no active Player";
+var m = p.GetComponent<SpaceAndCrafts.Player.SplatMotor>();
+var reader = p.GetComponent<SpaceAndCrafts.Player.SplatInputReader>();
+var animators = p.GetComponentsInChildren<Animator>(true);
+var rows = new System.Text.StringBuilder();
+rows.Append($"player={p.name}; active={p.activeInHierarchy}; pos={p.transform.position}; motor={m != null}; input={reader != null}; animators={animators.Length}");
+foreach (var animator in animators) rows.Append($" | animator={animator.name}; enabled={animator.enabled}; controller={animator.runtimeAnimatorController?.name}");
+return rows.ToString();

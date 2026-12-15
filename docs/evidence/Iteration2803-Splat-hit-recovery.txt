@@ -1,0 +1,19 @@
+Iteration 2803 - isolated Splat hit/recovery probe (2026-12-12)
+
+Context
+- Unity 6000.5.4f1, main Editor, isolated Arrival Play Mode/save.
+- Scrap Mite scripts were disabled before the controlled hit, preventing repeated strikes.
+- The active production Meshy animator was found through SplatMeshyAnimatorDriver.FindForPlayer.
+
+Hit entry
+- PlayerRespawn.ApplyKnockback(Vector3.right) increased KnockbackEventCountForDiagnostics by exactly 1; speed was 10.00 and invulnerability became active.
+- An Animator.Update(0.06f) evaluation was used to sample the crossfade. The active state was Base Layer.Hit, normalized time 0.00, clip Hit_Reaction; probe reported hitState=True and Splat remained visible in the follow camera.
+- Screenshot: Iteration2803-Splat-hit-pose.png.
+
+Recovery
+- The later sample was at Time.time=591.41 s, 34.84 Unity seconds after Hit entry at 556.57 s. With Mite scripts still disabled and no additional knockback event, the probe reported grounded=True, planarSpeed=0.00, hitState=False, and clips Idle plus walking_man. PlayerRespawn reported invulnerable=False and the same single added knockback count. Exact recovery timing within that interval was not sampled.
+- Screenshot: Iteration2803-Splat-grounded-recovery.png.
+
+Limits
+- This is a controlled production damage call, not player-led combat or a naturally timed Mite strike.
+- The 0.06 s Animator evaluation was manually advanced to capture the Hit state. The later grounded return occurred in normal Play Mode. No human visual review, full movement cycle, or WebGL rebuild was performed in this diagnostic-only iteration.

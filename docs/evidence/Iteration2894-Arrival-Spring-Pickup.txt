@@ -1,0 +1,15 @@
+Iteration 2894 — WebGL Spring pickup action gate
+Date: 2026-12-13 (America/Chicago)
+Build: exact existing `Builds/Iteration2892-Gulch-Boing-Relay-WebGL`.
+
+Setup and input:
+- Reused the isolated Chrome profile with saved Slot 1 / Arrival at 0 sparks.
+- The new harness `focus` command returned `Unity canvas focused` without a mouse click. Enter resumed Arrival; Space visibly triggered Splat's jump cue.
+- Held W+D together for about 1.2 s, released, then used C to recenter, focused again, and held W for 2.2 s.
+
+Observed result:
+- Arrival rendered at 0/3 parts before and after; the Spring wayfinder still read `Spring ahead W 11.9m` after the input. [Before](Iteration2894-Arrival-Spring-Before.png) · [after](Iteration2894-Arrival-Spring-After-W2200ms.png).
+- Browser player transform/displacement was not available. Thus the intended Spring pickup gate failed, but this does not prove that W movement failed or that the WebGL waypoint is defective. Prior Editor synthetic movement is not a substitute for browser movement evidence.
+- No gameplay code or score changed. No feature-history row: diagnostic/acceptance-only iteration. Browser and preview exited; port 49435 clear; main Unity Editor remained stopped in Edit Mode.
+
+Decision: stop distance-only probing. Next block targets an independently visible Level 1 motion-polish gate: add subtle, continuous wind motion to existing path pennants/flowers and verify it at the spawn camera for five seconds. Return to WebGL Spring collection only when a way to measure browser player displacement is available.

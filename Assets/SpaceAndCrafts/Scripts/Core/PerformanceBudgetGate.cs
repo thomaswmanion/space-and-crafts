@@ -20,19 +20,43 @@ namespace SpaceAndCrafts.Core
         private int _lastTriEstimate;
         private int _lastRendererCount;
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void EnsureRuntimeInstance()
+        {
+            Ensure();
+        }
+#endif
+
         public static PerformanceBudgetGate Ensure()
         {
+#if !UNITY_EDITOR && !DEVELOPMENT_BUILD
+            // Keep diagnostic collection out of release players. The periodic
+            // all-scene mesh walk is useful while profiling, but can stall play.
+            return null;
+#else
+            // This watcher is a runtime service. Editor scene builders may call
+            // Ensure while authoring, but DontDestroyOnLoad is valid only in play.
+            if (!Application.isPlaying)
+            {
+                return null;
+            }
+
             var existing = FindAnyObjectByType<PerformanceBudgetGate>();
             if (existing != null)
             {
+                Object.DontDestroyOnLoad(existing.gameObject);
                 return existing;
             }
 
             var go = new GameObject("SYS_PerformanceBudget");
+            var gate = go.AddComponent<PerformanceBudgetGate>();
             Object.DontDestroyOnLoad(go);
-            return go.AddComponent<PerformanceBudgetGate>();
+            return gate;
+#endif
         }
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
         private void Update()
         {
             var dt = Time.unscaledDeltaTime * 1000f;
@@ -69,7 +93,14 @@ namespace SpaceAndCrafts.Core
                 var mf = renderers[i].GetComponent<MeshFilter>();
                 if (mf != null && mf.sharedMesh != null)
                 {
-                    tris += mf.sharedMesh.triangles.Length / 3;
+                    var mesh = mf.sharedMesh;
+                    for (var subMesh = 0; subMesh < mesh.subMeshCount; subMesh++)
+                    {
+                        if (mesh.GetTopology(subMesh) == MeshTopology.Triangles)
+                        {
+                            tris += (int)(mesh.GetIndexCount(subMesh) / 3);
+                        }
+                    }
                 }
             }
 
@@ -80,6 +111,14 @@ namespace SpaceAndCrafts.Core
 
         private void WriteReport()
         {
+            // The WebGL player cannot write alongside its deployed data files.
+            // Keep runtime sampling active without logging a filesystem warning
+            // every density interval in the browser.
+            if (Application.platform == RuntimePlatform.WebGLPlayer)
+            {
+                return;
+            }
+
             try
             {
                 var dir = Path.Combine(Application.dataPath, "..", "Logs");
@@ -100,5 +139,6 @@ namespace SpaceAndCrafts.Core
                 Debug.LogWarning($"[PerfBudget] report write failed: {ex.Message}");
             }
         }
+#endif
     }
 }

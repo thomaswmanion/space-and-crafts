@@ -54,7 +54,7 @@ namespace SpaceAndCrafts.EditorTools
 
         public static void AuditSplatArmTipSkinWeightsIter1110()
         {
-            const string path = "Assets/SpaceAndCrafts/Resources/Characters/Splat_Rigged_Candidate_Iter378.fbx";
+            const string path = "Assets/SpaceAndCrafts/Art/Characters/Splat/ReviewOnly/Splat_Rigged_Candidate_Iter378.fbx";
             var root = AssetDatabase.LoadAssetAtPath<GameObject>(path);
             if (root == null)
             {
@@ -108,7 +108,7 @@ namespace SpaceAndCrafts.EditorTools
         public static void AuditMeshyHeroRigAndClipAvailabilityIter1088()
         {
             const string heroPath = "Assets/SpaceAndCrafts/Art/Commissioned/Hero/Splat_Hero.fbx";
-            const string actionPath = "Assets/SpaceAndCrafts/Resources/Characters/Splat_AnimationActions_Iter911.fbx";
+            const string actionPath = "Assets/SpaceAndCrafts/Art/Characters/Splat/ReviewOnly/Splat_AnimationActions_Iter911.fbx";
             var hero = AssetDatabase.LoadAssetAtPath<GameObject>(heroPath);
             var heroImporter = AssetImporter.GetAtPath(heroPath) as ModelImporter;
             var heroAvatars = AssetDatabase.LoadAllAssetsAtPath(heroPath).OfType<Avatar>().ToArray();
@@ -160,9 +160,9 @@ namespace SpaceAndCrafts.EditorTools
 
         public static void AuditRetargetRigPoseIter1062()
         {
-            const string animationPath = "Assets/SpaceAndCrafts/Resources/Characters/Splat_AnimationActions_Iter911.fbx";
-            const string sourceRigPath = "Assets/SpaceAndCrafts/Resources/Characters/Splat_AnimationActions_Iter911.fbx";
-            const string targetRigPath = "Assets/SpaceAndCrafts/Resources/Characters/Splat_Rigged_Candidate_Iter378.fbx";
+            const string animationPath = "Assets/SpaceAndCrafts/Art/Characters/Splat/ReviewOnly/Splat_AnimationActions_Iter911.fbx";
+            const string sourceRigPath = "Assets/SpaceAndCrafts/Art/Characters/Splat/ReviewOnly/Splat_AnimationActions_Iter911.fbx";
+            const string targetRigPath = "Assets/SpaceAndCrafts/Art/Characters/Splat/ReviewOnly/Splat_Rigged_Candidate_Iter378.fbx";
             var source = AssetDatabase.LoadAssetAtPath<GameObject>(sourceRigPath);
             var target = AssetDatabase.LoadAssetAtPath<GameObject>(targetRigPath);
             if (source == null || target == null)
@@ -248,7 +248,7 @@ namespace SpaceAndCrafts.EditorTools
                 "Assets/SpaceAndCrafts/Art/Commissioned/Hero/Splat_Hero.fbx",
                 "Assets/SpaceAndCrafts/Art/Commissioned/Enemies/ScrapMite.fbx",
                 "Assets/SpaceAndCrafts/Art/Commissioned/Enemies/ScrapRoller.fbx",
-                "Assets/SpaceAndCrafts/Resources/Characters/Splat_AnimationActions_Iter911.fbx",
+                "Assets/SpaceAndCrafts/Art/Characters/Splat/ReviewOnly/Splat_AnimationActions_Iter911.fbx",
                 "Assets/SpaceAndCrafts/Art/Animations/Splat_Idle.anim",
                 "Assets/SpaceAndCrafts/Art/Animations/Splat_Run.anim",
                 "Assets/SpaceAndCrafts/Art/Animations/Splat_Jump.anim",
@@ -270,7 +270,7 @@ namespace SpaceAndCrafts.EditorTools
 
             var animModel = AssetDatabase.LoadAssetAtPath<GameObject>(paths[3]);
             var candidate = AssetDatabase.LoadAssetAtPath<GameObject>(
-                "Assets/SpaceAndCrafts/Resources/Characters/Splat_Rigged_Candidate_Iter378.fbx");
+                "Assets/SpaceAndCrafts/Art/Characters/Splat/ReviewOnly/Splat_Rigged_Candidate_Iter378.fbx");
             AuditBindingCompatibility(paths[3], animModel, candidate, "candidate Iter378");
             AuditBindingCompatibility(paths[3], animModel,
                 AssetDatabase.LoadAssetAtPath<GameObject>("Assets/SpaceAndCrafts/Prefabs/Characters/Splat_TEMP.prefab"),

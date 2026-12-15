@@ -1,0 +1,12 @@
+Iteration 2899 player-facing WebGL smoke
+Date: 2026-12-13 (project local)
+Build: Builds/Iteration2899-CraftCombat-Feedback-Compiled-WebGL
+Unity Editor service: port 7800, PID 16120
+
+Build status: succeeded, WebGL, 141,531,275 bytes, 10.663 s incremental build, 0 warnings, 0 errors. The prior queued build emitted an uncompiled-code warning; after `script recompile_status` returned up_to_date with no compiler errors, this exact-source rebuild completed warning-free.
+
+Browser: isolated new profile Temp/WebGLHeldInputHarness/Iteration2899Combat; the project held-input tool served the exact build on 127.0.0.1:49435. Fresh Slot 1, New Game, all four story cards, Arrival. Arrival displayed Level 1 Rainbow Kingdom, 0/3, and `Spring ahead W 11.9m`. Holding left mouse displayed the cyan water stream and `Splat: [sprays water]` caption; capture: Iteration2899-Arrival-WaterSpray.png.
+
+Limits: target-acquired badge and accepted enemy-hit feedback were not observed; no gameplay audio was recorded. A focused 1.5 s W hold after one canvas-click setup correction did not change the visible 11.9 m waypoint or 0/3 count. Player displacement was not exposed, so this does not isolate a gameplay defect or accept route movement. No human-control, controller, performance, or combat-fairness claim.
+
+Cleanup: sent mouse-up and quit to the harness. Port 49435 and preview port 8080 are clear; only the Unity Editor service on 7800 remains.

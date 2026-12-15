@@ -1,0 +1,11 @@
+using UnityEditor;
+using UnityEngine;
+var mesh=AssetDatabase.LoadAssetAtPath<Mesh>("Assets/SpaceAndCrafts/Art/Characters/Splat/OdysseyHero/Splat_BackwardCapBill_Iter2280.asset");
+var go=new GameObject("probe");
+var f=go.AddComponent<MeshFilter>();
+var check=go.GetComponent<MeshFilter>();
+var before=go.GetComponents<Component>().Length;
+f.sharedMesh=mesh;
+var report=$"mesh={(mesh!=null?mesh.vertexCount:0)} add={(f!=null)} get={(check!=null)} components={before} assigned={(f.sharedMesh!=null)}";
+Object.DestroyImmediate(go);
+return report;

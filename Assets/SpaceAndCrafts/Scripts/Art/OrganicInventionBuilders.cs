@@ -8,6 +8,97 @@ namespace SpaceAndCrafts.Art
     /// </summary>
     public static class OrganicInventionBuilders
     {
+        /// <summary>Builds Splat's compact paper-and-cork water sprayer on the active right hand.</summary>
+        public static Transform BuildSplatWaterSprayer(Transform rightHand, Material paperMaterial, Material corkMaterial, Material aquaMaterial)
+        {
+            if (rightHand == null || paperMaterial == null || corkMaterial == null || aquaMaterial == null)
+            {
+                return null;
+            }
+
+            var root = rightHand.Find("ART_SplatWaterSprayer");
+            if (root == null)
+            {
+                var rootObject = new GameObject("ART_SplatWaterSprayer");
+                rootObject.transform.SetParent(rightHand, false);
+                root = rootObject.transform;
+            }
+            root.localScale = Vector3.one * 1.5f;
+
+            // Reuse named pieces on subsequent calls; leave every other hand child untouched.
+            var reservoir = GetOrMakeSprayerPart(root, "PaperReservoir", () => OrganicMeshFactory.SoftBlob(2, 0.10f, 0.92f, 0.012f));
+            reservoir.localPosition = new Vector3(0f, 0f, 0f);
+            reservoir.localRotation = Quaternion.identity;
+            reservoir.localScale = new Vector3(1.05f, 0.95f, 1.45f);
+            SetSharedMaterial(reservoir, paperMaterial);
+
+            // A little aqua paper patch gives the cream reservoir a readable edge
+            // against Splat's ivory body and reinforces the handmade bottle shape.
+            var label = GetOrMakeSprayerPart(root, "AquaPaperLabel", () => OrganicMeshFactory.SoftBlob(2, 0.035f, 0.8f, 0.01f));
+            label.localPosition = new Vector3(0f, 0.068f, 0.015f);
+            label.localRotation = Quaternion.identity;
+            label.localScale = new Vector3(1.15f, 0.42f, 0.72f);
+            SetSharedMaterial(label, aquaMaterial);
+
+            var grip = GetOrMakeSprayerPart(root, "CorkGrip", () => OrganicMeshFactory.RibbedCylinder(0.20f, 0.04f, 5, 0.009f, 20, 8, true));
+            grip.localPosition = new Vector3(0f, -0.13f, 0f);
+            grip.localRotation = Quaternion.identity;
+            grip.localScale = Vector3.one;
+            SetSharedMaterial(grip, corkMaterial);
+
+            var rearStopper = GetOrMakeSprayerPart(root, "CorkRearStopper", () => OrganicMeshFactory.SoftBlob(2, 0.035f, 0.8f, 0.01f));
+            rearStopper.localPosition = new Vector3(0f, 0f, -0.14f);
+            rearStopper.localRotation = Quaternion.identity;
+            rearStopper.localScale = new Vector3(1f, 1f, 0.8f);
+            SetSharedMaterial(rearStopper, corkMaterial);
+
+            var nozzle = GetOrMakeSprayerPart(root, "AquaNozzle", () => OrganicMeshFactory.LathedProfile(
+                new[] { new Vector2(0.038f, 0f), new Vector2(0.050f, 0.025f), new Vector2(0.043f, 0.075f), new Vector2(0.052f, 0.115f) },
+                24, "Organic_SplatWaterNozzle"));
+            nozzle.localPosition = new Vector3(0f, 0f, 0.135f);
+            nozzle.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            nozzle.localScale = Vector3.one;
+            SetSharedMaterial(nozzle, aquaMaterial);
+
+            var nozzleLip = GetOrMakeSprayerPart(root, "AquaNozzleLip", () => OrganicMeshFactory.Torus(0.046f, 0.009f, 24, 10));
+            nozzleLip.localPosition = new Vector3(0f, 0f, 0.252f);
+            nozzleLip.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            nozzleLip.localScale = Vector3.one;
+            SetSharedMaterial(nozzleLip, aquaMaterial);
+
+            var muzzle = root.Find("WaterMuzzle");
+            if (muzzle == null)
+            {
+                var muzzleObject = new GameObject("WaterMuzzle");
+                muzzle = muzzleObject.transform;
+                muzzle.SetParent(root, false);
+            }
+            muzzle.localPosition = new Vector3(0f, 0f, 0.26f);
+            muzzle.localRotation = Quaternion.identity;
+            muzzle.localScale = Vector3.one;
+            return muzzle;
+        }
+
+        private static Transform GetOrMakeSprayerPart(Transform root, string name, System.Func<Mesh> createMesh)
+        {
+            var part = root.Find(name);
+            if (part != null)
+            {
+                return part;
+            }
+
+            return Make(root, name, createMesh()).transform;
+        }
+
+        private static void SetSharedMaterial(Transform part, Material material)
+        {
+            var renderer = part.GetComponent<MeshRenderer>();
+            if (renderer != null)
+            {
+                renderer.sharedMaterial = material;
+            }
+        }
+
         public static void Build(string inventionId, Transform root, System.Action<GameObject, string, Color, float, float> applyMat)
         {
             if (root == null || applyMat == null || string.IsNullOrEmpty(inventionId))

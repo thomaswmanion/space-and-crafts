@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using SpaceAndCrafts.Art;
 using SpaceAndCrafts.Core;
 using UnityEngine;
@@ -5,16 +6,27 @@ using UnityEngine;
 namespace SpaceAndCrafts.Gameplay
 {
     /// <summary>
-    /// World pickup. Prefer trigger auto-collect for materials; interact for chunky components.
+    /// World pickup with reliable CharacterController near-miss assist and playful Mario-style
+    /// magnetism for materials while preserving deliberate focus/interact distance for components.
     /// </summary>
     public sealed class CollectiblePickup : Interactable
     {
         [SerializeField] private CollectibleDefinition definition;
         [SerializeField] private bool collectOnTriggerEnter = true;
         [SerializeField] private bool disableAfterCollect = true;
-        [SerializeField] [Range(0f, 2f)] private float proximityAssistRadius = 1f;
+        [SerializeField] private bool requireTriggerContact;
+        [SerializeField] [Range(0f, 2f)] private float proximityAssistRadius = 1.15f;
+        [SerializeField] [Range(0f, 4f)] private float materialMagnetRadius = 2.1f;
+        [SerializeField] [Range(4f, 20f)] private float magnetPullSpeed = 11f;
+
+        private static Player.SplatMotor _cachedMotor;
+        private static CharacterController _cachedController;
 
         private SphereCollider _proximityAssistSensor;
+        private PickupMotion _pickupMotion;
+        private bool _magnetPulling;
+        private float _magnetSpeed;
+        private readonly HashSet<Collider> _playerContactColliders = new();
         private readonly Collider[] _assistOverlaps = new Collider[16];
         public int LastAssistOverlapCountForDiagnostics { get; private set; }
         public float AssistRadiusWorldForDiagnostics => _proximityAssistSensor == null
@@ -26,9 +38,12 @@ namespace SpaceAndCrafts.Gameplay
 
         public CollectibleDefinition Definition => definition;
         public SphereCollider ProximityAssistSensor => _proximityAssistSensor;
+        public override bool CanInteract => base.CanInteract
+            && (!requireTriggerContact || _playerContactColliders.Count > 0);
 
         private void Awake()
         {
+            _pickupMotion = GetComponent<PickupMotion>();
             if (!collectOnTriggerEnter || proximityAssistRadius <= 0f)
             {
                 return;
@@ -49,49 +64,138 @@ namespace SpaceAndCrafts.Gameplay
 
         private void OnTriggerEnter(Collider other)
         {
-            if (!collectOnTriggerEnter)
-            {
-                return;
-            }
-
             if (other.GetComponentInParent<Player.SplatMotor>() == null)
             {
                 return;
             }
 
-            TryCollect(other.gameObject);
+            _playerContactColliders.Add(other);
+            if (collectOnTriggerEnter)
+            {
+                TryCollect(other.gameObject);
+            }
+        }
+
+        private void OnTriggerExit(Collider other)
+        {
+            if (other.GetComponentInParent<Player.SplatMotor>() == null)
+            {
+                return;
+            }
+
+            _playerContactColliders.Remove(other);
+        }
+
+        private void OnDisable()
+        {
+            _playerContactColliders.Clear();
         }
 
         private void Update()
         {
-            // Keep the near-miss assist reliable for CharacterController players.
-            // Some Unity/physics combinations do not deliver trigger-enter when
-            // neither participant owns a Rigidbody, so query the same authored
-            // sensor volume and resolve the player explicitly as a fallback.
-            if (!collectOnTriggerEnter || !CanInteract || _proximityAssistSensor == null)
+            if (!CanInteract)
+            {
+                return;
+            }
+
+            var motor = ResolvePlayerMotor(out var controller);
+            if (motor == null)
+            {
+                return;
+            }
+
+            var pickupCenter = _proximityAssistSensor != null
+                ? _proximityAssistSensor.transform.TransformPoint(_proximityAssistSensor.center)
+                : transform.position;
+            var playerTarget = motor.transform.position + Vector3.up * 0.65f;
+            var closestOnPlayer = controller != null && controller.enabled
+                ? controller.ClosestPoint(pickupCenter)
+                : playerTarget;
+            var surfaceDist = Vector3.Distance(pickupCenter, closestOnPlayer);
+            var planarDelta = new Vector2(pickupCenter.x - motor.transform.position.x,
+                pickupCenter.z - motor.transform.position.z);
+            var planarDist = planarDelta.magnitude;
+            var verticalGap = Mathf.Abs(pickupCenter.y - playerTarget.y);
+
+            // Perk up and spin faster as Splat approaches so collectibles feel alive.
+            if (_pickupMotion != null)
+            {
+                var excitement = 1f - Mathf.InverseLerp(0.8f, 3.2f, planarDist);
+                if (excitement > 0.01f)
+                {
+                    _pickupMotion.SetExcitement(excitement);
+                }
+            }
+
+            // Materials (e.g. Rainbow Goo) glide joyfully into Splat's maker pack from
+            // a slightly wider radius; key craft Components preserve their 1.6m E-interact
+            // focus window and only auto-collect inside proximityAssistRadius.
+            var isMaterial = definition != null && definition.Category == CollectibleCategory.Material;
+            if (collectOnTriggerEnter && isMaterial && materialMagnetRadius > proximityAssistRadius)
+            {
+                if (_magnetPulling || (planarDist <= materialMagnetRadius && verticalGap <= 1.6f))
+                {
+                    _magnetPulling = true;
+                    _pickupMotion?.SetMagnetControlled(true);
+                    _magnetSpeed = Mathf.MoveTowards(_magnetSpeed, magnetPullSpeed, Time.deltaTime * 28f);
+                    transform.position = Vector3.MoveTowards(
+                        transform.position, playerTarget, Mathf.Max(4.5f, _magnetSpeed) * Time.deltaTime);
+                    if (Vector3.Distance(transform.position, playerTarget) <= 0.65f)
+                    {
+                        LastAssistOverlapCountForDiagnostics = 1;
+                        TryCollect(motor.gameObject);
+                        return;
+                    }
+                }
+            }
+
+            // Keep the near-miss assist reliable for CharacterController players without
+            // relying on a fixed-size OverlapSphere buffer that dense props can saturate.
+            if (!collectOnTriggerEnter || _proximityAssistSensor == null)
             {
                 return;
             }
 
             var scale = _proximityAssistSensor.transform.lossyScale;
             var maxScale = MaximumAbsoluteScale(scale);
-            // The serialized radius is a world-space assist distance. Compensate
-            // for art/prefab scaling so a small mesh does not shrink the pickup aid.
             _proximityAssistSensor.radius = proximityAssistRadius / maxScale;
-            var radius = _proximityAssistSensor.radius * maxScale;
-            var center = _proximityAssistSensor.transform.TransformPoint(_proximityAssistSensor.center);
-            var count = Physics.OverlapSphereNonAlloc(center, radius, _assistOverlaps,
-                ~0, QueryTriggerInteraction.Ignore);
+            var assistRadius = _proximityAssistSensor.radius * maxScale;
+
+            var withinAssist = surfaceDist <= assistRadius
+                || (planarDist <= assistRadius && verticalGap <= 1.35f);
+            if (withinAssist)
+            {
+                LastAssistOverlapCountForDiagnostics = 1;
+                TryCollect(motor.gameObject);
+                return;
+            }
+
+            var count = Physics.OverlapSphereNonAlloc(pickupCenter, assistRadius, _assistOverlaps,
+                1 << motor.gameObject.layer, QueryTriggerInteraction.Ignore);
             LastAssistOverlapCountForDiagnostics = count;
             for (var i = 0; i < count; i++)
             {
                 var hit = _assistOverlaps[i];
                 if (hit == null) continue;
-                var motor = hit.GetComponentInParent<Player.SplatMotor>();
-                if (motor == null) continue;
-                TryCollect(motor.gameObject);
+                var hitMotor = hit.GetComponentInParent<Player.SplatMotor>();
+                if (hitMotor == null) continue;
+                TryCollect(hitMotor.gameObject);
                 return;
             }
+        }
+
+        private static Player.SplatMotor ResolvePlayerMotor(out CharacterController controller)
+        {
+            if (_cachedMotor == null || !_cachedMotor.isActiveAndEnabled)
+            {
+                _cachedMotor = FindAnyObjectByType<Player.SplatMotor>();
+                _cachedController = _cachedMotor != null
+                    ? _cachedMotor.GetComponent<CharacterController>()
+                    : null;
+            }
+
+            controller = _cachedController;
+            return _cachedMotor;
         }
 
         private static float MaximumAbsoluteScale(Vector3 scale) => Mathf.Max(
@@ -104,10 +208,10 @@ namespace SpaceAndCrafts.Gameplay
                 return;
             }
 
-            TempCraftSparkBurst.Spawn(transform.position, 8, 0.4f);
+            TempCraftSparkBurst.Spawn(transform.position, 10, 0.45f);
             var motor = interactor != null
                 ? interactor.GetComponentInParent<Player.SplatMotor>()
-                : FindAnyObjectByType<Player.SplatMotor>();
+                : ResolvePlayerMotor(out _);
             var meshyAnimator = motor != null
                 ? Player.SplatMeshyAnimatorDriver.FindForPlayer(motor.transform)
                 : null;

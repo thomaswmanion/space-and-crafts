@@ -8,7 +8,8 @@ using UnityEngine.UI;
 namespace SpaceAndCrafts.UI
 {
     /// <summary>
-    /// Compact screen-space prompt driven by the same proximity focus as interaction.
+    /// Nintendo-style contextual interaction prompt with sunlit-gold keycap/gamepad badge
+    /// and crisp pop-in motion driven by SplatInteractor proximity focus.
     /// </summary>
     public sealed class InteractPromptHud : MonoBehaviour
     {
@@ -16,10 +17,16 @@ namespace SpaceAndCrafts.UI
         [SerializeField] private SplatInteractor interactor;
 
         private GameObject _promptRoot;
+        private RectTransform _promptRect;
+        private Text _keycapText;
         private Text _promptText;
         private Text _recipeHintText;
         private SplatInputReader _input;
         private bool _showingRecipeHint;
+        private bool _wasActive;
+        private float _shownAt;
+        private int _lastLayoutWidth = -1;
+        private int _lastLayoutHeight = -1;
 
         public void Bind(SplatInteractor target)
         {
@@ -32,7 +39,7 @@ namespace SpaceAndCrafts.UI
             if (interactor == null)
             {
                 interactor = GetComponent<SplatInteractor>()
-                    ?? UnityEngine.Object.FindAnyObjectByType<SplatInteractor>();
+                    ?? Object.FindAnyObjectByType<SplatInteractor>();
             }
 
             if (_input == null && interactor != null)
@@ -50,89 +57,161 @@ namespace SpaceAndCrafts.UI
 
         private void UpdateCore()
         {
+            if (Screen.width != _lastLayoutWidth || Screen.height != _lastLayoutHeight)
+            {
+                ApplyResponsiveLayout();
+            }
+
             if (_promptRoot == null)
             {
                 return;
             }
 
             var focus = interactor != null ? interactor.CurrentFocus : null;
-            if (focus == null || !focus.CanInteract || focus is CollectiblePickup)
+            if (focus == null || !focus.CanInteract || focus is CollectiblePickup || GameplayPauseMenu.IsPaused)
             {
                 _promptRoot.SetActive(false);
+                _wasActive = false;
                 return;
             }
 
-            var action = focus is BuildSite buildSite ? buildSite.PromptLabel : "Interact";
+            var action = !string.IsNullOrWhiteSpace(focus.DisplayPrompt)
+                ? focus.DisplayPrompt
+                : (focus is BuildSite buildSite ? buildSite.PromptLabel : "Interact");
             var showRecipeHint = focus is BuildSite recipeSite && recipeSite.CanCycleRecipes;
-            _promptText.text = $"<color=#FFD47A>{GetInteractBindings()}</color>   <color=#EAF1FF>{action}</color>";
+            if (_keycapText != null)
+            {
+                _keycapText.text = GetInteractBindings();
+            }
+
+            _promptText.text = action;
             if (showRecipeHint && _recipeHintText != null)
             {
-                _recipeHintText.text = $"<color=#FFD47A>{GetCycleRecipeBindings()}</color>   <color=#B9C5D8>Change recipe</color>";
+                _recipeHintText.text = $"<color=#FFD659>[{GetCycleRecipeBindings()}]</color>  Change recipe";
             }
+
             if (_showingRecipeHint != showRecipeHint)
             {
                 _showingRecipeHint = showRecipeHint;
                 if (_recipeHintText != null) _recipeHintText.gameObject.SetActive(showRecipeHint);
                 var primaryRect = _promptText.rectTransform;
-                primaryRect.anchorMin = showRecipeHint ? new Vector2(0.04f, 0.47f) : new Vector2(0.04f, 0.08f);
-                primaryRect.anchorMax = showRecipeHint ? new Vector2(0.96f, 0.97f) : new Vector2(0.96f, 0.92f);
-                primaryRect.offsetMin = new Vector2(0f, 2f);
-                primaryRect.offsetMax = new Vector2(0f, -2f);
+                primaryRect.anchorMin = showRecipeHint ? new Vector2(0.22f, 0.44f) : new Vector2(0.22f, 0.08f);
+                primaryRect.anchorMax = showRecipeHint ? new Vector2(0.96f, 0.95f) : new Vector2(0.96f, 0.92f);
             }
+
+            if (!_wasActive)
+            {
+                _wasActive = true;
+                _shownAt = Time.unscaledTime;
+            }
+
+            if (_promptRect != null)
+            {
+                var pop = Mathf.Clamp01((Time.unscaledTime - _shownAt) / 0.16f);
+                var s = Mathf.Lerp(0.84f, 1f, pop) + Mathf.Sin(pop * Mathf.PI) * 0.05f;
+                _promptRect.localScale = new Vector3(s, s, 1f);
+            }
+
             _promptRoot.SetActive(true);
         }
 
         private void BuildUi()
         {
-            var canvas = RuntimeUiFactory.EnsureOverlayCanvas("UI_InteractPromptHud", 90);
-            var panel = RuntimeUiFactory.Panel(
+            var canvas = RuntimeUiFactory.EnsureGameplayHudCanvas("UI_InteractPromptHud", 90);
+            var panel = RuntimeUiFactory.RoundedCard(
                 canvas.transform,
                 "InteractPrompt",
-                new Vector2(0.28f, 0.105f),
-                new Vector2(0.72f, 0.17f),
-                Vector2.zero,
-                Vector2.zero,
-                Color.white);
-            RuntimeUiFactory.ApplyCompactHudFrame(panel.GetComponent<Image>(), 0.97f);
+                new Vector2(0.32f, 0.105f),
+                new Vector2(0.68f, 0.178f),
+                RuntimeUiFactory.NavySurface,
+                new Color(1f, 0.84f, 0.36f, 0.78f),
+                addShadow: true,
+                pill: true);
+            panel.GetComponent<Image>().raycastTarget = false;
             _promptRoot = panel.gameObject;
+            _promptRect = panel;
+            ApplyResponsiveLayout();
+
+            var keycap = RuntimeUiFactory.RoundedCard(
+                panel,
+                "KeycapBadge",
+                new Vector2(0.03f, 0.16f),
+                new Vector2(0.19f, 0.84f),
+                RuntimeUiFactory.WarmGold,
+                Color.clear,
+                addShadow: false,
+                pill: true);
+            keycap.GetComponent<Image>().raycastTarget = false;
+
+            _keycapText = RuntimeUiFactory.Label(
+                keycap,
+                "KeycapText",
+                "E",
+                19,
+                FontStyle.Bold,
+                RuntimeUiFactory.InkDark,
+                TextAnchor.MiddleCenter,
+                wrap: false);
+            RuntimeUiFactory.SetBestFit(_keycapText, 13, 19);
 
             _promptText = RuntimeUiFactory.Label(
                 panel,
                 "PromptText",
                 "",
-                18,
+                20,
                 FontStyle.Bold,
-                new Color(0.98f, 0.97f, 1f),
-                TextAnchor.MiddleCenter,
+                RuntimeUiFactory.InkLight,
+                TextAnchor.MiddleLeft,
                 wrap: false);
-            RuntimeUiFactory.Stretch(_promptText.rectTransform, 18f, 4f, 18f, 4f);
-            _promptText.resizeTextForBestFit = true;
-            _promptText.resizeTextMinSize = 15;
-            _promptText.resizeTextMaxSize = 18;
+            _promptText.rectTransform.anchorMin = new Vector2(0.22f, 0.08f);
+            _promptText.rectTransform.anchorMax = new Vector2(0.96f, 0.92f);
+            _promptText.rectTransform.offsetMin = Vector2.zero;
+            _promptText.rectTransform.offsetMax = Vector2.zero;
+            RuntimeUiFactory.SetBestFit(_promptText, 15, 20);
+
             _recipeHintText = RuntimeUiFactory.Label(
                 panel,
                 "RecipeHintText",
                 "",
                 14,
-                FontStyle.Normal,
-                new Color(0.77f, 0.82f, 0.89f),
-                TextAnchor.MiddleCenter,
+                FontStyle.Bold,
+                RuntimeUiFactory.InkMuted,
+                TextAnchor.MiddleLeft,
                 wrap: false);
-            _recipeHintText.rectTransform.anchorMin = new Vector2(0.04f, 0.03f);
-            _recipeHintText.rectTransform.anchorMax = new Vector2(0.96f, 0.48f);
+            _recipeHintText.rectTransform.anchorMin = new Vector2(0.22f, 0.04f);
+            _recipeHintText.rectTransform.anchorMax = new Vector2(0.96f, 0.45f);
             _recipeHintText.rectTransform.offsetMin = Vector2.zero;
             _recipeHintText.rectTransform.offsetMax = Vector2.zero;
-            _recipeHintText.resizeTextForBestFit = true;
-            _recipeHintText.resizeTextMinSize = 12;
-            _recipeHintText.resizeTextMaxSize = 14;
-            _recipeHintText.raycastTarget = false;
+            RuntimeUiFactory.SetBestFit(_recipeHintText, 12, 14);
             _recipeHintText.gameObject.SetActive(false);
+
             _promptRoot.SetActive(false);
+        }
+
+        private void ApplyResponsiveLayout()
+        {
+            _lastLayoutWidth = Screen.width;
+            _lastLayoutHeight = Screen.height;
+            if (_promptRect == null)
+            {
+                return;
+            }
+
+            if (Screen.height > Screen.width * 1.15f)
+            {
+                _promptRect.anchorMin = new Vector2(0.08f, 0.45f);
+                _promptRect.anchorMax = new Vector2(0.92f, 0.51f);
+            }
+            else
+            {
+                _promptRect.anchorMin = new Vector2(0.32f, 0.105f);
+                _promptRect.anchorMax = new Vector2(0.68f, 0.178f);
+            }
         }
 
         private string GetInteractBindings()
         {
-            return GetActiveBindingHint("Interact", "E", "West");
+            return GetActiveBindingHint("Interact", "E", "X");
         }
 
         private string GetCycleRecipeBindings()

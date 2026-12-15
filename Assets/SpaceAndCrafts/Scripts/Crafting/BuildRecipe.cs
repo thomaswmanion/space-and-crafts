@@ -15,6 +15,8 @@ namespace SpaceAndCrafts.Crafting
         public List<string> requiredCollectibleIds = new();
         [Tooltip("If > 0, applied to BoingOMatic after assemble.")]
         public float launchSpeedOverride = -1f;
+        [Tooltip("Optional local launch vector for this recipe; zero keeps the Boing pad's authored direction.")]
+        public Vector3 launchDirectionOverride;
         public string launchToast = "BOING!";
         public Color accentTint = Color.white;
     }

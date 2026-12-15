@@ -44,11 +44,20 @@ namespace SpaceAndCrafts.Art
             var name = prop.name ?? string.Empty;
             var isFoliage = name.Contains("Tree") || name.Contains("Plant");
             Configure(
-                isFoliage ? 0.004f : 0f,
+                isFoliage ? 0.018f : 0f,
                 isFoliage ? 0.16f : 0.32f,
-                isFoliage ? 0.75f : 0f,
+                isFoliage ? 1.2f : 0f,
                 0f,
                 isFoliage ? 0.08f : 0.04f);
+
+            if (isFoliage)
+            {
+                // Give a grove a shared breeze field: nearby trees lean together while
+                // distant trees drift out of phase. Random per-tree phases made the
+                // canopy twitch in unrelated directions instead of reading as wind.
+                var position = prop.position;
+                phase = Mathf.Repeat(position.x * 0.065f + position.z * 0.09f + 1f, Mathf.PI * 2f);
+            }
         }
 
         private void Awake()
@@ -192,11 +201,18 @@ namespace SpaceAndCrafts.Art
                     continue;
                 }
 
-                var isGameplayActor = n.Contains("Enemy") || n.Contains("Mite") || n.Contains("Spitter")
+                var isGameplayActor = n.Contains("Splat") || n.Contains("Enemy") || n.Contains("Mite") || n.Contains("Spitter")
                     || n.Contains("Roller") || n.Contains("Sentinel") || n.Contains("Boss")
-                    || (n.Contains("Scrap") && !n.Contains("RockCluster"));
+                    || (n.Contains("Scrap") && !n.Contains("RockCluster"))
+                    || t.GetComponentInParent<SplatMeshyVisualMode>() != null;
                 if (isGameplayActor)
                 {
+                    // Never hijack the playable hero rig (Splat_Odyssey_Playable drives Splat cleanly).
+                    if (n.Contains("Splat") || t.GetComponentInParent<SplatMeshyVisualMode>() != null)
+                    {
+                        continue;
+                    }
+
                     // Keep any imported skeletal idle clip, but don't move an AI root
                     // with the generic set-dressing bob/turn/squash driver.
                     if (t.GetComponent<MeshyIdleAnim>() == null)

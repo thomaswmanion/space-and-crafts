@@ -20,7 +20,7 @@ namespace SpaceAndCrafts.Art
         [Header("Soft toy finish")]
         [SerializeField, Range(0f, 1f)] private float surfaceSmoothness = 0.08f;
         [SerializeField, Range(0f, 1f)] private float surfaceNormalStrength = 0.10f;
-        [SerializeField] private string preferredAnimatorControllerName = "Splat_Iter1858_Playable";
+        [SerializeField] private string preferredAnimatorControllerName = "Splat_Odyssey_Playable";
 
         private MaterialPropertyBlock _surfaceBlock;
         private Transform _styledVisual;
@@ -81,16 +81,18 @@ namespace SpaceAndCrafts.Art
 
         private void LateUpdate()
         {
-            var visual = ResolveVisual(transform);
-            if (visual != _styledVisual)
+            // The selected visual is stable for normal gameplay. Resolve only when
+            // it has been destroyed, removed, or reparented so child searches don't
+            // run every frame.
+            if (_styledVisual == null || _styledVisual.parent != transform)
             {
-                _styledVisual = visual;
+                _styledVisual = ResolveVisual(transform);
                 _surfaceStyleApplied = false;
             }
 
             if (!_surfaceStyleApplied)
             {
-                ApplySoftToyFinish(visual);
+                ApplySoftToyFinish(_styledVisual);
             }
         }
 
@@ -121,6 +123,13 @@ namespace SpaceAndCrafts.Art
                 {
                     var material = materials[materialIndex];
                     if (material == null)
+                    {
+                        continue;
+                    }
+
+                    // Preserve authored Odyssey Hero URP materials (glossy eyes, unlit
+                    // catchlights, satin smile, and calibrated plush/twill roughness).
+                    if (material.name.StartsWith("Mat_Splat_", System.StringComparison.OrdinalIgnoreCase))
                     {
                         continue;
                     }

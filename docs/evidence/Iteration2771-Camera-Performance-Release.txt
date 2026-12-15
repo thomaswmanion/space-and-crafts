@@ -1,0 +1,14 @@
+Iteration 2771 — camera gate synchronization and release WebGL performance instrumentation
+Date: 2026-12-11 (project-local, America/Chicago)
+
+Camera smoke
+- `ArrivalPlayModeSmokeRunner` now waits after its synthetic spawn teleport until the production follow rig remains within 0.12 m of Splat for three end-of-frame samples (bounded at 1.5 s). Jump positions and camera viewports are sampled after `LateUpdate`. If the follow rig fails to settle, the test reports an invalid camera gate instead of attributing stale framing to production.
+- Main Unity Editor recompile passed with no compiler diagnostics. Full isolated Arrival smoke reached the jump gate: follow error 0.054 m after 0.350 s; short-hop gain 1.65 m (configured full height 2.55 m); apex viewport Y 0.78; full arc viewport range 0.41–0.55. The camera gate passed.
+- The full smoke failed on an independent, real saved-scene gap: `RainbowKingdomEndingDirector` is absent at startup and after boss completion; the scoutship reward event is missing; reload does not restore the rescue reward. Main saved Arrival has no component GUID for the director. The separate installer attaches explicitly unapproved concept studies, so it was not run on the main scene. This does not validate the King rescue or visual finale.
+- Other staged/synthetic traversal and boss checks passed, including a 10.20 m opening route to spring focus, the crafted bridge crossing, and Rattle progression. These do not establish natural player acceptance.
+
+Release WebGL performance instrumentation
+- `PerformanceBudgetGate` now auto-creates and samples only in Editor/development builds. Release players keep no per-frame watcher or periodic all-renderer/all-mesh density scan; diagnostics remain available in Editor/development builds.
+- Unity 6000.5.4f1 WebGL Release profile build succeeded at `Builds/Iteration2771-ReleaseBudgetGate-WebGL` (160,455,315 bytes across 18 files). Build log: `Logs/build-WebGL-1797043400279.log`. Unity reported a LicensingClient validation notice and an Emscripten webgpu library warning; build exited successfully.
+- Exact build loaded in the browser using a local server with correct gzip headers. Title rendered as Level 1/10 Rainbow Kingdom Hub; selecting slot 2 entered Arrival; W for 800 ms moved the Spring marker 11.9 m to 5.5 m; Space produced the jump pose. No WebGL frame-time/FPS measurement or browser-console capture was made, so no performance improvement or 60 FPS claim is made.
+- The malformed first test server omitted gzip headers and produced Unity's expected framework parse error. That tab/server was closed; the corrected server/tab were also closed. `unity status` showed no remaining Editor. Existing user Chrome tabs on ports 8080/8082 were left untouched.

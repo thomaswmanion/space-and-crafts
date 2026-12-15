@@ -1,0 +1,6 @@
+Iteration 2892 controlled isolated Editor Play Mode evidence
+Timestamp: 2026-12-13T21:33:18.4136206Z
+Setup: fresh isolated save, staged Splat grounded on the saved Gulch pad support, test-only Boing unlock event; production pad Interact, launch, relay, and recovery systems exercised.
+Limit: automated staged interaction; no human input or feel acceptance.
+
+[ArrivalGulchBoingRelayProbe] PASS: Gulch Boing-to-Rattle relay: pad=(0.00, 0.39, 30.30), support=World1_CreekCraftWalkway, launch=(0.00, 0.46, 30.29), peak=(0.00, 5.19, 46.46), hit=(0.00, 4.22, 43.25)@0.53s, hitCount=0->1, peakY=5.19, closestRelayGap=0.04m@0.55s, descentCrossedRelay=True, closestPlayer=(0.00, 4.46, 43.71)/vy=13.07, relay=(0.00, 3.32, 43.75), boundsOverlap=False, playerBounds=Center: (0.00, 4.79, 43.71), Extents: (0.29, 0.35, 0.29), relayBounds=Center: (0.00, 3.32, 43.75), Extents: (0.00, 0.00, 0.00), exposureWait=2.85s, flightWait=1.08s, landingWait=0.00s, lastRattleCue='RATTLE  ·  WIDER SLAM', lastRattlePriority=100, expectedCuePriority=110, expectedCueDuration=3.80s, cueDuringExposure=True, exactCue=True, boingUseEvent=True, relayOpenAtEnd=False, groundedWalkable=True/True, final=(0.00, 1.54, 52.67). sawBoingUse=True.

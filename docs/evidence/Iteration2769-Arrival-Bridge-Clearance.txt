@@ -1,0 +1,42 @@
+Space & Crafts — Iteration 2769 evidence
+Local date: 2026-12-11
+
+Scope
+-----
+Separate the optional Secret Nook Pinwheel trigger from the optional Ribbon Bridge lane after the Iteration 2768 smoke unexpectedly launched Splat during bridge traversal.
+
+Implementation
+--------------
+- `ArrivalTrailCraftLayout` centralizes the Secret Nook Pinwheel, gate, shrine, and Ribbon Bridge coordinates; the bridge width is shared with `CraftBridgeContraption`.
+- `World1OpenLandBuilder` now places `World1_Pinwheel_SecretNookAscent` at x=9.6 m, z=29.6 m on sampled ground and rotates it to -24 degrees toward the shrine. The ascent Pinwheel trigger radius remains 1.15 m.
+- The builder and `ArrivalSceneValidator` calculate horizontal distance from the pinwheel root to the full Ribbon Bridge centerline, then require bridge half-width + scaled trigger radius + scaled Splat CharacterController radius + 0.25 m margin.
+- The editor-only `ArrivalGulchLandRouteProbe` now has a `UNITY_EDITOR` guard. The initial WebGL build caught its reference to the Editor-only `ArrivalPlayModeSmokeBridge` in player compilation.
+
+Saved-scene validation
+----------------------
+- The regenerated main Arrival scene places the Pinwheel at (9.6, sampled Y=0.0593, 29.6), facing -24 degrees.
+- Unity builder output: Pinwheel-to-bridge centerline = 3.98 m; required = 3.49 m. The required distance is 1.80 m half bridge width + 1.15 m trigger radius + 0.29 m effective Splat radius (0.48 m component radius scaled by the 0.6 root) + 0.25 m margin.
+- `Space & Crafts/Validate Arrival Scene Wiring`: `Arrival wiring VALID`.
+- `unity recompile` on the main project after the editor-only guard: completed, 0 errors, 0 warnings.
+
+Runtime evidence — disposable Unity clone
+-----------------------------------------
+- Full Arrival Play Mode smoke, production keyboard bridge traversal: 7/7 waypoints; 3.79 m traversed; 142/142 support samples (100%); 103 plank-top samples; 85 phase-deck support samples; 5 settled frames; camera visible 142/142 samples; `jumpObserved=False`; `rescueWarp=False`.
+- Synthetic Pinwheel probe placed Splat inside the unlocked trigger. At the 0.70 s observation, Splat was at (8.95, 1.55, 34.20), grounded, with walkable support and a recorded landing position there. The position change is consistent with the authored launch direction, but `WasRecentlyLaunchedByCraftedInvention` was false at observation, so trigger receipt is inconclusive. This bypasses the natural approach and is not human route acceptance.
+- The full smoke completed its rescue, scoutship, nine-route reveal, and reload checks. It still failed exactly one gate: the camera framing check after the harness teleported Splat to spawn, reporting `focusYRange=(-1.25, 0.48)`. This remains a harness/player-camera acceptance question; the production camera was not changed.
+- Editor-only performance warnings occurred during the full scene smoke; this was not a player build performance benchmark.
+
+WebGL status
+------------
+- First build attempt against the older disposable clone runner failed to compile because its `ArrivalPlayModeSmokeBridge` definition was stale.
+- After syncing the current smoke runner, the build exposed the actual player-build issue: `ArrivalGulchLandRouteProbe` referenced an Editor-only helper. Its source is now guarded with `UNITY_EDITOR`, and the main Editor recompile passed.
+- WebGL profile build succeeded at `C:\Users\thoma\.codex\scratch\SpaceCrafts-EnemyOnboarding2759b\Builds\Iteration2769-Bridge-Guardrail-WebGL` (161,160,905 bytes across 19 files). Unity reported one LicensingClient validation notice; the build result was successful.
+- Exact-browser smoke on the built player: title screen loaded; selected an empty save slot; advanced all four story cards; entered Rainbow Kingdom; held W for 800 ms and moved the Spring objective from 11.9 m to 5.5 m; pressed Space and saw the jump response, then observed Splat grounded after 900 ms. No browser errors. Browser warnings: unsupported URP FSR edge-adaptive upscaling on WebGL, and `[PerfBudget]` spikes of 2138 ms (initial load), 22 ms, and 573 ms. The startup spike and warnings mean this is not a 60 FPS/performance acceptance pass.
+- The temporary localhost:8084 server and browser tab were closed after testing. Unity status reports one Editor session, the main project on port 7800; the disposable clone Editor was gracefully closed.
+
+Limits and remaining acceptance
+------------------------------
+- No first-time human traversed the bridge or the Secret Nook route in this iteration.
+- The Pinwheel probe teleported Splat into its trigger; the full natural approach, secret collectable, and phase-gate interaction still need a player-led check.
+- The camera gate in the full smoke is not passed. Do not raise camera quality based on the startup camera check alone.
+- Campaign runtime remains unmeasured; retain Game length at 10/100 and the 10 kingdoms / 8–12 h main / 12–18 h optional target.

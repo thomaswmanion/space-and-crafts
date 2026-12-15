@@ -1,0 +1,13 @@
+Iteration 2900 — bounded Arrival input and telemetry harness
+Date: 2026-12-13 project-local
+Build: Builds/Iteration2899-CraftCombat-Feedback-Compiled-WebGL
+
+Fresh isolated browser profile reached Rainbow Arrival through the title flow and all four story cards. The saved Arrival state showed 0/3 parts and `Spring ahead W 11.9m`.
+
+Input: three WebGL CDP holds of W, 1.0 s, 1.2 s, and 1.5 s. The camera eased from the front opening view into rear-follow framing. The visible route remained broad, paved, and supported-looking; the HUD stayed 0/3 with the same 11.9 m hint. The capture does not expose player coordinates or grounded support, so it cannot establish movement distance or route acceptance.
+
+Splat appeared crouched/side-on in the capture after input and again after several seconds without input. This matches the previously observed grounded Idle state at zero speed; no intended upright reference is available to justify a rig change. Camera source review found no reproducible orbit defect.
+
+Harness change: added F9 to the isolated input key map and help text. Node syntax check passed. F9 did not reveal telemetry in the Unity Editor Game view. A later WebGL restart remained on the black Unity splash for over 30 s, so browser F9 behavior is unverified.
+
+The earlier Iteration 2900 Editor movement sample held W across a 46 s tool gap and ended about 62 m from spawn; it is invalid as gameplay evidence and should not be repeated. The current game build and player source were not changed. Browser preview port 49435 was stopped; Unity Editor service 7800 remains available, with Play Mode stopped and temporary ticking/background overrides reset.

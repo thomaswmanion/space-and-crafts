@@ -10,6 +10,7 @@ namespace SpaceAndCrafts.Core
     public sealed class LevelFlowController : MonoBehaviour
     {
         [SerializeField] private string workshopSceneName = "WorkshopHub";
+        [SerializeField] private string rainbowKingdomSceneName = "RainbowWorld_Arrival";
         [SerializeField] private float returnToHubDelay = 7.1f;
 
         private bool _returning;
@@ -45,25 +46,42 @@ namespace SpaceAndCrafts.Core
 
         private void HandleLevelCompleted()
         {
-            Debug.Log("[Space & Crafts] Level complete — returning to Workshop hub.");
+            if (string.Equals(SceneManager.GetActiveScene().name, rainbowKingdomSceneName,
+                    System.StringComparison.Ordinal))
+            {
+                // The first kingdom is also the game's space crossroads. Its
+                // finale opens the destinations here, so keep the player in
+                // the world instead of sending them back to the Workshop menu.
+                _returning = true;
+                Debug.Log("[Space & Crafts] Rainbow Kingdom complete — the opened crossroads remain available.");
+                return;
+            }
+
+            Debug.Log("[Space & Crafts] Kingdom complete — returning to the Rainbow Kingdom crossroads.");
             if (_returning)
             {
                 return;
             }
 
             _returning = true;
-            Invoke(nameof(ReturnToWorkshop), Mathf.Max(0.5f, returnToHubDelay));
+            Invoke(nameof(ReturnToRainbowHub), Mathf.Max(0.5f, returnToHubDelay));
         }
 
-        private void ReturnToWorkshop()
+        private void ReturnToRainbowHub()
         {
+            if (Application.CanStreamedLevelBeLoaded(rainbowKingdomSceneName))
+            {
+                SceneManager.LoadScene(rainbowKingdomSceneName);
+                return;
+            }
+
+            // Keep a menu fallback for a build that accidentally omits the hub.
             if (Application.CanStreamedLevelBeLoaded(workshopSceneName))
             {
                 SceneManager.LoadScene(workshopSceneName);
                 return;
             }
 
-            // Fallback if hub not in build settings yet.
             if (Application.CanStreamedLevelBeLoaded("HomeMenu"))
             {
                 SceneManager.LoadScene("HomeMenu");

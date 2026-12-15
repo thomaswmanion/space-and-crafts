@@ -1,4 +1,5 @@
 using SpaceAndCrafts.Art;
+using SpaceAndCrafts.Audio;
 using SpaceAndCrafts.Cameras;
 using SpaceAndCrafts.Core;
 using UnityEngine;
@@ -10,7 +11,8 @@ using UnityEngine.UI;
 namespace SpaceAndCrafts.UI
 {
     /// <summary>
-    /// Title screen: Canvas brand panel + 3 save slots. New Game → full-screen story → Rainbow Kingdom.
+    /// Title screen: joyful storybook header, crisp Splat framing, 3 readable save slots,
+    /// and Audio, Camera, and Accessibility settings modal.
     /// </summary>
     public sealed class HomeMenuController : MonoBehaviour
     {
@@ -24,23 +26,46 @@ namespace SpaceAndCrafts.UI
 
         private Vector3 _heroRest;
         private Canvas _canvas;
-        private Text[] _slotLabels = new Text[GameSlotStore.SlotCount];
-        private Image[] _slotBgs = new Image[GameSlotStore.SlotCount];
+        private readonly Button[] _slotButtons = new Button[GameSlotStore.SlotCount];
+        private readonly Text[] _slotLabels = new Text[GameSlotStore.SlotCount];
+        private readonly Outline[] _slotOutlines = new Outline[GameSlotStore.SlotCount];
         private Text _ctaLabel;
         private Button _ctaButton;
         private GameObject _optionsPanel;
         private Button _settingsButton;
         private Button _optionsBackButton;
+        private Text _masterVolValue;
+        private Text _musicVolValue;
+        private Text _sfxVolValue;
+        private Text _voiceVolValue;
         private Text _mouseSensitivityValue;
         private Text _gamepadSensitivityValue;
+        private Text _captionsValue;
+        private Text _textScaleValue;
+        private Text _cameraShakeValue;
+        private RectTransform _titleCrest;
+        private RectTransform _adventurePanel;
+        private RectTransform _footerBar;
+        private Text _brandTitle;
+        private Text _galaxySubtitle;
+        private Text _storyBlurb;
+        private Text _controlsHint;
+        private Text _settingsLabel;
+        private Text _optionsTitle;
+        private Text _optionsSaveHint;
         private float _mouseSensitivity;
         private float _gamepadSensitivity;
+        private RectTransform _optionsCard;
+        private int _lastOptionsWidth = -1;
+        private int _lastOptionsHeight = -1;
+        private int _lastHomeWidth = -1;
+        private int _lastHomeHeight = -1;
+        private float _lastHomeTextScale = -1f;
 
-        private static readonly Color PanelBg = new(0.1f, 0.08f, 0.22f, 0.92f);
-        private static readonly Color SlotIdle = new(0.18f, 0.16f, 0.34f, 0.95f);
-        private static readonly Color SlotHot = new(1f, 0.72f, 0.28f, 1f);
-        private static readonly Color Brand = new(1f, 0.9f, 0.42f, 1f);
-        private static readonly Color Body = new(0.96f, 0.95f, 1f, 0.96f);
+        private static readonly Color SlotIdleBg = new(0.15f, 0.19f, 0.38f, 0.96f);
+        private static readonly Color SlotSelectedBg = new(1f, 0.84f, 0.34f, 1f);
+        private static readonly Color SlotBorderIdle = new(0.42f, 0.64f, 0.92f, 0.45f);
+        private static readonly Color SlotBorderHot = new(1f, 0.98f, 0.85f, 0.95f);
 
         private void Awake()
         {
@@ -80,12 +105,15 @@ namespace SpaceAndCrafts.UI
                 SplatVisualRepair.Repair(heroRoot);
             }
 
+            TempSfxPlayer.Ensure();
             GameSlotStore.LoadIndex();
             saveSlots?.Refresh();
             _mouseSensitivity = PlayerCameraPreferences.GetMouseLookSensitivity(0.11f);
             _gamepadSensitivity = PlayerCameraPreferences.GetGamepadLookMultiplier(1.25f);
             BuildCanvas();
             RefreshSlotUi();
+            ConfigureTitleNavigation();
+            FocusSelectedSlot();
             RefreshOptionsUi();
         }
 
@@ -102,6 +130,8 @@ namespace SpaceAndCrafts.UI
         {
             if (_optionsPanel != null && _optionsPanel.activeSelf)
             {
+                ApplyOptionsPanelLayout();
+                ApplyHomeTitleLayout();
                 if (WasCancelPressed())
                 {
                     CloseOptions();
@@ -113,10 +143,15 @@ namespace SpaceAndCrafts.UI
             if (heroRoot != null)
             {
                 heroRoot.localPosition = _heroRest + Vector3.up * (0.28f + Mathf.Sin(Time.time * 2.1f) * 0.12f);
-                // Keep Splat facing the menu camera; use a small curious sway
-                // instead of a continuous turn that hides the character's face.
                 heroRoot.localRotation = Quaternion.Euler(0f, Mathf.Sin(Time.time * 0.55f) * 7f, 0f);
             }
+
+            ApplyHomeTitleLayout();
+
+            // InputSystemUIInputModule can move selection through the explicit
+            // Button navigation graph without raising onClick. Keep the save
+            // board, slot label and CTA in sync with that keyboard/controller focus.
+            SyncFocusedSaveSlot();
 
             if (WasOptionsPressed())
             {
@@ -126,14 +161,24 @@ namespace SpaceAndCrafts.UI
 
             if (WasStartPressed())
             {
-                ConfirmSlotAndPlay();
+                var selected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
+                if (selected != (_ctaButton != null ? _ctaButton.gameObject : null)
+                    && selected != (_settingsButton != null ? _settingsButton.gameObject : null))
+                {
+                    TempSfxPlayer.PlayUiClick();
+                    ConfirmSlotAndPlay();
+                }
             }
 
-            if (WasLeft())
+            // Save-slot buttons have an explicit left/right navigation graph.
+            // Only use this manual fallback when EventSystem has no selection;
+            // otherwise one D-pad/arrow edge can advance twice (once through
+            // UI navigation and once through SaveSlotBoard.Nudge).
+            if (!HasFocusedMenuControl() && WasLeft())
             {
                 NudgeSlot(-1);
             }
-            else if (WasRight())
+            else if (!HasFocusedMenuControl() && WasRight())
             {
                 NudgeSlot(1);
             }
@@ -145,120 +190,134 @@ namespace SpaceAndCrafts.UI
             var root = _canvas.transform;
             BuildApprovedSplatPortrait(root);
 
-            // Brand-first rainbow crown — genre color before any dock chrome.
-            for (var i = 0; i < 6; i++)
+            // Compact top header crest so more aurora mountain sky shines around & beneath it.
+            var titleCrest = RuntimeUiFactory.RoundedCard(
+                root,
+                "TitleCrest",
+                new Vector2(0.21f, 0.775f),
+                new Vector2(0.79f, 0.962f),
+                new Color(0.065f, 0.095f, 0.22f, 0.72f),
+                new Color(1f, 0.88f, 0.45f, 0.56f),
+                addShadow: true);
+            _titleCrest = titleCrest.GetComponent<RectTransform>();
+
+            // Subtle warm storybook rainbow thread along top edge of title crest.
+            var ribbonColors = new[]
             {
-                var t0 = 0.12f + i * 0.128f;
-                RuntimeUiFactory.Panel(
-                    root,
-                    $"Rainbow_{i}",
-                    new Vector2(t0, 0.905f),
-                    new Vector2(t0 + 0.118f, 0.935f),
+                new Color(1f, 0.42f, 0.44f, 0.95f),
+                new Color(1f, 0.74f, 0.28f, 0.95f),
+                new Color(0.45f, 0.90f, 0.52f, 0.95f),
+                new Color(0.38f, 0.86f, 1f, 0.95f),
+                new Color(0.68f, 0.50f, 1f, 0.95f)
+            };
+            for (var i = 0; i < ribbonColors.Length; i++)
+            {
+                var x0 = 0.04f + i * 0.184f;
+                var seg = RuntimeUiFactory.Panel(
+                    titleCrest,
+                    $"RainbowRibbon_{i}",
+                    new Vector2(x0, 0.925f),
+                    new Vector2(x0 + 0.178f, 0.972f),
                     Vector2.zero,
                     Vector2.zero,
-                    Color.HSVToRGB(i / 6f, 0.85f, 1f));
+                    ribbonColors[i]);
+                RuntimeUiFactory.ApplyRoundedSprite(seg.GetComponent<Image>(), pill: true);
+                seg.GetComponent<Image>().raycastTarget = false;
             }
 
             var brand = RuntimeUiFactory.Label(
-                root,
+                titleCrest,
                 "Brand",
                 "SPACE & CRAFTS",
-                78,
+                66,
                 FontStyle.Bold,
-                Brand,
+                RuntimeUiFactory.WarmGold,
                 TextAnchor.MiddleCenter);
-            RuntimeUiFactory.Stretch(brand.rectTransform, 0f, 0f, 0f, 0f);
-            brand.rectTransform.anchorMin = new Vector2(0.06f, 0.8f);
-            brand.rectTransform.anchorMax = new Vector2(0.94f, 0.9f);
+            _brandTitle = brand;
+            RuntimeUiFactory.Stretch(brand.rectTransform, 12f, 0f, 12f, 0f);
+            brand.rectTransform.anchorMin = new Vector2(0f, 0.44f);
+            brand.rectTransform.anchorMax = new Vector2(1f, 0.90f);
+            // The crest is intentionally compact; let the title scale down to its
+            // bounds at the larger accessibility sizes instead of overflowing it.
+            RuntimeUiFactory.SetBestFit(brand, 26, 66);
+            RuntimeUiFactory.AddTextShadow(brand, -3.5f, 0.8f);
 
             var galaxy = RuntimeUiFactory.Label(
-                root,
+                titleCrest,
                 "Galaxy",
-                "OUR WAY GALAXY",
-                34,
-                FontStyle.Bold,
-                new Color(0.55f, 0.95f, 1f),
-                TextAnchor.MiddleCenter);
-            RuntimeUiFactory.Stretch(galaxy.rectTransform, 0f, 0f, 0f, 0f);
-            galaxy.rectTransform.anchorMin = new Vector2(0.1f, 0.74f);
-            galaxy.rectTransform.anchorMax = new Vector2(0.9f, 0.8f);
-
-            var genre = RuntimeUiFactory.Label(
-                root,
-                "Genre",
-                "3D craft-platformer  ·  invent · bounce · build",
+                "LEVEL 1 OF 10  ·  RAINBOW KINGDOM HUB",
                 22,
                 FontStyle.Bold,
-                new Color(1f, 0.85f, 0.45f),
+                RuntimeUiFactory.SkyCyan,
                 TextAnchor.MiddleCenter);
-            RuntimeUiFactory.Stretch(genre.rectTransform, 0f, 0f, 0f, 0f);
-            genre.rectTransform.anchorMin = new Vector2(0.1f, 0.69f);
-            genre.rectTransform.anchorMax = new Vector2(0.9f, 0.74f);
+            _galaxySubtitle = galaxy;
+            RuntimeUiFactory.Stretch(galaxy.rectTransform, 16f, 0f, 16f, 0f);
+            galaxy.rectTransform.anchorMin = new Vector2(0f, 0.22f);
+            galaxy.rectTransform.anchorMax = new Vector2(1f, 0.45f);
+            RuntimeUiFactory.AddTextShadow(galaxy, -2f, 0.7f);
 
             var blurb = RuntimeUiFactory.Label(
-                root,
+                titleCrest,
                 "Blurb",
-                "Your friend Vesper is beyond a broken rainbow road. Build a way to reach her.",
-                20,
+                "Follow Vesper’s taps to rescue the King; then open nine routes through space.",
+                17,
                 FontStyle.Normal,
-                Body,
+                RuntimeUiFactory.InkLight,
                 TextAnchor.MiddleCenter);
-            RuntimeUiFactory.Stretch(blurb.rectTransform, 0f, 0f, 0f, 0f);
-            blurb.rectTransform.anchorMin = new Vector2(0.15f, 0.64f);
-            blurb.rectTransform.anchorMax = new Vector2(0.85f, 0.69f);
+            _storyBlurb = blurb;
+            RuntimeUiFactory.Stretch(blurb.rectTransform, 24f, 0f, 24f, 0f);
+            blurb.rectTransform.anchorMin = new Vector2(0f, 0.04f);
+            blurb.rectTransform.anchorMax = new Vector2(1f, 0.23f);
 
-            // Bottom dock for saves — interaction chrome, not the hero composition.
-            var panel = RuntimeUiFactory.Panel(
+            // Clean rounded bottom Save Dock — compact so Splat & Rainbow Gateway shine above it.
+            var panel = RuntimeUiFactory.RoundedCard(
                 root,
                 "BrandPanel",
-                new Vector2(0.12f, 0.04f),
-                new Vector2(0.88f, 0.34f),
-                Vector2.zero,
-                Vector2.zero,
-                PanelBg);
-
-            RuntimeUiFactory.Panel(
-                panel,
-                "AccentBar",
-                new Vector2(0f, 0.92f),
-                new Vector2(1f, 1f),
-                Vector2.zero,
-                Vector2.zero,
-                new Color(1f, 0.55f, 0.22f, 1f));
+                new Vector2(0.11f, 0.062f),
+                new Vector2(0.89f, 0.315f),
+                RuntimeUiFactory.NavySurface,
+                new Color(1f, 0.85f, 0.42f, 0.58f),
+                addShadow: true);
+            _adventurePanel = panel.GetComponent<RectTransform>();
 
             var choose = RuntimeUiFactory.Label(
                 panel,
                 "Choose",
-                "CHOOSE A SAVE",
+                "CHOOSE AN ADVENTURE SLOT",
                 18,
                 FontStyle.Bold,
-                new Color(0.75f, 0.88f, 1f),
+                RuntimeUiFactory.SkyCyan,
                 TextAnchor.MiddleCenter);
             RuntimeUiFactory.Stretch(choose.rectTransform, 0f, 0f, 0f, 0f);
-            choose.rectTransform.anchorMin = new Vector2(0f, 0.78f);
-            choose.rectTransform.anchorMax = new Vector2(1f, 0.92f);
+            choose.rectTransform.anchorMin = new Vector2(0f, 0.80f);
+            choose.rectTransform.anchorMax = new Vector2(1f, 0.96f);
 
             for (var i = 0; i < GameSlotStore.SlotCount; i++)
             {
                 var idx = i;
-                var x0 = 0.04f + i * 0.32f;
+                var x0 = 0.035f + i * 0.318f;
                 var btn = RuntimeUiFactory.MakeButton(
                     panel,
                     $"Slot{i}",
                     $"Slot {i + 1}",
-                    new Vector2(x0, 0.38f),
-                    new Vector2(x0 + 0.28f, 0.74f),
+                    new Vector2(x0, 0.40f),
+                    new Vector2(x0 + 0.294f, 0.78f),
                     Vector2.zero,
                     Vector2.zero,
-                    SlotIdle,
-                    Color.white,
-                    16);
-                _slotBgs[i] = btn.GetComponent<Image>();
+                    SlotIdleBg,
+                    RuntimeUiFactory.InkLight,
+                    18);
+                _slotButtons[i] = btn;
                 _slotLabels[i] = btn.GetComponentInChildren<Text>();
                 if (_slotLabels[i] != null)
                 {
-                    _slotLabels[i].fontSize = 15;
+                    RuntimeUiFactory.SetBestFit(_slotLabels[i], 14, 18);
                 }
+
+                var outline = btn.gameObject.AddComponent<Outline>();
+                outline.effectColor = SlotBorderIdle;
+                outline.effectDistance = new Vector2(2f, -2f);
+                _slotOutlines[i] = outline;
 
                 btn.onClick.AddListener(() => SelectSlot(idx));
             }
@@ -266,42 +325,185 @@ namespace SpaceAndCrafts.UI
             _ctaButton = RuntimeUiFactory.MakeButton(
                 panel,
                 "CTA",
-                "▶  NEW GAME  →  Rainbow Kingdom",
-                new Vector2(0.2f, 0.08f),
-                new Vector2(0.8f, 0.32f),
+                "▶  NEW GAME  ·  Rainbow Kingdom",
+                new Vector2(0.24f, 0.08f),
+                new Vector2(0.76f, 0.34f),
                 Vector2.zero,
                 Vector2.zero,
-                new Color(0.95f, 0.55f, 0.2f, 1f),
+                RuntimeUiFactory.CoralCta,
                 Color.white,
-                22);
+                24);
             _ctaLabel = _ctaButton.GetComponentInChildren<Text>();
+            RuntimeUiFactory.AddTextShadow(_ctaLabel, -2f, 0.5f);
             _ctaButton.onClick.AddListener(ConfirmSlotAndPlay);
 
-            var hint = RuntimeUiFactory.Label(
+            // Clean bottom footer strip (controls hint + prominent Settings pill)
+            var footerBar = RuntimeUiFactory.RoundedCard(
                 root,
+                "FooterBar",
+                new Vector2(0.11f, 0.012f),
+                new Vector2(0.75f, 0.054f),
+                new Color(0.06f, 0.08f, 0.18f, 0.80f),
+                new Color(1f, 1f, 1f, 0.14f),
+                addShadow: false,
+                pill: true);
+            _footerBar = footerBar.GetComponent<RectTransform>();
+            var hint = RuntimeUiFactory.Label(
+                footerBar,
                 "Hint",
-                "← → switch slot  ·  Enter / Space confirm  ·  O / TOP BUTTON settings",
-                15,
-                FontStyle.Normal,
-                new Color(0.85f, 0.82f, 1f, 0.8f),
+                "CLICK SLOT → CLICK NEW GAME/CONTINUE • ARROWS/D-PAD MOVE • ENTER/A • O/Y SETTINGS",
+                16,
+                FontStyle.Bold,
+                RuntimeUiFactory.InkMuted,
                 TextAnchor.MiddleCenter);
-            RuntimeUiFactory.Stretch(hint.rectTransform, 0f, 0f, 0f, 0f);
-            hint.rectTransform.anchorMin = new Vector2(0.2f, 0f);
-            hint.rectTransform.anchorMax = new Vector2(0.78f, 0.04f);
+            _controlsHint = hint;
+            RuntimeUiFactory.Stretch(hint.rectTransform, 14f, 0f, 14f, 0f);
+            RuntimeUiFactory.SetBestFit(hint, 9, 16);
 
             _settingsButton = RuntimeUiFactory.MakeButton(
                 root,
                 "Settings",
-                "SETTINGS",
-                new Vector2(0.82f, 0.002f),
-                new Vector2(0.98f, 0.045f),
+                "⚙  SETTINGS",
+                new Vector2(0.77f, 0.012f),
+                new Vector2(0.89f, 0.056f),
                 Vector2.zero,
                 Vector2.zero,
-                new Color(0.16f, 0.14f, 0.3f, 0.95f),
-                Color.white,
-                14);
+                RuntimeUiFactory.NavyElevated,
+                RuntimeUiFactory.WarmGold,
+                16);
+            _settingsLabel = _settingsButton.GetComponentInChildren<Text>();
+            var settingsOutline = _settingsButton.gameObject.AddComponent<Outline>();
+            settingsOutline.effectColor = new Color(1f, 0.84f, 0.34f, 0.55f);
+            settingsOutline.effectDistance = new Vector2(1.5f, -1.5f);
             _settingsButton.onClick.AddListener(OpenOptions);
+
+            ConfigureTitleNavigation();
             BuildOptionsPanel(root);
+            ApplyHomeTitleLayout();
+        }
+
+        private void ApplyHomeTitleLayout()
+        {
+            if (_titleCrest == null || _footerBar == null)
+            {
+                return;
+            }
+
+            var scale = AccessibilityPreferences.TextScale;
+            if (Screen.width == _lastHomeWidth && Screen.height == _lastHomeHeight
+                && Mathf.Approximately(scale, _lastHomeTextScale))
+            {
+                return;
+            }
+
+            _lastHomeWidth = Screen.width;
+            _lastHomeHeight = Screen.height;
+            _lastHomeTextScale = scale;
+            var portrait = Screen.height > Screen.width * 1.15f;
+
+            if (portrait)
+            {
+                // A portrait screen needs a wider, taller crest so the 200% title,
+                // level identity, and story prompt have distinct readable bands.
+                _titleCrest.anchorMin = new Vector2(0.04f, 0.71f);
+                _titleCrest.anchorMax = new Vector2(0.96f, 0.99f);
+                if (_adventurePanel != null)
+                {
+                    // Reserve the bottom strip for controls and settings at phone height.
+                    _adventurePanel.anchorMin = new Vector2(0.11f, 0.15f);
+                    _adventurePanel.anchorMax = new Vector2(0.89f, 0.39f);
+                }
+                if (_brandTitle != null)
+                {
+                    _brandTitle.rectTransform.anchorMin = new Vector2(0f, 0.54f);
+                    _brandTitle.rectTransform.anchorMax = new Vector2(1f, 0.92f);
+                    RuntimeUiFactory.SetBestFit(_brandTitle, 12, 66);
+                }
+
+                if (_galaxySubtitle != null)
+                {
+                    _galaxySubtitle.rectTransform.anchorMin = new Vector2(0f, 0.32f);
+                    _galaxySubtitle.rectTransform.anchorMax = new Vector2(1f, 0.53f);
+                    RuntimeUiFactory.SetBestFit(_galaxySubtitle, 7, 22);
+                }
+
+                if (_storyBlurb != null)
+                {
+                    _storyBlurb.rectTransform.anchorMin = new Vector2(0f, 0.04f);
+                    _storyBlurb.rectTransform.anchorMax = new Vector2(1f, 0.31f);
+                    RuntimeUiFactory.SetBestFit(_storyBlurb, 7, 17);
+                }
+
+                _footerBar.anchorMin = new Vector2(0.04f, 0.01f);
+                _footerBar.anchorMax = new Vector2(0.73f, 0.095f);
+                if (_controlsHint != null)
+                {
+                    RuntimeUiFactory.Stretch(_controlsHint.rectTransform, 6f, 0f, 6f, 0f);
+                    RuntimeUiFactory.SetBestFit(_controlsHint, 7, 16);
+                }
+
+                if (_settingsButton != null)
+                {
+                    var settingsRect = _settingsButton.GetComponent<RectTransform>();
+                    settingsRect.anchorMin = new Vector2(0.75f, 0.01f);
+                    settingsRect.anchorMax = new Vector2(0.96f, 0.095f);
+                    if (_settingsLabel != null)
+                    {
+                        _settingsLabel.text = "SETTINGS";
+                        RuntimeUiFactory.SetBestFit(_settingsLabel, 7, 16);
+                    }
+                }
+            }
+            else
+            {
+                _titleCrest.anchorMin = new Vector2(0.21f, 0.775f);
+                _titleCrest.anchorMax = new Vector2(0.79f, 0.962f);
+                if (_adventurePanel != null)
+                {
+                    _adventurePanel.anchorMin = new Vector2(0.11f, 0.062f);
+                    _adventurePanel.anchorMax = new Vector2(0.89f, 0.315f);
+                }
+                if (_brandTitle != null)
+                {
+                    _brandTitle.rectTransform.anchorMin = new Vector2(0f, 0.44f);
+                    _brandTitle.rectTransform.anchorMax = new Vector2(1f, 0.90f);
+                    RuntimeUiFactory.SetBestFit(_brandTitle, 26, 66);
+                }
+
+                if (_galaxySubtitle != null)
+                {
+                    _galaxySubtitle.rectTransform.anchorMin = new Vector2(0f, 0.22f);
+                    _galaxySubtitle.rectTransform.anchorMax = new Vector2(1f, 0.45f);
+                    RuntimeUiFactory.SetBestFit(_galaxySubtitle, 7, 22);
+                }
+
+                if (_storyBlurb != null)
+                {
+                    _storyBlurb.rectTransform.anchorMin = new Vector2(0f, 0.04f);
+                    _storyBlurb.rectTransform.anchorMax = new Vector2(1f, 0.23f);
+                    RuntimeUiFactory.SetBestFit(_storyBlurb, 7, 17);
+                }
+
+                _footerBar.anchorMin = new Vector2(0.11f, 0.012f);
+                _footerBar.anchorMax = new Vector2(0.75f, 0.054f);
+                if (_controlsHint != null)
+                {
+                    RuntimeUiFactory.Stretch(_controlsHint.rectTransform, 14f, 0f, 14f, 0f);
+                    RuntimeUiFactory.SetBestFit(_controlsHint, 9, 16);
+                }
+
+                if (_settingsButton != null)
+                {
+                    var settingsRect = _settingsButton.GetComponent<RectTransform>();
+                    settingsRect.anchorMin = new Vector2(0.77f, 0.012f);
+                    settingsRect.anchorMax = new Vector2(0.89f, 0.056f);
+                    if (_settingsLabel != null)
+                    {
+                        _settingsLabel.text = "SETTINGS";
+                        RuntimeUiFactory.SetBestFit(_settingsLabel, 8, 16);
+                    }
+                }
+            }
         }
 
         private void BuildApprovedSplatPortrait(Transform canvasRoot)
@@ -313,9 +515,6 @@ namespace SpaceAndCrafts.UI
                 return;
             }
 
-            // The Home Menu's old 3D placeholder predates Mac's approved design.
-            // Use the cohesive portrait until a production 3D rig passes review;
-            // don't leave the old silhouette visible behind it.
             if (heroRoot != null)
             {
                 var legacyRenderers = heroRoot.GetComponentsInChildren<Renderer>(true);
@@ -331,8 +530,8 @@ namespace SpaceAndCrafts.UI
             var artwork = RuntimeUiFactory.Panel(
                 canvasRoot,
                 "HomeSplatApprovedPortrait",
-                new Vector2(0.30f, 0.34f),
-                new Vector2(0.56f, 0.63f),
+                new Vector2(0.36f, 0.355f),
+                new Vector2(0.64f, 0.705f),
                 Vector2.zero,
                 Vector2.zero,
                 Color.white);
@@ -353,112 +552,134 @@ namespace SpaceAndCrafts.UI
                 Vector2.one,
                 Vector2.zero,
                 Vector2.zero,
-                new Color(0.015f, 0.02f, 0.07f, 0.72f)).gameObject;
+                new Color(0.02f, 0.03f, 0.09f, 0.78f)).gameObject;
 
-            var card = RuntimeUiFactory.Panel(
+            var card = RuntimeUiFactory.RoundedCard(
                 _optionsPanel.transform,
                 "CameraOptionsPanel",
-                new Vector2(0.2f, 0.16f),
-                new Vector2(0.8f, 0.84f),
-                Vector2.zero,
-                Vector2.zero,
-                new Color(0.08f, 0.075f, 0.18f, 0.99f));
+                new Vector2(0.20f, 0.11f),
+                new Vector2(0.80f, 0.89f),
+                RuntimeUiFactory.NavyDeep,
+                new Color(1f, 0.85f, 0.42f, 0.72f),
+                addShadow: true);
+            _optionsCard = card.GetComponent<RectTransform>();
+            ApplyOptionsPanelLayout();
 
             var title = RuntimeUiFactory.Label(
                 card,
                 "OptionsTitle",
-                "CAMERA CONTROLS",
+                "SETTINGS  ·  AUDIO, CAMERA & ACCESSIBILITY",
                 30,
                 FontStyle.Bold,
-                Brand,
+                RuntimeUiFactory.WarmGold,
                 TextAnchor.MiddleCenter);
-            title.rectTransform.anchorMin = new Vector2(0.08f, 0.78f);
-            title.rectTransform.anchorMax = new Vector2(0.92f, 0.94f);
+            _optionsTitle = title;
+            RuntimeUiFactory.SetBestFit(title, 20, 30);
+            title.rectTransform.anchorMin = new Vector2(0.06f, 0.85f);
+            title.rectTransform.anchorMax = new Vector2(0.94f, 0.96f);
 
-            var mouseLabel = RuntimeUiFactory.Label(
-                card,
-                "MouseSensitivityLabel",
-                "MOUSE LOOK  ·  DEGREES PER PIXEL",
-                18,
-                FontStyle.Bold,
-                Body,
-                TextAnchor.MiddleCenter);
-            mouseLabel.rectTransform.anchorMin = new Vector2(0.12f, 0.66f);
-            mouseLabel.rectTransform.anchorMax = new Vector2(0.88f, 0.76f);
+            CreateOptionRow(card, "MasterVol", "MASTER VOLUME", 0.72f, out _masterVolValue,
+                d => AdjustMasterVolume(d));
+            CreateOptionRow(card, "MusicVol", "MUSIC VOLUME", 0.63f, out _musicVolValue,
+                d => AdjustMusicVolume(d));
+            CreateOptionRow(card, "SfxVol", "SFX VOLUME", 0.54f, out _sfxVolValue,
+                d => AdjustSfxVolume(d));
+            CreateOptionRow(card, "VoiceVol", "VOICE VOLUME", 0.45f, out _voiceVolValue,
+                d => AdjustVoiceVolume(d));
+            CreateOptionRow(card, "MouseSensitivity", "MOUSE LOOK", 0.36f, out _mouseSensitivityValue,
+                d => AdjustMouseSensitivity(d));
+            CreateOptionRow(card, "GamepadSensitivity", "CONTROLLER LOOK", 0.27f, out _gamepadSensitivityValue,
+                d => AdjustGamepadSensitivity(d));
 
-            var gamepadLabel = RuntimeUiFactory.Label(
-                card,
-                "GamepadSensitivityLabel",
-                "CONTROLLER LOOK",
-                18,
-                FontStyle.Bold,
-                Body,
-                TextAnchor.MiddleCenter);
-            gamepadLabel.rectTransform.anchorMin = new Vector2(0.12f, 0.4f);
-            gamepadLabel.rectTransform.anchorMax = new Vector2(0.88f, 0.5f);
+            var captionsButton = RuntimeUiFactory.MakeButton(card, "CaptionsButton", "CAPTIONS: ON",
+                new Vector2(0.04f, 0.085f), new Vector2(0.34f, 0.155f), Vector2.zero, Vector2.zero,
+                RuntimeUiFactory.NavyElevated, RuntimeUiFactory.WarmGold, 15);
+            _captionsValue = captionsButton.GetComponentInChildren<Text>();
+            captionsButton.onClick.AddListener(ToggleCaptions);
 
-            CreateOptionStepper(card, "MouseSensitivity", 0.13f, 0.49f,
-                out _mouseSensitivityValue, delta => AdjustMouseSensitivity(delta));
-            CreateOptionStepper(card, "GamepadSensitivity", 0.13f, 0.23f,
-                out _gamepadSensitivityValue, delta => AdjustGamepadSensitivity(delta));
+            var textScaleButton = RuntimeUiFactory.MakeButton(card, "TextScaleButton", "TEXT SIZE: 100%",
+                new Vector2(0.35f, 0.085f), new Vector2(0.65f, 0.155f), Vector2.zero, Vector2.zero,
+                RuntimeUiFactory.NavyElevated, RuntimeUiFactory.WarmGold, 15);
+            _textScaleValue = textScaleButton.GetComponentInChildren<Text>();
+            textScaleButton.onClick.AddListener(CycleTextScale);
+
+            var cameraShakeButton = RuntimeUiFactory.MakeButton(card, "ReduceCameraShakeButton", "REDUCE SHAKE: OFF",
+                new Vector2(0.66f, 0.085f), new Vector2(0.96f, 0.155f), Vector2.zero, Vector2.zero,
+                RuntimeUiFactory.NavyElevated, RuntimeUiFactory.WarmGold, 15);
+            _cameraShakeValue = cameraShakeButton.GetComponentInChildren<Text>();
+            cameraShakeButton.onClick.AddListener(ToggleReducedCameraShake);
+            RefreshCameraShakeSetting();
 
             var saveHint = RuntimeUiFactory.Label(
                 card,
                 "OptionsSaveHint",
-                "Changes save automatically",
-                14,
+                "Audio, camera, and accessibility settings save automatically.",
+                15,
                 FontStyle.Normal,
-                new Color(0.8f, 0.82f, 0.94f, 0.8f),
+                RuntimeUiFactory.InkMuted,
                 TextAnchor.MiddleCenter);
-            saveHint.rectTransform.anchorMin = new Vector2(0.12f, 0.12f);
-            saveHint.rectTransform.anchorMax = new Vector2(0.88f, 0.2f);
+            _optionsSaveHint = saveHint;
+            RuntimeUiFactory.SetBestFit(saveHint, 10, 15);
+            saveHint.rectTransform.anchorMin = new Vector2(0.08f, 0.16f);
+            saveHint.rectTransform.anchorMax = new Vector2(0.92f, 0.20f);
+            ApplyOptionsTextLayout(Screen.height > Screen.width * 1.15f);
 
             _optionsBackButton = RuntimeUiFactory.MakeButton(
                 card,
                 "OptionsBack",
-                "BACK",
-                new Vector2(0.34f, 0.025f),
-                new Vector2(0.66f, 0.12f),
+                "DONE",
+                new Vector2(0.34f, 0.02f),
+                new Vector2(0.66f, 0.075f),
                 Vector2.zero,
                 Vector2.zero,
-                new Color(0.22f, 0.2f, 0.38f, 1f),
+                RuntimeUiFactory.CoralCta,
                 Color.white,
-                18);
+                20);
             _optionsBackButton.onClick.AddListener(CloseOptions);
+            RuntimeUiFactory.ConfigureDirectionalNavigation(card);
             _optionsPanel.SetActive(false);
         }
 
-        private void CreateOptionStepper(Transform parent, string name, float left, float bottom,
+        private static void CreateOptionRow(Transform parent, string name, string caption, float bottom,
             out Text valueLabel, System.Action<float> adjust)
         {
+            const float rowHeight = 0.075f;
+            var top = bottom + rowHeight;
+            var label = RuntimeUiFactory.Label(parent, name + "Label", caption, 18, FontStyle.Bold,
+                RuntimeUiFactory.InkLight, TextAnchor.MiddleLeft);
+            RuntimeUiFactory.SetBestFit(label, 12, 18);
+            label.rectTransform.anchorMin = new Vector2(0.07f, bottom);
+            label.rectTransform.anchorMax = new Vector2(0.46f, top);
+
             var minus = RuntimeUiFactory.MakeButton(
                 parent,
                 name + "Minus",
                 "−",
-                new Vector2(left, bottom),
-                new Vector2(left + 0.17f, bottom + 0.15f),
+                new Vector2(0.48f, bottom + 0.008f),
+                new Vector2(0.58f, top - 0.008f),
                 Vector2.zero,
                 Vector2.zero,
-                new Color(0.22f, 0.2f, 0.38f, 1f),
+                RuntimeUiFactory.NavyElevated,
                 Color.white,
                 24);
             minus.onClick.AddListener(() => adjust(-1f));
 
-            var value = RuntimeUiFactory.Label(parent, name + "Value", "", 21, FontStyle.Bold,
-                new Color(0.55f, 0.95f, 1f), TextAnchor.MiddleCenter);
-            value.rectTransform.anchorMin = new Vector2(left + 0.18f, bottom);
-            value.rectTransform.anchorMax = new Vector2(left + 0.57f, bottom + 0.15f);
+            var value = RuntimeUiFactory.Label(parent, name + "Value", "", 20, FontStyle.Bold,
+                RuntimeUiFactory.SkyCyan, TextAnchor.MiddleCenter);
+            RuntimeUiFactory.SetBestFit(value, 12, 20);
+            value.rectTransform.anchorMin = new Vector2(0.59f, bottom);
+            value.rectTransform.anchorMax = new Vector2(0.81f, top);
             valueLabel = value;
 
             var plus = RuntimeUiFactory.MakeButton(
                 parent,
                 name + "Plus",
                 "+",
-                new Vector2(left + 0.58f, bottom),
-                new Vector2(left + 0.75f, bottom + 0.15f),
+                new Vector2(0.82f, bottom + 0.008f),
+                new Vector2(0.92f, top - 0.008f),
                 Vector2.zero,
                 Vector2.zero,
-                new Color(0.22f, 0.2f, 0.38f, 1f),
+                RuntimeUiFactory.NavyElevated,
                 Color.white,
                 24);
             plus.onClick.AddListener(() => adjust(1f));
@@ -466,6 +687,26 @@ namespace SpaceAndCrafts.UI
 
         private void RefreshOptionsUi()
         {
+            if (_masterVolValue != null)
+            {
+                _masterVolValue.text = $"{Mathf.RoundToInt(AudioPreferences.MasterVolume * 100f)}%";
+            }
+
+            if (_musicVolValue != null)
+            {
+                _musicVolValue.text = $"{Mathf.RoundToInt(AudioPreferences.MusicVolume * 100f)}%";
+            }
+
+            if (_sfxVolValue != null)
+            {
+                _sfxVolValue.text = $"{Mathf.RoundToInt(AudioPreferences.SfxVolume * 100f)}%";
+            }
+
+            if (_voiceVolValue != null)
+            {
+                _voiceVolValue.text = $"{Mathf.RoundToInt(AudioPreferences.VoiceVolume * 100f)}%";
+            }
+
             if (_mouseSensitivityValue != null)
             {
                 _mouseSensitivityValue.text = $"{_mouseSensitivity:0.00}° / px";
@@ -475,6 +716,58 @@ namespace SpaceAndCrafts.UI
             {
                 _gamepadSensitivityValue.text = $"{_gamepadSensitivity:0.0}×";
             }
+
+            if (_captionsValue != null)
+            {
+                _captionsValue.text = AccessibilityPreferences.CaptionsEnabled ? "CAPTIONS: ON" : "CAPTIONS: OFF";
+            }
+
+            if (_textScaleValue != null)
+            {
+                _textScaleValue.text = $"TEXT SIZE: {Mathf.RoundToInt(AccessibilityPreferences.TextScale * 100f)}%";
+            }
+
+            RefreshCameraShakeSetting();
+        }
+
+        private void ToggleReducedCameraShake()
+        {
+            PlayerCameraPreferences.SetReduceCameraShake(!PlayerCameraPreferences.ReduceCameraShake);
+            RefreshCameraShakeSetting();
+        }
+
+        private void RefreshCameraShakeSetting()
+        {
+            if (_cameraShakeValue != null)
+            {
+                _cameraShakeValue.text = PlayerCameraPreferences.ReduceCameraShake
+                    ? "REDUCE SHAKE: ON"
+                    : "REDUCE SHAKE: OFF";
+            }
+        }
+
+        private void AdjustMasterVolume(float direction)
+        {
+            AudioPreferences.MasterVolume = Mathf.Round((AudioPreferences.MasterVolume + direction * 0.1f) * 10f) / 10f;
+            RefreshOptionsUi();
+        }
+
+        private void AdjustMusicVolume(float direction)
+        {
+            AudioPreferences.MusicVolume = Mathf.Round((AudioPreferences.MusicVolume + direction * 0.1f) * 10f) / 10f;
+            RefreshOptionsUi();
+        }
+
+        private void AdjustSfxVolume(float direction)
+        {
+            AudioPreferences.SfxVolume = Mathf.Round((AudioPreferences.SfxVolume + direction * 0.1f) * 10f) / 10f;
+            RefreshOptionsUi();
+        }
+
+        private void AdjustVoiceVolume(float direction)
+        {
+            AudioPreferences.VoiceVolume = Mathf.Round((AudioPreferences.VoiceVolume + direction * 0.1f) * 10f) / 10f;
+            RefreshOptionsUi();
         }
 
         private void AdjustMouseSensitivity(float direction)
@@ -491,6 +784,18 @@ namespace SpaceAndCrafts.UI
             RefreshOptionsUi();
         }
 
+        private void ToggleCaptions()
+        {
+            AccessibilityPreferences.SetCaptionsEnabled(!AccessibilityPreferences.CaptionsEnabled);
+            RefreshOptionsUi();
+        }
+
+        private void CycleTextScale()
+        {
+            AccessibilityPreferences.SetTextScale(AccessibilityPreferences.NextTextScale);
+            RefreshOptionsUi();
+        }
+
         private void OpenOptions()
         {
             if (_optionsPanel == null)
@@ -498,8 +803,49 @@ namespace SpaceAndCrafts.UI
                 return;
             }
 
+            ApplyOptionsPanelLayout();
+            RefreshOptionsUi();
             _optionsPanel.SetActive(true);
             EventSystem.current?.SetSelectedGameObject(_optionsBackButton != null ? _optionsBackButton.gameObject : null);
+        }
+
+        private void ApplyOptionsPanelLayout()
+        {
+            if (_optionsCard == null || (Screen.width == _lastOptionsWidth && Screen.height == _lastOptionsHeight))
+            {
+                return;
+            }
+
+            _lastOptionsWidth = Screen.width;
+            _lastOptionsHeight = Screen.height;
+            var portraitLayout = Screen.height > Screen.width * 1.15f;
+            _optionsCard.anchorMin = new Vector2(portraitLayout ? 0.04f : 0.20f, 0.11f);
+            _optionsCard.anchorMax = new Vector2(portraitLayout ? 0.96f : 0.80f, 0.89f);
+            ApplyOptionsTextLayout(portraitLayout);
+            // The explicit directional graph is based on button positions. Rebuild it
+            // after the responsive reflow so keyboard/controller focus follows the
+            // controls in the new portrait or landscape layout.
+            if (_optionsPanel != null)
+            {
+                RuntimeUiFactory.ConfigureDirectionalNavigation(_optionsPanel.transform);
+            }
+        }
+
+        private void ApplyOptionsTextLayout(bool portraitLayout)
+        {
+            if (_optionsTitle != null)
+            {
+                _optionsTitle.text = portraitLayout
+                    ? "GAME SETTINGS"
+                    : "SETTINGS  ·  AUDIO, CAMERA & ACCESSIBILITY";
+            }
+
+            if (_optionsSaveHint != null)
+            {
+                _optionsSaveHint.text = portraitLayout
+                    ? "SETTINGS SAVE AUTOMATICALLY"
+                    : "Audio, camera, and accessibility settings save automatically.";
+            }
         }
 
         private void CloseOptions()
@@ -509,17 +855,94 @@ namespace SpaceAndCrafts.UI
                 _optionsPanel.SetActive(false);
             }
 
-            EventSystem.current?.SetSelectedGameObject(_settingsButton != null ? _settingsButton.gameObject : null);
+            TempSfxPlayer.PlayUiBack();
+            FocusSelectedSlot();
+        }
+
+        private void ConfigureTitleNavigation()
+        {
+            if (_ctaButton == null || _settingsButton == null)
+            {
+                return;
+            }
+
+            for (var i = 0; i < _slotButtons.Length; i++)
+            {
+                if (_slotButtons[i] == null) continue;
+                var navigation = new Navigation { mode = Navigation.Mode.Explicit };
+                navigation.selectOnLeft = _slotButtons[(i + _slotButtons.Length - 1) % _slotButtons.Length];
+                navigation.selectOnRight = _slotButtons[(i + 1) % _slotButtons.Length];
+                navigation.selectOnUp = _ctaButton;
+                navigation.selectOnDown = _ctaButton;
+                _slotButtons[i].navigation = navigation;
+            }
+
+            var ctaNavigation = new Navigation { mode = Navigation.Mode.Explicit };
+            ctaNavigation.selectOnUp = GetSelectedSlotButton();
+            ctaNavigation.selectOnDown = _settingsButton;
+            ctaNavigation.selectOnLeft = _ctaButton;
+            ctaNavigation.selectOnRight = _ctaButton;
+            _ctaButton.navigation = ctaNavigation;
+
+            var settingsNavigation = new Navigation { mode = Navigation.Mode.Explicit };
+            settingsNavigation.selectOnUp = _ctaButton;
+            settingsNavigation.selectOnDown = GetSelectedSlotButton();
+            settingsNavigation.selectOnLeft = _settingsButton;
+            settingsNavigation.selectOnRight = _settingsButton;
+            _settingsButton.navigation = settingsNavigation;
+        }
+
+        private Button GetSelectedSlotButton()
+        {
+            var selected = saveSlots != null ? saveSlots.Selected : 0;
+            return _slotButtons[Mathf.Clamp(selected, 0, _slotButtons.Length - 1)];
+        }
+
+        private void FocusSelectedSlot()
+        {
+            var button = GetSelectedSlotButton();
+            if (button != null)
+            {
+                EventSystem.current?.SetSelectedGameObject(button.gameObject);
+            }
+        }
+
+        private void SyncFocusedSaveSlot()
+        {
+            var selectedObject = EventSystem.current != null
+                ? EventSystem.current.currentSelectedGameObject
+                : null;
+            if (selectedObject == null || saveSlots == null)
+            {
+                return;
+            }
+
+            for (var i = 0; i < _slotButtons.Length; i++)
+            {
+                if (_slotButtons[i] != null && _slotButtons[i].gameObject == selectedObject
+                    && saveSlots.Selected != i)
+                {
+                    SelectSlot(i);
+                    return;
+                }
+            }
+        }
+
+        private static bool HasFocusedMenuControl()
+        {
+            return EventSystem.current != null
+                && EventSystem.current.currentSelectedGameObject != null;
         }
 
         private void SelectSlot(int idx)
         {
             while (saveSlots != null && saveSlots.Selected != idx)
             {
-                NudgeSlot(idx > saveSlots.Selected ? 1 : -1);
+                saveSlots.Nudge(idx > saveSlots.Selected ? 1 : -1);
             }
 
             RefreshSlotUi();
+            ConfigureTitleNavigation();
         }
 
         private void RefreshSlotUi()
@@ -532,32 +955,44 @@ namespace SpaceAndCrafts.UI
                     continue;
                 }
 
+                var isSelected = i == selected;
                 var occupied = GameSlotStore.Index.slots[i].occupied;
-                _slotLabels[i].text = occupied
+                var summary = occupied
                     ? GameSlotStore.DescribeSlot(i)
                     : $"Slot {i + 1}  ·  Empty — New Game";
-                if (_slotBgs[i] != null)
+                _slotLabels[i].text = isSelected ? $"★  {summary}" : summary;
+                _slotLabels[i].color = isSelected ? RuntimeUiFactory.InkDark : RuntimeUiFactory.InkLight;
+
+                if (_slotButtons[i] != null)
                 {
-                    _slotBgs[i].color = i == selected ? SlotHot : SlotIdle;
-                    _slotLabels[i].color = i == selected ? new Color(0.12f, 0.08f, 0.05f) : Color.white;
+                    RuntimeUiFactory.SetButtonColors(_slotButtons[i], isSelected ? SlotSelectedBg : SlotIdleBg);
+                }
+
+                if (_slotOutlines[i] != null)
+                {
+                    _slotOutlines[i].effectColor = isSelected ? SlotBorderHot : SlotBorderIdle;
                 }
             }
 
             var empty = saveSlots == null || saveSlots.SelectedIsEmpty;
             if (_ctaLabel != null)
             {
-                _ctaLabel.text = empty ? "▶  NEW GAME  →  Rainbow Kingdom" : "▶  CONTINUE";
+                _ctaLabel.text = empty ? "▶  NEW GAME  ·  Rainbow Kingdom" : "▶  CONTINUE ADVENTURE";
             }
         }
 
         private void NudgeSlot(int delta)
         {
+            TempSfxPlayer.PlayUiHover();
             saveSlots?.Nudge(delta);
             RefreshSlotUi();
+            ConfigureTitleNavigation();
+            FocusSelectedSlot();
         }
 
         public void ConfirmSlotAndPlay()
         {
+            SyncFocusedSaveSlot();
             var slot = saveSlots != null ? saveSlots.Selected : 0;
             if (saveSlots == null || saveSlots.SelectedIsEmpty)
             {
@@ -574,8 +1009,14 @@ namespace SpaceAndCrafts.UI
 
             if (!GameSlotStore.ContinueSlot(slot))
             {
-                GameSlotStore.StartNewGame(slot, $"Splat {slot + 1}");
-                BeginOpeningStory();
+                // An occupied slot that cannot be continued must never be
+                // converted into a new game from the Continue action.
+                Debug.LogError($"[Space & Crafts] Could not continue occupied save slot {slot + 1}; the save was kept.");
+                if (_ctaLabel != null)
+                {
+                    _ctaLabel.text = "LOAD FAILED — SAVE KEPT";
+                }
+
                 return;
             }
 
@@ -715,7 +1156,13 @@ namespace SpaceAndCrafts.UI
             }
 
             var kb = Keyboard.current;
-            return kb != null && (kb.leftArrowKey.wasPressedThisFrame || kb.aKey.wasPressedThisFrame);
+            if (kb != null && (kb.leftArrowKey.wasPressedThisFrame || kb.aKey.wasPressedThisFrame))
+            {
+                return true;
+            }
+
+            var pad = Gamepad.current;
+            return pad != null && (pad.dpad.left.wasPressedThisFrame || pad.leftStick.left.wasPressedThisFrame);
         }
 
         private static bool WasRight()
@@ -726,7 +1173,13 @@ namespace SpaceAndCrafts.UI
             }
 
             var kb = Keyboard.current;
-            return kb != null && (kb.rightArrowKey.wasPressedThisFrame || kb.dKey.wasPressedThisFrame);
+            if (kb != null && (kb.rightArrowKey.wasPressedThisFrame || kb.dKey.wasPressedThisFrame))
+            {
+                return true;
+            }
+
+            var pad = Gamepad.current;
+            return pad != null && (pad.dpad.right.wasPressedThisFrame || pad.leftStick.right.wasPressedThisFrame);
         }
     }
 }

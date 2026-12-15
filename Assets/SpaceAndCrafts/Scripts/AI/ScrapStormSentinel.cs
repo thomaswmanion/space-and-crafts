@@ -7,21 +7,22 @@ using SpaceAndCrafts.Crafting;
 using SpaceAndCrafts.Core;
 using SpaceAndCrafts.Player;
 using SpaceAndCrafts.UI;
+using SpaceAndCrafts.VFX;
 using UnityEngine;
 using Unity.Profiling;
 using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
 
 namespace SpaceAndCrafts.AI
 {
     /// <summary>
-    /// Arrival mini-boss final exam for Boing-O-Matic.
-    /// Readable slam → expose high weak point → require launch hits → complete level.
+    /// Arrival mini-boss final exam for crafting and readable land combat. Boing-O-Matic
+    /// is required to build for the encounter, and remains an easier route to the relay.
+    /// Readable slam → expose relay → normal jump-stomp window → complete level.
     /// </summary>
     public sealed class ScrapStormSentinel : MonoBehaviour
     {
         private static readonly ProfilerMarker UpdateMarker = new("ScrapStormSentinel.Update");
-        private const string CommissionedMiteVisualResource = "SpaceAndCrafts/Enemies/ScrapMite_Rigged";
-
         [SerializeField] private Transform body;
         [SerializeField] private BossWeakPoint weakPoint;
         [SerializeField] private Transform dangerRing;
@@ -32,7 +33,7 @@ namespace SpaceAndCrafts.AI
         [SerializeField] private float weakPointWindow = 3.2f;
         [SerializeField] private float slamHeight = 2.6f;
         [SerializeField] private float slamRadius = 3.4f;
-        [SerializeField] private float slamForce = 14f;
+        [SerializeField] private float slamForce = 9.5f;
         [SerializeField, Min(1f)] private float combatStartDistance = 18f;
         [SerializeField] private string requiredInventionId = "boing_o_matic";
         [SerializeField] private GameObject commissionedPhaseMiteVisualPrefab;
@@ -49,6 +50,11 @@ namespace SpaceAndCrafts.AI
         private float _idleMotionPhase;
         private bool _usingCommissionedVisual;
         private Animator _visualAnimator;
+        private CraftEnemyAnimator _craftBossAnimator;
+        private float _slamTelegraphWeight;
+        private float _slamImpactWeight;
+        private float _hitRecoilUntil = -1f;
+        private float _phaseSurgeUntil = -1f;
         private bool _hasInvention;
         private bool _hintedBoing;
         private float _weakPointPoseWeight;
@@ -57,6 +63,18 @@ namespace SpaceAndCrafts.AI
         private Quaternion _clawLBase;
         private Quaternion _clawRBase;
         private readonly List<GameObject> _phaseMites = new();
+
+        public int CurrentPhaseForVisuals => _phase;
+        public int CurrentHitsForVisuals => _hits;
+        public int HitsToDefeatForVisuals => Mathf.Max(1, hitsToDefeat);
+        public bool IsWeakPointOpenForVisuals => weakPoint != null && weakPoint.IsExposed;
+        public float SlamTelegraphWeightForVisuals => _slamTelegraphWeight;
+        public float SlamImpactWeightForVisuals => _slamImpactWeight;
+        public float HitRecoilWeightForVisuals => _hitRecoilUntil > Time.time
+            ? Mathf.Clamp01((_hitRecoilUntil - Time.time) / 0.45f) : 0f;
+        public float PhaseSurgeWeightForVisuals => _phaseSurgeUntil > Time.time
+            ? Mathf.Clamp01((_phaseSurgeUntil - Time.time) / 0.85f) : 0f;
+        public bool IsCalmedDownForVisuals => _defeated;
 
         public Vector3 AnimatedBodyLocalPositionForDiagnostics => body != null ? body.localPosition : Vector3.zero;
         public Vector3 AnimatedBodyLocalEulerForDiagnostics => body != null ? body.localEulerAngles : Vector3.zero;
@@ -96,29 +114,33 @@ namespace SpaceAndCrafts.AI
 
         private void Awake()
         {
-            if (body == null)
+            // Prefer the visual actually owned by this gameplay root. The saved
+            // Arrival scene can retain a serialized reference to the separate
+            // Meshy showcase copy; using it would offset the boss blocker and
+            // camera framing zone away from Rattle's combat root.
+            var commissionedVisual = transform.Find("ART_MeshyBossVisual");
+            if (commissionedVisual != null && commissionedVisual.gameObject.activeInHierarchy)
             {
-                body = transform;
+                body = commissionedVisual;
+                _usingCommissionedVisual = true;
+                var skinnedRenderers = commissionedVisual.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+                for (var i = 0; i < skinnedRenderers.Length; i++)
+                    skinnedRenderers[i].shadowCastingMode = ShadowCastingMode.Off;
             }
-            else if (!body.gameObject.activeInHierarchy)
+            else if (body == null || (body != transform && !body.IsChildOf(transform)))
             {
-                // MeshyCriticalAssetsBootstrap hides the organic ART_ shell when
-                // it swaps in the commissioned model. Keep the slam attached to
-                // the visible model instead of animating the disabled shell.
-                var commissionedVisual = transform.Find("ART_MeshyBossVisual");
-                if (commissionedVisual != null && commissionedVisual.gameObject.activeInHierarchy)
+                if (body != null)
                 {
-                    body = commissionedVisual;
-                    _usingCommissionedVisual = true;
-                    var skinnedRenderers = commissionedVisual.GetComponentsInChildren<SkinnedMeshRenderer>(true);
-                    for (var i = 0; i < skinnedRenderers.Length; i++)
-                        skinnedRenderers[i].shadowCastingMode = ShadowCastingMode.Off;
+                    Debug.LogWarning($"Rattle body '{body.name}' is outside gameplay root '{name}'; using the root until a local visual is available.", this);
                 }
+
+                body = transform;
             }
 
             _bodyBase = body.localPosition;
             _bodyBaseRotation = body.localRotation;
             _visualAnimator = body.GetComponentInChildren<Animator>(true);
+            _craftBossAnimator = body.GetComponentInChildren<CraftEnemyAnimator>(true);
             _idleMotionPhase = Random.Range(0f, Mathf.PI * 2f);
             CacheClawArms();
             if (weakPoint != null)
@@ -126,7 +148,118 @@ namespace SpaceAndCrafts.AI
                 weakPoint.SetExposed(false);
             }
 
+            ConfigureArenaCameraFraming();
+            ConfigureBodyBlocker();
             SetDangerRing(0f, false);
+
+            if (Application.isPlaying
+                && PlayerProgressSave.ShouldRestoreSessionProgress
+                && PlayerProgressSave.HasCompletedWorld(SceneManager.GetActiveScene().name))
+            {
+                // Rainbow is a permanent crossroads after its rescue. Keep Rattle
+                // calm on Continue so his arena cannot restart the completed main
+                // quest. An explicit fresh Restart Kingdom session can replay him.
+                _defeated = true;
+                _hits = Mathf.Max(1, hitsToDefeat);
+                _phase = 3;
+                if (weakPoint != null)
+                {
+                    weakPoint.SetExposed(false);
+                }
+                SetDangerRing(0f, false);
+            }
+        }
+
+        private void ConfigureBodyBlocker()
+        {
+            var colliders = GetComponents<Collider>();
+            for (var i = 0; i < colliders.Length; i++)
+            {
+                if (colliders[i] != null && !colliders[i].isTrigger)
+                {
+                    return;
+                }
+            }
+
+            var renderers = (body != null ? body : transform).GetComponentsInChildren<Renderer>(true);
+            var hasBounds = false;
+            var visualBounds = new Bounds();
+            for (var i = 0; i < renderers.Length; i++)
+            {
+                var renderer = renderers[i];
+                if (renderer == null || !renderer.enabled || !renderer.gameObject.activeInHierarchy)
+                {
+                    continue;
+                }
+
+                if (!hasBounds)
+                {
+                    visualBounds = renderer.bounds;
+                    hasBounds = true;
+                }
+                else
+                {
+                    visualBounds.Encapsulate(renderer.bounds);
+                }
+            }
+
+            // Scene-installed Rattle has a rendered tin chassis but no solid body
+            // collider. Use its measured world bounds to keep Splat from walking
+            // through the boss and into the far-side sea. The weak-point trigger
+            // remains a separate child collider and stays available while exposed.
+            var scale = transform.lossyScale;
+            var safeScaleX = Mathf.Max(0.001f, Mathf.Abs(scale.x));
+            var safeScaleY = Mathf.Max(0.001f, Mathf.Abs(scale.y));
+            var safeScaleZ = Mathf.Max(0.001f, Mathf.Abs(scale.z));
+            var worldHeight = hasBounds ? visualBounds.size.y : 3.1f;
+            var worldWidth = hasBounds ? visualBounds.size.x : 2.6f;
+            var worldDepth = hasBounds ? visualBounds.size.z : 1.8f;
+            var radiusWorld = Mathf.Clamp(Mathf.Min(worldWidth, worldDepth) * 0.42f, 0.78f, 1.15f);
+            var heightWorld = Mathf.Max(radiusWorld * 2f, Mathf.Clamp(worldHeight * 0.92f, 2.4f, 3.3f));
+
+            var blocker = gameObject.AddComponent<CapsuleCollider>();
+            blocker.direction = 1;
+            blocker.center = hasBounds
+                ? transform.InverseTransformPoint(visualBounds.center)
+                : new Vector3(0f, 1.55f / safeScaleY, 0f);
+            blocker.radius = radiusWorld / Mathf.Min(safeScaleX, safeScaleZ);
+            blocker.height = heightWorld / safeScaleY;
+            blocker.isTrigger = false;
+        }
+
+        private void ConfigureArenaCameraFraming()
+        {
+            // Rattle's large chassis can overwhelm the follow camera when Splat
+            // reaches the relay. Give the arena a soft framing volume so the view
+            // backs up and includes both characters without taking orbit control.
+            if (transform.Find("ART_RattleCameraFramingZone") != null)
+            {
+                return;
+            }
+
+            var zoneObject = new GameObject("ART_RattleCameraFramingZone");
+            zoneObject.transform.SetParent(transform, false);
+            zoneObject.transform.localPosition = body != null
+                ? transform.InverseTransformPoint(body.position)
+                : Vector3.zero;
+
+            var trigger = zoneObject.AddComponent<SphereCollider>();
+            trigger.isTrigger = true;
+            // The Arrival arena root is uniformly scaled to 0.6, so a 12-unit
+            // local sphere only framed the camera inside 7.2 world meters—well
+            // after the 18 m combat loop had already started. Size this trigger
+            // in world meters so the camera has time to settle before the first tell.
+            const float framingRadiusWorld = 22f;
+            var lossyScale = zoneObject.transform.lossyScale;
+            var sphereScale = Mathf.Max(Mathf.Abs(lossyScale.x),
+                Mathf.Max(Mathf.Abs(lossyScale.y), Mathf.Abs(lossyScale.z)));
+            trigger.radius = framingRadiusWorld / Mathf.Max(0.001f, sphereScale);
+
+            var zone = zoneObject.AddComponent<CameraFramingZone>();
+            zone.Configure(body != null ? body : transform,
+                weight: 0.8f,
+                addDistance: 2.8f,
+                addFov: 7f);
         }
 
         private void Update()
@@ -136,10 +269,9 @@ namespace SpaceAndCrafts.AI
 
         private void UpdateCore()
         {
-            // When a compatible commissioned rig is assigned as the visible
-            // boss, its Idle clip owns the character pose. Keep the legacy
-            // scale-free sway only for the original static Meshy shell.
-            if (UsesRiggedVisualForDiagnostics)
+            // When a compatible commissioned rig or handmade CraftEnemyAnimator owns the boss,
+            // it drives breathing, arms, head tracking, and diegetic relay pips directly.
+            if (UsesRiggedVisualForDiagnostics || (_craftBossAnimator != null && _craftBossAnimator.isActiveAndEnabled))
             {
                 return;
             }
@@ -193,7 +325,7 @@ namespace SpaceAndCrafts.AI
                 _hasInvention = true;
             }
 
-            _combatLoop = StartCoroutine(CombatLoop());
+            StartCombatLoopIfReady();
         }
 
         private void OnDisable()
@@ -235,12 +367,18 @@ namespace SpaceAndCrafts.AI
             }
 
             _hits++;
+            _hitRecoilUntil = Time.time + 0.45f;
+            if (_craftBossAnimator != null)
+            {
+                _craftBossAnimator.TriggerHitFlash(Color.white, 0.22f);
+            }
             TriggerVisual("Hit");
             TempSfxPlayer.PlayRelayHit();
-            GameplayFeedback.Toast($"Relay hit! Rattle's gate clamp weakens ({_hits}/{hitsToDefeat}).");
+            GameplayFeedback.Toast($"Relay hit! Rattle's craft clamp loosens ({_hits}/{hitsToDefeat}).");
             PoseClawsLoosening();
             if (weakPoint != null)
             {
+                CraftVfxDirector.PlayBossHit(weakPoint.transform.position);
                 TempCraftSparkBurst.Spawn(weakPoint.transform.position, 12, 0.45f);
             }
 
@@ -275,16 +413,17 @@ namespace SpaceAndCrafts.AI
             }
 
             _phase = next;
+            _phaseSurgeUntil = Time.time + 0.85f;
             if (_phase == 2)
             {
-                GameplayFeedback.Toast("Rattle braces the gate — wider slam!");
+                RaiseSlamThreatCue(2.4f);
                 TempSfxPlayer.PlayExpose();
                 SpawnPhaseMites(2);
             }
             else if (_phase == 3)
             {
-                GameplayFeedback.Toast("Rattle's clamp slips — double slam!");
-                TempSfxPlayer.PlayWarn();
+                RaiseSlamThreatCue(2.4f);
+                TempSfxPlayer.PlayWarn(null);
                 SpawnPhaseMites(3);
             }
 
@@ -293,13 +432,16 @@ namespace SpaceAndCrafts.AI
 
         private void SpawnPhaseMites(int count)
         {
-            // Prefer the existing skinned Rainbow spider candidate; its Animator
-            // and RainbowSpiderAnimatorDriver already consume ScrapMite AI state.
-            // Retain the legacy commissioned resource and organic builder only as
-            // fallbacks for scenes/projects without the rigged visual reference.
-            var commissionedMiteVisual = commissionedPhaseMiteVisualPrefab != null
-                ? commissionedPhaseMiteVisualPrefab
-                : Resources.Load<GameObject>(CommissionedMiteVisualResource);
+            // Boss reinforcements must use the same handmade craft identity as
+            // the route. If scene wiring is missing, fail closed instead of
+            // silently introducing the legacy organic Mite visual.
+            var commissionedMiteVisual = commissionedPhaseMiteVisualPrefab;
+            if (commissionedMiteVisual == null)
+            {
+                Debug.LogError($"{name} cannot spawn phase Mites without its handmade Scissors Mite visual prefab.", this);
+                return;
+            }
+
             for (var i = 0; i < count; i++)
             {
                 var mite = new GameObject($"ART_ScrapMite_Phase{_phase}_{i}");
@@ -311,46 +453,11 @@ namespace SpaceAndCrafts.AI
                 b.transform.SetParent(mite.transform, false);
                 b.transform.localPosition = new Vector3(1.4f, 0f, 0f);
                 var ai = mite.AddComponent<ScrapMite>();
-                if (commissionedMiteVisual != null)
-                {
-                    var visual = Instantiate(commissionedMiteVisual, mite.transform, false);
-                    visual.name = "ART_MeshyEnemyVisual";
-                }
-                else
-                {
-                    OrganicScrapMiteBuilder.Build(mite.transform, ApplyRuntimeMat);
-                }
+                var visual = Instantiate(commissionedMiteVisual, mite.transform, false);
+                visual.name = "ART_MeshyEnemyVisual";
                 ai.ConfigurePatrol(a.transform, b.transform, 2.6f + _phase * 0.2f);
                 _phaseMites.Add(mite);
             }
-        }
-
-        private static void ApplyRuntimeMat(GameObject go, string assetName, Color color, float smoothness, float metallic)
-        {
-            var renderer = go.GetComponent<Renderer>();
-            if (renderer == null)
-            {
-                return;
-            }
-
-            var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-            var mat = new Material(shader) { name = assetName, color = color };
-            if (mat.HasProperty("_BaseColor"))
-            {
-                mat.SetColor("_BaseColor", color);
-            }
-
-            if (mat.HasProperty("_Smoothness"))
-            {
-                mat.SetFloat("_Smoothness", smoothness);
-            }
-
-            if (mat.HasProperty("_Metallic"))
-            {
-                mat.SetFloat("_Metallic", metallic);
-            }
-
-            renderer.sharedMaterial = mat;
         }
 
         private void HandleBuildCompleted(string inventionId)
@@ -358,7 +465,22 @@ namespace SpaceAndCrafts.AI
             if (InventionCompatibility.Satisfies(requiredInventionId, inventionId))
             {
                 _hasInvention = true;
+                StartCombatLoopIfReady();
             }
+        }
+
+        private void StartCombatLoopIfReady()
+        {
+            // Keep Rattle visible while Splat gathers parts, but do not start the
+            // slam encounter until its required craft is ready. BuildCompleted
+            // calls this again so a nearby player begins the normal encounter
+            // immediately after crafting; a distant player starts it on approach.
+            if (!_hasInvention || _defeated || !isActiveAndEnabled || _combatLoop != null)
+            {
+                return;
+            }
+
+            _combatLoop = StartCoroutine(CombatLoop());
         }
 
         private IEnumerator CombatLoop()
@@ -428,12 +550,20 @@ namespace SpaceAndCrafts.AI
                 yield return SlamCycle();
                 if (_phase >= 3 && !_defeated)
                 {
-                    // Final phase: immediate follow-up slam before weak window.
-                    yield return SlamCycle();
+                    // Final phase: crisp spark-hop beat before the follow-up double slam so the
+                    // two-beat Mario-style combo reads unmistakably before the relay opens.
+                    TempSfxPlayer.PlayWarn(null);
+                    TempCraftSparkBurst.Spawn(transform.position + Vector3.up * 1.4f, 10, 0.35f);
+                    yield return new WaitForSeconds(0.24f);
+                    if (!_defeated)
+                    {
+                        yield return SlamCycle();
+                    }
                 }
 
                 if (_hasInvention && !_defeated)
                 {
+                    var weakWindow = PhaseWeakWindow();
                     if (weakPoint != null)
                     {
                         weakPoint.SetExposed(true);
@@ -441,12 +571,18 @@ namespace SpaceAndCrafts.AI
                         // so the player can read the opening before a projectile lands.
                         PoseClawsLoosening();
                         TempSfxPlayer.PlayExpose();
+                        GameEvents.RaisePlayerCaptionRequested("Jump, then stomp onto the glowing relay from above!", 1.5f);
+                        GameEvents.RaiseCombatThreatCue(new CombatThreatCue(
+                            CombatThreatSource.Rattle,
+                            "RATTLE · RELAY OPEN — JUMP/STOMP",
+                            weakWindow,
+                            110));
                         GameplayFeedback.Toast(_phase >= 2
-                            ? "Rattle's relay is exposed — Boing it fast!"
-                            : "Rattle's relay is exposed — Boing it!");
+                            ? "Rattle's relay is open — jump and stomp onto the relay from above!"
+                            : "Rattle's glowing relay is open — jump and stomp onto the relay from above!");
                     }
 
-                    yield return WeakPointOpenPose(PhaseWeakWindow());
+                    yield return WeakPointOpenPose(weakWindow);
                     if (weakPoint != null && weakPoint.IsExposed)
                     {
                         weakPoint.SetExposed(false);
@@ -455,7 +591,7 @@ namespace SpaceAndCrafts.AI
                 else if (!_hasInvention && !_hintedBoing)
                 {
                     _hintedBoing = true;
-                    GameplayFeedback.Toast("It shrugs off everything… need a bigger launch!");
+                    GameplayFeedback.Toast("Rattle shrugs off your hits. Find the parts and build the Boing-O-Matic!");
                 }
 
                 // Let the chassis finish its recovery before the next tell. The
@@ -530,6 +666,17 @@ namespace SpaceAndCrafts.AI
 
         private float PhaseWeakWindow() => weakPointWindow * (_phase == 1 ? 1f : _phase == 2 ? 0.95f : 0.9f);
 
+        private void RaiseSlamThreatCue(float duration)
+        {
+            var message = _phase >= 3
+                ? "RATTLE  ·  DOUBLE SLAM"
+                : _phase == 2
+                    ? "RATTLE  ·  WIDER SLAM"
+                    : "RATTLE  ·  SLAM WIND-UP";
+            GameEvents.RaiseCombatThreatCue(new CombatThreatCue(
+                CombatThreatSource.Rattle, message, duration, 100));
+        }
+
         private IEnumerator SlamCycle()
         {
             _busy = true;
@@ -542,12 +689,15 @@ namespace SpaceAndCrafts.AI
             const float anticipationPortion = 0.26f;
             const float anticipationDip = 0.10f;
             var elapsed = 0f;
-            TempSfxPlayer.PlayWarn();
+            RaiseSlamThreatCue(tel + slamDuration + 0.2f);
+            TempSfxPlayer.PlayWarn(null);
             SetDangerRing(0.2f, true);
             while (elapsed < tel)
             {
                 elapsed += Time.deltaTime;
                 var t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / tel));
+                _slamTelegraphWeight = t;
+                _slamImpactWeight = 0f;
                 // Load the frame with a short body dip before lift-off. Raising the
                 // entire boss from the first telegraph frame looked like it simply
                 // floated upward instead of bracing for a slam.
@@ -583,16 +733,21 @@ namespace SpaceAndCrafts.AI
             {
                 elapsed += Time.deltaTime;
                 var t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / slamDuration));
+                _slamTelegraphWeight = 1f - t;
+                _slamImpactWeight = t;
                 body.localPosition = Vector3.Lerp(start, _bodyBase, t);
                 body.localRotation = Quaternion.Slerp(startRotation, impactRotation, t);
                 PoseClawsWindUp(1f - t);
                 yield return null;
             }
 
+            _slamTelegraphWeight = 0f;
+            _slamImpactWeight = 1f;
             body.localPosition = _bodyBase;
             body.localRotation = impactRotation;
             ResetClawPose();
-            TempSfxPlayer.PlaySlam();
+            TempSfxPlayer.PlaySlam("Rattle slams!");
+            CraftVfxDirector.PlayBossSlam(transform.position + Vector3.up * 0.1f, radius);
             TempLandDustBurst.Spawn(transform.position + Vector3.up * 0.1f);
             var cam = FindAnyObjectByType<PlatformingCameraRig>();
             if (cam != null)
@@ -609,6 +764,7 @@ namespace SpaceAndCrafts.AI
             {
                 elapsed += Time.deltaTime;
                 var recoverT = Mathf.Clamp01(elapsed / recoverDuration);
+                _slamImpactWeight = 1f - recoverT;
                 // A single shallow recoil makes the heavy chassis settle after
                 // impact without reintroducing a whole-body squash or repeated
                 // jelly bounce.
@@ -618,6 +774,8 @@ namespace SpaceAndCrafts.AI
                 yield return null;
             }
 
+            _slamTelegraphWeight = 0f;
+            _slamImpactWeight = 0f;
             body.localPosition = _bodyBase;
             body.localRotation = _bodyBaseRotation;
             _busy = false;
@@ -722,7 +880,14 @@ namespace SpaceAndCrafts.AI
             BossSpectacleDirector.PlayClearFanfare(transform);
             var bodyStart = body.localPosition;
             var bodyStartRotation = body.localRotation;
-            var bodyFallRotation = bodyStartRotation * Quaternion.Euler(22f, 0f, 22f);
+            // When Rattle uses our handmade CraftEnemyAnimator, let it perform a joyful calm-down bow
+            // with open clamps & blue eyes instead of tipping sideways into the courtyard floor.
+            var bodyFallRotation = _craftBossAnimator != null
+                ? _bodyBaseRotation
+                : bodyStartRotation * Quaternion.Euler(22f, 0f, 22f);
+            var bodyEndPos = _craftBossAnimator != null
+                ? _bodyBase
+                : _bodyBase - Vector3.up * 0.28f;
             var clawLeftStart = _clawArmL != null ? _clawArmL.localRotation : Quaternion.identity;
             var clawRightStart = _clawArmR != null ? _clawArmR.localRotation : Quaternion.identity;
             var clawLeftRelease = _clawLBase * Quaternion.Euler(-16f, 0f, 60f);
@@ -733,7 +898,7 @@ namespace SpaceAndCrafts.AI
             {
                 elapsed += Time.deltaTime;
                 var t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / releaseDuration));
-                body.localPosition = Vector3.Lerp(bodyStart, _bodyBase - Vector3.up * 0.28f, t);
+                body.localPosition = Vector3.Lerp(bodyStart, bodyEndPos, t);
                 body.localRotation = Quaternion.Slerp(bodyStartRotation, bodyFallRotation, t);
                 if (_clawArmL != null)
                 {
@@ -748,10 +913,8 @@ namespace SpaceAndCrafts.AI
                 yield return null;
             }
 
-            // Keep the commissioned visual folded down after defeat instead of
-            // snapping upright before the exit delay. Its collision root remains
-            // upright and the mesh uses no squash or stretch.
-            body.localPosition = _bodyBase - Vector3.up * 0.28f;
+            // Keep the visual settled after calm-down instead of snapping upright before the exit delay.
+            body.localPosition = bodyEndPos;
             body.localRotation = bodyFallRotation;
             if (_clawArmL != null) _clawArmL.localRotation = clawLeftRelease;
             if (_clawArmR != null) _clawArmR.localRotation = clawRightRelease;
@@ -764,10 +927,16 @@ namespace SpaceAndCrafts.AI
                 music.SetCombatIntensity(0f);
             }
 
-            GameEvents.RaiseLevelCompleted();
-            // Deactivating this GameObject stops its coroutines. Raise the
-            // progression event first so the completion cannot be swallowed
-            // by the coroutine being terminated with the boss object.
+            var endingHandled = GameEvents.RaiseBossDefeated("scrap_storm_sentinel");
+            if (!endingHandled)
+            {
+                // Keep the prior completion path when the Arrival finale was not
+                // installed, so an incomplete authoring pass cannot softlock a run.
+                GameEvents.RaiseLevelCompleted();
+            }
+
+            // The scene director owns any staged rescue from this point onward.
+            // It listens independently, so disabling Rattle cannot stop that coroutine.
             gameObject.SetActive(false);
         }
 

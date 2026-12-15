@@ -7,13 +7,13 @@ using UnityEngine;
 namespace SpaceAndCrafts.Gameplay
 {
     /// <summary>
-    /// Prevents gulch softlock confusion: reminds player to craft before the mandatory launch.
+    /// Teaches the safe walking route and presents the Boing-O-Matic as a shortcut.
     /// </summary>
     [RequireComponent(typeof(Collider))]
     public sealed class InventionRequiredHint : MonoBehaviour
     {
         [SerializeField] private string requiredInventionId = "boing_o_matic";
-        [SerializeField] private string message = "Need Boing-O-Matic first — head back to the workshop!";
+        [SerializeField] private string message = "Follow the lower Rainbow trail to cross safely. Boing-O-Matic is a shortcut!";
         [SerializeField] private float cooldown = 4f;
 
         private bool _hasInvention;
@@ -23,6 +23,14 @@ namespace SpaceAndCrafts.Gameplay
         {
             var col = GetComponent<Collider>();
             col.isTrigger = true;
+        }
+
+        private void Awake()
+        {
+            foreach (var trigger in GetComponents<Collider>())
+            {
+                SpaceAndCrafts.AI.KinematicTriggerBody.EnsureFor(trigger);
+            }
         }
 
         private void OnEnable()

@@ -33,6 +33,13 @@ namespace SpaceAndCrafts.UI
 
         private void Update()
         {
+            // HomeMenuController owns slot navigation when present so Left/Right
+            // advances by exactly one slot instead of double-stepping.
+            if (GetComponent<HomeMenuController>() != null)
+            {
+                return;
+            }
+
             var left = Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.A);
             var right = Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D);
             var kb = Keyboard.current;

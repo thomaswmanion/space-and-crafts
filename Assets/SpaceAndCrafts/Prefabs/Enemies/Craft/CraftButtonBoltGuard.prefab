@@ -1,0 +1,205 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &8106735390647106569
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4954861958114633181}
+  - component: {fileID: 1960410917132655564}
+  - component: {fileID: 8378539141723796909}
+  - component: {fileID: 149818772607523796}
+  m_Layer: 0
+  m_Name: CraftButtonBoltGuard
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4954861958114633181
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8106735390647106569}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 497348740520484953}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!136 &1960410917132655564
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8106735390647106569}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.42
+  m_Height: 1.36
+  m_Direction: 1
+  m_Center: {x: 0, y: 0.68, z: 0}
+--- !u!54 &8378539141723796909
+Rigidbody:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8106735390647106569}
+  serializedVersion: 5
+  m_Mass: 1
+  m_LinearDamping: 0
+  m_AngularDamping: 0.05
+  m_CenterOfMass: {x: 0, y: 0, z: 0}
+  m_InertiaTensor: {x: 1, y: 1, z: 1}
+  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ImplicitCom: 1
+  m_ImplicitTensor: 1
+  m_UseGravity: 0
+  m_IsKinematic: 1
+  m_Interpolate: 0
+  m_Constraints: 0
+  m_CollisionDetection: 0
+--- !u!114 &149818772607523796
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8106735390647106569}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 796f843bd7454ebb991b091ba89838cb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SpaceAndCrafts.AI.ScrapButtonBoltGuard
+  patrolRadius: 1.8
+  patrolSpeed: 0.8
+  noticeRadius: 4.5
+  telegraphSeconds: 0.68
+  chargeSpeed: 3.2
+  chargeSeconds: 0.62
+  recoverySeconds: 1.25
+  contactKnockback: 5.5
+  _body: {fileID: 4453636396357974266}
+  _armL: {fileID: 8383990622295228345}
+  _armR: {fileID: 6279501605780155078}
+  _legL: {fileID: 850234454355479861}
+  _legR: {fileID: 1347449132320683497}
+  _eyeGlow: {fileID: 7904538776062522075}
+--- !u!1001 &2799694168913426037
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 4954861958114633181}
+    m_Modifications:
+    - target: {fileID: 2322857986045187628, guid: 5fde0319796d15641973b912a391616f, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2322857986045187628, guid: 5fde0319796d15641973b912a391616f, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2322857986045187628, guid: 5fde0319796d15641973b912a391616f, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2322857986045187628, guid: 5fde0319796d15641973b912a391616f, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 2322857986045187628, guid: 5fde0319796d15641973b912a391616f, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2322857986045187628, guid: 5fde0319796d15641973b912a391616f, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2322857986045187628, guid: 5fde0319796d15641973b912a391616f, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2322857986045187628, guid: 5fde0319796d15641973b912a391616f, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2322857986045187628, guid: 5fde0319796d15641973b912a391616f, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2322857986045187628, guid: 5fde0319796d15641973b912a391616f, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8354557115067888733, guid: 5fde0319796d15641973b912a391616f, type: 3}
+      propertyPath: m_Name
+      value: ART_ButtonBoltGuard
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 5fde0319796d15641973b912a391616f, type: 3}
+--- !u!4 &497348740520484953 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 2322857986045187628, guid: 5fde0319796d15641973b912a391616f, type: 3}
+  m_PrefabInstance: {fileID: 2799694168913426037}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &850234454355479861 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 3248820156418833216, guid: 5fde0319796d15641973b912a391616f, type: 3}
+  m_PrefabInstance: {fileID: 2799694168913426037}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &1347449132320683497 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 3776720030686823324, guid: 5fde0319796d15641973b912a391616f, type: 3}
+  m_PrefabInstance: {fileID: 2799694168913426037}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &4453636396357974266 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 1951463503705132687, guid: 5fde0319796d15641973b912a391616f, type: 3}
+  m_PrefabInstance: {fileID: 2799694168913426037}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &6279501605780155078 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 8214502446107745459, guid: 5fde0319796d15641973b912a391616f, type: 3}
+  m_PrefabInstance: {fileID: 2799694168913426037}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &7904538776062522075 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 5433613980282176686, guid: 5fde0319796d15641973b912a391616f, type: 3}
+  m_PrefabInstance: {fileID: 2799694168913426037}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &8383990622295228345 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 5945710349306939852, guid: 5fde0319796d15641973b912a391616f, type: 3}
+  m_PrefabInstance: {fileID: 2799694168913426037}
+  m_PrefabAsset: {fileID: 0}

@@ -27,6 +27,14 @@ namespace SpaceAndCrafts.Gameplay
             col.isTrigger = true;
         }
 
+        private void Awake()
+        {
+            foreach (var trigger in GetComponents<Collider>())
+            {
+                SpaceAndCrafts.AI.KinematicTriggerBody.EnsureFor(trigger);
+            }
+        }
+
         private void OnTriggerEnter(Collider other)
         {
             if (_fired)
@@ -44,11 +52,14 @@ namespace SpaceAndCrafts.Gameplay
             var cam = FindAnyObjectByType<PlatformingCameraRig>();
             if (cam != null)
             {
-                cam.GuideLookAt(focus.position + Vector3.up * 2f, lookSeconds, pitchDegrees);
+                // GuideLookAt yields as soon as Splat looks; the framing hint only adjusts
+                // distance/FOV, keeping this vista tease readable without taking camera control.
+                cam.GuideLookAt(focus.position, lookSeconds, pitchDegrees);
+                cam.SetSoftFramingHint(focus.position + Vector3.up * 2f, lookSeconds, 0.72f, 1.1f, 3.5f);
+                cam.Punch(0.045f);
             }
 
-            StoryBeatDirector.Ensure().PlayLookAt(focus, lookSeconds * 0.5f);
-            TempCraftSparkBurst.Spawn(focus.position + Vector3.up * 0.4f, 6, 0.3f);
+            TempCraftSparkBurst.Spawn(focus.position + Vector3.up * 0.4f, 8, 0.35f);
             if (!string.IsNullOrEmpty(toast))
             {
                 GameplayFeedback.Toast(toast);

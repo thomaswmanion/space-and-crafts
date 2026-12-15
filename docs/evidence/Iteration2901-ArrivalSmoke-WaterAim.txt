@@ -1,0 +1,18 @@
+# Iteration 2901 — Arrival smoke and Doom Orb water aim
+Date: 2026-12-13 (project-local)
+
+## Verified
+- Full isolated Arrival Play Mode smoke passed in Unity 6000.5.4f1. Fresh-save sequence reported rescue/unlocked scoutship restore and persistence of all nine route identities, with unbuilt destinations unavailable.
+- Production W InputAction: duration 0.77 s, Move.y 1.00, horizontal displacement 6.07 m, camera focus visible 45 samples, Spring not collected. This is controlled Editor automation, not human-feel or full-route acceptance.
+- Unity console: 0 errors at collection; 33 warnings reported by the console ground-truth sample. Full-smoke profiler recorded 3,417 frames with median 16.67 ms and p95 17.36 ms; max 6,858.95 ms occurred at startup frame 2, so this is not reference-device performance acceptance.
+
+## Failed gate
+- Isolated Doom Orb water aim probe started from a fresh save and reached the live fuse stage at 2.50 m. Its pre-shot camera-center ray selected `Craft_DoomOrbMesh`; Orb viewport was (0.592, 0.561).
+- The real bound WaterGun InputAction fired once, but the production shot selected `World1_OpenLandscape` at 7.773 m. Production ray direction was (-0.204, -0.478, 0.854); no reactive craft target was resolved and the Orb received 0 water shots. The probe failed its hit assertion. A direct follow-up call to `ReceiveWaterShot` was accepted, demonstrating the Orb reaction path only; it does not count as a production water hit or audio acceptance.
+- Failure summary: hits=0, orbReceived=0, staggered=false, fuse still active=false, tell cleared=false, cyan flame=false, sparks delta=-6, production shots=0->1, water-hit cue delta=0. The follow-up accepted an artificially aimed direct hit.
+- Interpretation: staged probe pre-aim and the later production shot disagree. This identifies an aim/camera timing or source-selection discrepancy to resolve; it does not yet establish whether ordinary player aiming is broken.
+
+## Session hygiene
+- Play Mode stopped; auto-tick and run-in-background restored off. Ports 49435 and 8080 are clear; only the project Unity Pipeline service on 7800 remains.
+- Isolated save root: `Temp/ArrivalFreshSaveAcceptance/20261214-025827-986-7aeee8b9293d445b87db1d11e27eb74d`.
+- Log: `Logs/Editor.log`; pre-shot capture: `Logs/score-comparison/doom-orb-live-fuse-iter2682.png` (capture filename predates this iteration).

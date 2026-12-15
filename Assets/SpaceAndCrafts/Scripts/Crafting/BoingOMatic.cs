@@ -1,22 +1,29 @@
 using System.Collections;
+using SpaceAndCrafts.AI;
+using SpaceAndCrafts.Art;
 using SpaceAndCrafts.Audio;
 using SpaceAndCrafts.Cameras;
 using SpaceAndCrafts.Core;
+using SpaceAndCrafts.Gameplay;
 using SpaceAndCrafts.Player;
 using SpaceAndCrafts.UI;
 using UnityEngine;
 using UnityEngine.Events;
+using UnityEngine.Rendering;
 
 namespace SpaceAndCrafts.Crafting
 {
     /// <summary>
     /// Launch invention for Arrival. Used for traversal first, mini-boss second.
+    /// Includes a readable launch-ring pulse and gentle cone-assist toward an exposed boss relay.
     /// </summary>
-    public sealed class BoingOMatic : MonoBehaviour
+    public sealed class BoingOMatic : Interactable
     {
         [SerializeField] private float launchSpeed = 22f;
+        [SerializeField, Min(0f)] private float unsteeredPlanarCarrySeconds = 0.65f;
         [SerializeField] private Vector3 launchDirection = Vector3.up;
         [SerializeField] private float cooldown = 0.35f;
+        [SerializeField] private bool requiresInteraction = true;
         [SerializeField] private string inventionId = "boing_o_matic";
         [SerializeField] private Transform visualRoot;
         [SerializeField] private bool toastOnLaunch = true;
@@ -26,6 +33,23 @@ namespace SpaceAndCrafts.Crafting
         private float _nextReadyTime;
         private Vector3 _visualRestScale = Vector3.one;
         private bool _taughtOnce;
+        private bool _hasInsaneRadius;
+        private Transform _beaconRing;
+        private Mesh _beaconRingMesh;
+        private Material _beaconRingMaterial;
+
+        public override bool CanInteract => requiresInteraction && base.CanInteract
+            && Time.time >= _nextReadyTime;
+        public override string DisplayPrompt => "Use Boing pad";
+
+        /// <summary>
+        /// Built inventions stay optional route tools; crafting or walking away from
+        /// the assembly station must not launch the player without a deliberate input.
+        /// </summary>
+        public void RequireInteractionToLaunch()
+        {
+            requiresInteraction = true;
+        }
 
         private void Awake()
         {
@@ -40,6 +64,7 @@ namespace SpaceAndCrafts.Crafting
             // launch-storms Splat and inflates jump characterization (~18m gain). Playable pads are ~1–2m.
             if (TryGetInsaneWorldTriggerRadius(out var worldRadius))
             {
+                _hasInsaneRadius = true;
                 Debug.LogWarning(
                     $"[BoingOMatic] Disabling '{name}' — world trigger radius {worldRadius:0.0}m is not playable.");
                 enabled = false;
@@ -47,7 +72,61 @@ namespace SpaceAndCrafts.Crafting
                 {
                     col.enabled = false;
                 }
+                return;
             }
+
+            foreach (var trigger in GetComponents<Collider>())
+            {
+                KinematicTriggerBody.EnsureFor(trigger);
+            }
+
+            CreateLaunchBeaconRing();
+        }
+
+        private void OnDestroy()
+        {
+            if (_beaconRingMesh != null) Destroy(_beaconRingMesh);
+            if (_beaconRingMaterial != null) Destroy(_beaconRingMaterial);
+        }
+
+        private void Update()
+        {
+            if (_beaconRing == null)
+            {
+                return;
+            }
+
+            var pulse = 1f + Mathf.Sin(Time.time * 4.2f) * 0.08f;
+            _beaconRing.localScale = Vector3.one * pulse;
+            _beaconRing.Rotate(0f, 55f * Time.deltaTime, 0f, Space.Self);
+        }
+
+        private void CreateLaunchBeaconRing()
+        {
+            var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            if (shader == null) return;
+
+            var ringObj = new GameObject("~BoingLaunchRing");
+            ringObj.transform.SetParent(transform, false);
+            ringObj.transform.localPosition = Vector3.up * 0.14f;
+            var lossy = transform.lossyScale;
+            var invScale = 1f / Mathf.Max(0.15f, (Mathf.Abs(lossy.x) + Mathf.Abs(lossy.z)) * 0.5f);
+            _beaconRingMesh = OrganicMeshFactory.Torus(0.92f * invScale, 0.045f * invScale, 28, 10);
+            ringObj.AddComponent<MeshFilter>().sharedMesh = _beaconRingMesh;
+            var renderer = ringObj.AddComponent<MeshRenderer>();
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            _beaconRingMaterial = new Material(shader) { name = "~BoingLaunchRingMat" };
+            var col = new Color(0.25f, 0.92f, 1f, 0.85f);
+            if (_beaconRingMaterial.HasProperty("_BaseColor")) _beaconRingMaterial.SetColor("_BaseColor", col);
+            else _beaconRingMaterial.color = col;
+            if (_beaconRingMaterial.HasProperty("_EmissionColor"))
+            {
+                _beaconRingMaterial.EnableKeyword("_EMISSION");
+                _beaconRingMaterial.SetColor("_EmissionColor", new Color(0.2f, 0.85f, 1f) * 1.4f);
+            }
+            renderer.sharedMaterial = _beaconRingMaterial;
+            _beaconRing = ringObj.transform;
         }
 
         private bool TryGetInsaneWorldTriggerRadius(out float worldRadius)
@@ -83,6 +162,11 @@ namespace SpaceAndCrafts.Crafting
                 launchSpeed = recipe.launchSpeedOverride;
             }
 
+            if (recipe.launchDirectionOverride.sqrMagnitude > 0.0001f)
+            {
+                launchDirection = recipe.launchDirectionOverride.normalized;
+            }
+
             if (!string.IsNullOrWhiteSpace(recipe.inventionId))
             {
                 inventionId = recipe.inventionId;
@@ -116,24 +200,64 @@ namespace SpaceAndCrafts.Crafting
             }
         }
 
-        private void OnTriggerEnter(Collider other) => TryLaunch(other);
+        private void OnTriggerEnter(Collider other)
+        {
+            if (!requiresInteraction)
+            {
+                TryLaunch(other, requireGrounded: false);
+            }
+        }
 
-        // Stay disabled: oversized Meshy triggers were re-launching every cooldown while overlapping.
+        private void OnTriggerStay(Collider other)
+        {
+            // Safe grounded-only stay fallback so standing on a newly unlocked pad
+            // or landing back on a pad after cooldown launches reliably without
+            // ever re-firing mid-air or on oversized legacy triggers.
+            if (!requiresInteraction && !_hasInsaneRadius && Time.time >= _nextReadyTime)
+            {
+                TryLaunch(other, requireGrounded: true);
+            }
+        }
 
-        private void TryLaunch(Collider other)
+        protected override void HandleInteract(GameObject interactor)
+        {
+            if (!requiresInteraction || interactor == null)
+            {
+                return;
+            }
+
+            TryLaunch(interactor.GetComponentInParent<SplatMotor>(), requireGrounded: true);
+        }
+
+        private void TryLaunch(Collider other, bool requireGrounded)
+        {
+            if (other == null)
+            {
+                return;
+            }
+
+            TryLaunch(other.GetComponentInParent<SplatMotor>(), requireGrounded);
+        }
+
+        private void TryLaunch(SplatMotor motor, bool requireGrounded)
         {
             if (Time.time < _nextReadyTime)
             {
                 return;
             }
 
-            var motor = other.GetComponentInParent<SplatMotor>();
             if (motor == null)
             {
                 return;
             }
 
+            if (requireGrounded && !motor.IsGrounded)
+            {
+                return;
+            }
+
             var direction = transform.TransformDirection(launchDirection.normalized);
+            direction = ApplyBossRelayLaunchAssist(motor.transform.position, direction);
             var meshAnimator = SplatMeshyAnimatorDriver.FindForPlayer(motor.transform);
             if (meshAnimator != null)
             {
@@ -142,11 +266,12 @@ namespace SpaceAndCrafts.Crafting
                 // the competing generic Jump trigger for this exact launch.
                 meshAnimator.TriggerUseInvention();
             }
-            motor.ApplyCraftedLaunch(direction * launchSpeed);
+            motor.ApplyCraftedLaunch(direction * launchSpeed, unsteeredPlanarCarrySeconds);
             GameEvents.RaiseInventionUsed(inventionId);
             _nextReadyTime = Time.time + cooldown;
             launched?.Invoke();
             TempSfxPlayer.PlayBoing();
+            TempCraftSparkBurst.Spawn(transform.position + Vector3.up * 0.45f, 10, 0.45f);
             var cam = FindAnyObjectByType<PlatformingCameraRig>();
             if (cam != null)
             {
@@ -162,6 +287,39 @@ namespace SpaceAndCrafts.Crafting
 
             StopAllCoroutines();
             StartCoroutine(PunchRoutine());
+        }
+
+        private Vector3 ApplyBossRelayLaunchAssist(Vector3 playerPos, Vector3 baseDirection)
+        {
+            var weakPoint = FindAnyObjectByType<BossWeakPoint>();
+            if (weakPoint == null || !weakPoint.IsExposed)
+            {
+                return baseDirection;
+            }
+
+            var toRelay = weakPoint.transform.position - playerPos;
+            var dist = toRelay.magnitude;
+            if (dist < 1.5f || dist > 16f)
+            {
+                return baseDirection;
+            }
+
+            var basePlanar = new Vector3(baseDirection.x, 0f, baseDirection.z);
+            var relayPlanar = new Vector3(toRelay.x, 0f, toRelay.z);
+            if (basePlanar.sqrMagnitude < 0.04f || relayPlanar.sqrMagnitude < 0.04f)
+            {
+                return baseDirection;
+            }
+
+            // Only gently assist when the pad is already aimed generally toward the relay.
+            var alignment = Vector3.Dot(basePlanar.normalized, relayPlanar.normalized);
+            if (alignment < 0.55f)
+            {
+                return baseDirection;
+            }
+
+            var blendedPlanar = Vector3.Slerp(basePlanar.normalized, relayPlanar.normalized, 0.35f) * basePlanar.magnitude;
+            return new Vector3(blendedPlanar.x, baseDirection.y, blendedPlanar.z).normalized;
         }
 
         private IEnumerator PunchRoutine()

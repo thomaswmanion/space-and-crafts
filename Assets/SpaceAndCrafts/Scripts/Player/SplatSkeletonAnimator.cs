@@ -14,6 +14,10 @@ namespace SpaceAndCrafts.Player
     /// when available, and keeps procedural posing for expressive gameplay actions
     /// and as a fallback. Commissioned Meshy character exports contain no clips.
     /// </summary>
+    // Keep pose evaluation after the input-driven motor and visual repair pass.
+    // This makes grounded/action transitions deterministic within the frame and
+    // leaves presentation-only squash/stretch to run afterward.
+    [DefaultExecutionOrder(50)]
     public sealed class SplatSkeletonAnimator : MonoBehaviour
     {
         private static readonly ProfilerMarker UpdateMarker = new ProfilerMarker("SplatSkeletonAnimator.Update");

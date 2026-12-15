@@ -1,7 +1,9 @@
 using SpaceAndCrafts.Art;
+using SpaceAndCrafts.Audio;
 using SpaceAndCrafts.Core;
 using SpaceAndCrafts.UI;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace SpaceAndCrafts.Gameplay
 {
@@ -11,11 +13,15 @@ namespace SpaceAndCrafts.Gameplay
     public sealed class GatewayRevealPresenter : MonoBehaviour
     {
         [SerializeField] private Renderer[] dormantGatewayRenderers;
+        [SerializeField] private WorldCatalog worldCatalog;
         [SerializeField] private Color awakeMultiply = new Color(1.8f, 1.8f, 1.8f, 1f);
         [SerializeField] private float revealDuration = 1.25f;
 
         private Bounds _cachedGatewayBounds;
         private bool _hasCachedGatewayBounds;
+
+        public Renderer[] GatewayRenderers => dormantGatewayRenderers ?? System.Array.Empty<Renderer>();
+        public WorldCatalog WorldCatalogForDiagnostics => worldCatalog;
 
         private Mesh _signalMesh;
         private GameObject _activeSignalPulse;
@@ -95,10 +101,41 @@ namespace SpaceAndCrafts.Gameplay
             GameEvents.LevelCompleted += HandleLevelCompleted;
         }
 
+        private void Start()
+        {
+            // Completion is persistent. Re-entering or continuing Rainbow
+            // Kingdom must keep the inter-world rainbows visibly open.
+            ProgressSaveBridge.Ensure();
+            if (PlayerProgressSave.HasCompletedWorld(SceneManager.GetActiveScene().name))
+            {
+                ApplyAwakeAppearance();
+                EnsureAwakenedRainbowRoutes(instant: true);
+            }
+        }
+
         private void OnDisable()
         {
             GameEvents.LevelCompleted -= HandleLevelCompleted;
             CleanupSignal();
+        }
+
+        private void OnDestroy()
+        {
+            if (_rainbowRouteRailMaterials != null)
+            {
+                foreach (var material in _rainbowRouteRailMaterials)
+                {
+                    if (material != null) Destroy(material);
+                }
+            }
+            if (_rainbowRouteStarMaterials != null)
+            {
+                foreach (var material in _rainbowRouteStarMaterials)
+                {
+                    if (material != null) Destroy(material);
+                }
+            }
+            if (_rainbowRouteStarMesh != null) Destroy(_rainbowRouteStarMesh);
         }
 
         private void HandleLevelCompleted()
@@ -106,6 +143,391 @@ namespace SpaceAndCrafts.Gameplay
             CleanupSignal();
             StopAllCoroutines();
             StartCoroutine(RevealRoutine());
+        }
+
+        private void ApplyAwakeAppearance()
+        {
+            if (dormantGatewayRenderers == null)
+            {
+                return;
+            }
+
+            foreach (var gatewayRenderer in dormantGatewayRenderers)
+            {
+                if (gatewayRenderer == null)
+                {
+                    continue;
+                }
+
+                var mat = gatewayRenderer.material;
+                var color = mat.HasProperty("_BaseColor") ? mat.GetColor("_BaseColor") : mat.color;
+                color *= awakeMultiply;
+                color.a = 1f;
+                if (mat.HasProperty("_BaseColor"))
+                {
+                    mat.SetColor("_BaseColor", color);
+                }
+                mat.color = color;
+            }
+        }
+
+        private static readonly Color[] RainbowRouteColors =
+        {
+            new Color(1f, 0.28f, 0.34f, 0.9f),
+            new Color(1f, 0.58f, 0.22f, 0.9f),
+            new Color(1f, 0.9f, 0.3f, 0.9f),
+            new Color(0.35f, 0.9f, 0.48f, 0.9f),
+            new Color(0.24f, 0.78f, 1f, 0.9f),
+            new Color(0.43f, 0.5f, 1f, 0.9f),
+            new Color(0.78f, 0.42f, 1f, 0.9f),
+        };
+        private readonly System.Collections.Generic.List<LineRenderer> _rainbowRouteRails =
+            new System.Collections.Generic.List<LineRenderer>(63);
+        private readonly System.Collections.Generic.List<string> _awakenedRouteWorldIds =
+            new System.Collections.Generic.List<string>(9);
+        private Material[] _rainbowRouteRailMaterials;
+        private Transform _rainbowRouteRoot;
+        private Mesh _rainbowRouteStarMesh;
+        private Material[] _rainbowRouteStarMaterials;
+
+        public System.Collections.Generic.IReadOnlyList<string> AwakenedRouteWorldIdsForDiagnostics
+            => _awakenedRouteWorldIds;
+
+        public int AwakenedRouteRailCountForDiagnostics => _rainbowRouteRails.Count;
+
+        public bool AwakenedRouteVisualsActiveForDiagnostics
+        {
+            get
+            {
+                if (_rainbowRouteRoot == null || !_rainbowRouteRoot.gameObject.activeInHierarchy
+                    || _rainbowRouteRails.Count != _awakenedRouteWorldIds.Count * RainbowRouteColors.Length)
+                {
+                    return false;
+                }
+
+                for (var i = 0; i < _rainbowRouteRails.Count; i++)
+                {
+                    if (_rainbowRouteRails[i] == null || !_rainbowRouteRails[i].enabled)
+                    {
+                        return false;
+                    }
+                }
+
+                return _awakenedRouteWorldIds.Count > 0;
+            }
+        }
+
+        /// <summary>
+        /// Draws one non-colliding rainbow lane for each catalog destination from the
+        /// three existing distant gates. An opened road is a hub/world connection;
+        /// the world selector still gates entry until that destination is playable.
+        /// </summary>
+        private void EnsureAwakenedRainbowRoutes(bool instant)
+        {
+            if (_rainbowRouteRoot != null)
+            {
+                SetRainbowRouteAlpha(instant ? 0.9f : 0f);
+                return;
+            }
+
+            if (worldCatalog == null || worldCatalog.worlds == null)
+            {
+                Debug.LogWarning("[Space & Crafts] Awakened rainbow routes skipped: the WorldCatalog is not assigned or has no world list.");
+                return;
+            }
+
+            var destinations = new System.Collections.Generic.List<WorldDefinition>();
+            _awakenedRouteWorldIds.Clear();
+            for (var worldIndex = 2; worldIndex <= worldCatalog.worlds.Count + 1; worldIndex++)
+            {
+                var destination = worldCatalog.GetByIndex(worldIndex);
+                if (destination != null) destinations.Add(destination);
+            }
+            if (destinations.Count == 0)
+            {
+                Debug.LogWarning("[Space & Crafts] Awakened rainbow routes skipped: the WorldCatalog has no destination worlds beyond Rainbow Kingdom.");
+                return;
+            }
+
+            // Validate all three source gates before allocating route objects or
+            // materials. A partial reveal could mislabel lanes and leak resources.
+            var gatewayBounds = new Bounds[3];
+            for (var gatewayIndex = 0; gatewayIndex < gatewayBounds.Length; gatewayIndex++)
+            {
+                if (TryGetDistantGatewayBounds(gatewayIndex, out gatewayBounds[gatewayIndex])) continue;
+                Debug.LogWarning($"[Space & Crafts] Awakened rainbow routes skipped: distant gateway {gatewayIndex} has no active or serialized renderer bounds.");
+                return;
+            }
+
+            var shader = Shader.Find("Universal Render Pipeline/Unlit")
+                ?? Shader.Find("Unlit/Color") ?? Shader.Find("Sprites/Default");
+            if (shader == null)
+            {
+                Debug.LogWarning("[Space & Crafts] Awakened rainbow routes skipped: no unlit shader is available.");
+                return;
+            }
+
+            var routeObject = new GameObject("ART_AwakenedRainbowRoutes");
+            routeObject.transform.SetParent(transform, false);
+            _rainbowRouteRoot = routeObject.transform;
+
+            // Share the seven color materials across every destination route. Each
+            // LineRenderer retains its own vertex colors, so the completion fade
+            // stays independent while avoiding 63 duplicate material instances.
+            _rainbowRouteRailMaterials = new Material[RainbowRouteColors.Length];
+            for (var band = 0; band < RainbowRouteColors.Length; band++)
+            {
+                var color = RainbowRouteColors[band];
+                var material = new Material(shader) { name = $"Mat_AwakenedRainbowRoute_{band}" };
+                if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", color);
+                else material.color = color;
+                if (material.HasProperty("_Color")) material.SetColor("_Color", color);
+                if (material.HasProperty("_Surface"))
+                {
+                    material.SetFloat("_Surface", 1f);
+                    material.SetFloat("_Blend", 0f);
+                    material.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                    material.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                    material.SetInt("_ZWrite", 0);
+                    material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                    material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+                }
+                if (material.HasProperty("_EmissionColor"))
+                {
+                    material.EnableKeyword("_EMISSION");
+                    material.SetColor("_EmissionColor", new Color(color.r, color.g, color.b, 1f) * 0.5f);
+                }
+                _rainbowRouteRailMaterials[band] = material;
+            }
+
+            var playerObject = GameObject.FindGameObjectWithTag("Player");
+            var routeOrigin = playerObject != null ? playerObject.transform.position : Vector3.zero;
+            var madeRoutes = 0;
+            const int samples = 32;
+            for (var routeIndex = 0; routeIndex < destinations.Count; routeIndex++)
+            {
+                var destination = destinations[routeIndex];
+                var routeGroup = routeIndex / 3;
+                var branchIndex = routeIndex % 3;
+                // The authored gate order is West, East, North. Send each gate's
+                // three roads into its own left/center/right sector so the lanes
+                // spread across the sky instead of crossing over one another.
+                var gatewayIndex = routeGroup == 1 ? 2 : routeGroup == 2 ? 1 : 0;
+                var sectorAngle = routeGroup == 0 ? -25f : routeGroup == 1 ? 0f : 25f;
+                var bounds = gatewayBounds[gatewayIndex];
+
+                var forward = bounds.center - routeOrigin;
+                forward.y = 0f;
+                if (forward.sqrMagnitude < 0.01f) forward = Vector3.forward;
+                forward.Normalize();
+                forward = Quaternion.AngleAxis(sectorAngle + (branchIndex - 1) * 8f, Vector3.up) * forward;
+                var right = Vector3.Cross(Vector3.up, forward).normalized;
+                var start = bounds.center + Vector3.up * (bounds.extents.y * 0.52f);
+                var end = start + forward * (190f + branchIndex * 32f + gatewayIndex * 12f)
+                    + Vector3.up * (70f + branchIndex * 26f + gatewayIndex * 10f);
+
+                for (var band = 0; band < RainbowRouteColors.Length; band++)
+                {
+                    var lineObject = new GameObject($"ART_RainbowRoute_World{destination.worldIndex:00}_{destination.worldId}_{band}");
+                    lineObject.transform.SetParent(_rainbowRouteRoot, true);
+                    var line = lineObject.AddComponent<LineRenderer>();
+                    line.useWorldSpace = true;
+                    line.positionCount = samples;
+                    // The route starts close together at the gateway arches and
+                    // separates into a broad, readable band as it climbs away.
+                    line.startWidth = 0.65f;
+                    line.endWidth = 0.58f;
+                    line.numCornerVertices = 4;
+                    line.numCapVertices = 3;
+                    line.alignment = LineAlignment.View;
+                    line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    line.receiveShadows = false;
+                    line.motionVectorGenerationMode = UnityEngine.MotionVectorGenerationMode.ForceNoMotion;
+
+                    var color = RainbowRouteColors[band];
+                    line.sharedMaterial = _rainbowRouteRailMaterials[band];
+                    line.startColor = color;
+                    line.endColor = color;
+                    _rainbowRouteRails.Add(line);
+
+                    var lateral = (band - (RainbowRouteColors.Length - 1) * 0.5f) * 0.65f;
+                    for (var sample = 0; sample < samples; sample++)
+                    {
+                        var t = sample / (float)(samples - 1);
+                        var eased = Mathf.SmoothStep(0f, 1f, t);
+                        var point = Vector3.Lerp(start, end, eased);
+                        point += right * lateral;
+                        point += Vector3.up * (Mathf.Sin(t * Mathf.PI) * 11f);
+                        line.SetPosition(sample, point);
+                    }
+                }
+
+                madeRoutes++;
+                if (!string.IsNullOrWhiteSpace(destination.worldId))
+                {
+                    _awakenedRouteWorldIds.Add(destination.worldId);
+                }
+            }
+
+            BuildRouteStars();
+            SetRainbowRouteAlpha(instant ? 0.9f : 0f);
+            var playableDestinations = 0;
+            foreach (var destination in destinations)
+            {
+                if (destination != null && destination.systemsPlayable) playableDestinations++;
+            }
+            Debug.Log($"[Space & Crafts] Opened {madeRoutes} non-colliding rainbow routes from the three hub gates, mapped to {playableDestinations}/{destinations.Count} playable destination kingdoms; rails={_rainbowRouteRails.Count}, sharedRailMaterials={_rainbowRouteRailMaterials.Length}, starMaterials={(_rainbowRouteStarMaterials != null ? _rainbowRouteStarMaterials.Length : 0)}.");
+        }
+
+        private bool TryGetDistantGatewayBounds(int gatewayIndex, out Bounds bounds)
+        {
+            var gateway = GameObject.Find($"ART_DistantMeshyGateway_{gatewayIndex}");
+            var found = false;
+            bounds = default;
+            if (gateway != null)
+            {
+                foreach (var renderer in gateway.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (renderer == null || !renderer.enabled || !renderer.gameObject.activeInHierarchy) continue;
+                    if (!found)
+                    {
+                        bounds = renderer.bounds;
+                        found = true;
+                    }
+                    else bounds.Encapsulate(renderer.bounds);
+                }
+            }
+
+            if (!found && dormantGatewayRenderers != null && gatewayIndex < dormantGatewayRenderers.Length
+                && dormantGatewayRenderers[gatewayIndex] != null)
+            {
+                // The graybox generator serializes one renderer per dormant gate;
+                // use those anchors when commissioned runtime copies are absent.
+                bounds = dormantGatewayRenderers[gatewayIndex].bounds;
+                found = true;
+            }
+
+            return found;
+        }
+
+        private void SetRainbowRouteAlpha(float alpha)
+        {
+            foreach (var rail in _rainbowRouteRails)
+            {
+                if (rail == null) continue;
+                var color = rail.startColor;
+                color.a = alpha;
+                rail.startColor = color;
+                rail.endColor = color;
+            }
+            if (_rainbowRouteStarMaterials == null) return;
+            foreach (var material in _rainbowRouteStarMaterials)
+            {
+                if (material == null) continue;
+                var color = material.HasProperty("_BaseColor") ? material.GetColor("_BaseColor") : material.color;
+                color.a = alpha;
+                if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", color);
+                material.color = color;
+            }
+        }
+
+        private void BuildRouteStars()
+        {
+            var routeCount = _rainbowRouteRails.Count / RainbowRouteColors.Length;
+            if (_rainbowRouteRoot == null || routeCount == 0) return;
+            const int starsPerRoute = 6;
+            var vertices = new System.Collections.Generic.List<Vector3>(routeCount * starsPerRoute * 9);
+            var submeshTriangles = new[]
+            {
+                new System.Collections.Generic.List<int>(routeCount * starsPerRoute * 24),
+                new System.Collections.Generic.List<int>(routeCount * starsPerRoute * 24),
+                new System.Collections.Generic.List<int>(routeCount * starsPerRoute * 24),
+            };
+            for (var route = 0; route < routeCount; route++)
+            {
+                var centerRail = _rainbowRouteRails[route * RainbowRouteColors.Length + 3];
+                for (var star = 0; star < starsPerRoute; star++)
+                {
+                    var t = star / (float)(starsPerRoute - 1);
+                    var sample = Mathf.RoundToInt(t * (centerRail.positionCount - 1));
+                    var world = centerRail.GetPosition(sample);
+                    world += Vector3.right * (((route * 7 + star * 3) % 5 - 2) * 0.48f);
+                    world += Vector3.up * (((star + route) % 3 - 1) * 0.38f);
+                    var center = _rainbowRouteRoot.InverseTransformPoint(world);
+                    var radius = star == starsPerRoute - 1
+                        ? 2.15f
+                        : Mathf.Lerp(0.42f, 0.76f, star / (float)(starsPerRoute - 1));
+                    var firstVertex = vertices.Count;
+                    vertices.Add(center);
+                    for (var point = 0; point < 8; point++)
+                    {
+                        var angle = point * (Mathf.PI / 4f) - Mathf.PI * 0.5f;
+                        var pointRadius = (point % 2 == 0 ? 1f : 0.18f) * radius;
+                        vertices.Add(center + new Vector3(Mathf.Cos(angle) * pointRadius,
+                            Mathf.Sin(angle) * pointRadius, 0f));
+                    }
+                    var materialIndex = (route + star) % submeshTriangles.Length;
+                    for (var point = 0; point < 8; point++)
+                    {
+                        submeshTriangles[materialIndex].Add(firstVertex);
+                        submeshTriangles[materialIndex].Add(firstVertex + 1 + point);
+                        submeshTriangles[materialIndex].Add(firstVertex + 1 + ((point + 1) % 8));
+                    }
+                }
+            }
+
+            _rainbowRouteStarMesh = new Mesh { name = "Mesh_AwakenedRainbowRouteStars" };
+            _rainbowRouteStarMesh.SetVertices(vertices);
+            _rainbowRouteStarMesh.subMeshCount = submeshTriangles.Length;
+            for (var i = 0; i < submeshTriangles.Length; i++)
+                _rainbowRouteStarMesh.SetTriangles(submeshTriangles[i], i, false);
+            _rainbowRouteStarMesh.RecalculateBounds();
+
+            var starObject = new GameObject("ART_RainbowRouteStarfield");
+            starObject.transform.SetParent(_rainbowRouteRoot, false);
+            starObject.AddComponent<MeshFilter>().sharedMesh = _rainbowRouteStarMesh;
+            var renderer = starObject.AddComponent<MeshRenderer>();
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            renderer.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+            renderer.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+
+            var shader = Shader.Find("Universal Render Pipeline/Unlit")
+                ?? Shader.Find("Unlit/Color") ?? Shader.Find("Sprites/Default");
+            if (shader == null) return;
+            var starColors = new[]
+            {
+                new Color(0.96f, 0.99f, 1f, 0.9f),
+                new Color(0.55f, 0.9f, 1f, 0.9f),
+                new Color(1f, 0.82f, 0.68f, 0.9f),
+            };
+            _rainbowRouteStarMaterials = new Material[starColors.Length];
+            for (var i = 0; i < starColors.Length; i++)
+            {
+                var color = starColors[i];
+                var material = new Material(shader) { name = $"Mat_RainbowRouteStar_{i}" };
+                if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", color);
+                else material.color = color;
+                if (material.HasProperty("_Color")) material.SetColor("_Color", color);
+                if (material.HasProperty("_Surface"))
+                {
+                    material.SetFloat("_Surface", 1f);
+                    material.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                    material.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                    material.SetInt("_ZWrite", 0);
+                    material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                    material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+                }
+                if (material.HasProperty("_EmissionColor"))
+                {
+                    material.EnableKeyword("_EMISSION");
+                    material.SetColor("_EmissionColor", new Color(color.r, color.g, color.b, 1f) * 0.85f);
+                }
+                _rainbowRouteStarMaterials[i] = material;
+            if (material.HasProperty("_Cull")) material.SetFloat("_Cull", 0f);
+            }
+            renderer.sharedMaterials = _rainbowRouteStarMaterials;
+            Debug.Log($"[Space & Crafts] Added {routeCount * starsPerRoute} distant star glints across {routeCount} awakened rainbow routes.");
         }
 
         private System.Collections.IEnumerator RevealRoutine()
@@ -119,6 +541,7 @@ namespace SpaceAndCrafts.Gameplay
                 "Rattle: “I was afraid the road would break. You found another way.”",
                 2.8f);
 
+            EnsureAwakenedRainbowRoutes(instant: false);
             var start = new Color[dormantGatewayRenderers.Length];
             var end = new Color[dormantGatewayRenderers.Length];
             for (var i = 0; i < dormantGatewayRenderers.Length; i++)
@@ -160,8 +583,12 @@ namespace SpaceAndCrafts.Gameplay
                     mat.color = c;
                 }
 
+                SetRainbowRouteAlpha(t * 0.9f);
+
                 yield return null;
             }
+
+            SetRainbowRouteAlpha(0.9f);
 
             // Let Rattle's concession finish before Vesper's promised reply replaces
             // the single shared toast, making the repair resolution legible as a beat.
@@ -415,7 +842,7 @@ namespace SpaceAndCrafts.Gameplay
             var source = chime.AddComponent<AudioSource>();
             source.playOnAwake = false;
             source.spatialBlend = 0.35f;
-            source.volume = 0.48f;
+            source.volume = 0.48f * AudioPreferences.EffectiveSfxGain;
             source.minDistance = 8f;
             source.maxDistance = 110f;
             source.rolloffMode = AudioRolloffMode.Logarithmic;

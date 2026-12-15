@@ -3,8 +3,9 @@ using UnityEngine;
 namespace SpaceAndCrafts.Player
 {
     /// <summary>
-    /// Occasionally plays a single grounded personality gesture while Meshy Splat is idle.
-    /// Gestures are short one-shot clips and never change the character's scale or gameplay root.
+    /// Adds an occasional grounded personality gesture only after a long neutral pause.
+    /// Splat stays in locomotion idle during ordinary movement and early exploration.
+    /// Gestures never change the character's scale or gameplay root.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class SplatMeshyIdlePersonalityDriver : MonoBehaviour
@@ -15,9 +16,12 @@ namespace SpaceAndCrafts.Player
 
         [SerializeField] private Animator animator;
         [SerializeField] private SplatMotor motor;
-        [SerializeField, Min(1f)] private float firstGestureDelay = 2.8f;
-        [SerializeField, Min(2f)] private float minimumIdleInterval = 6f;
-        [SerializeField, Min(2f)] private float maximumIdleInterval = 10f;
+        [Tooltip("Neutral grounded idle time before the first playful gesture.")]
+        [SerializeField, Min(1f)] private float firstGestureDelay = 90f;
+        [Tooltip("Minimum time between playful gestures after movement or the first gesture.")]
+        [SerializeField, Min(2f)] private float minimumIdleInterval = 75f;
+        [Tooltip("Maximum time between playful gestures after movement or the first gesture.")]
+        [SerializeField, Min(2f)] private float maximumIdleInterval = 95f;
 
         private float _idleTime;
         private float _nextGestureAt;

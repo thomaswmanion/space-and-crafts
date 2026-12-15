@@ -11,11 +11,11 @@ namespace SpaceAndCrafts.Player
         private static readonly ProfilerMarker LateUpdateMarker = new ProfilerMarker("PlayerLandingShadow.LateUpdate");
         private const int Segments = 32;
         private const float MaximumProjectionDistance = 60f;
-        private static readonly Color ShadowTint = new(0.035f, 0.055f, 0.09f, 1f);
+        private static readonly Color ShadowTint = new(0.04f, 0.03f, 0.08f, 1f);
 
-        [SerializeField, Min(0.05f)] private float groundRadius = 0.42f;
+        [SerializeField, Min(0.05f)] private float groundRadius = 0.58f;
         [SerializeField, Min(0.1f)] private float maximumVisibleHeight = 18f;
-        [SerializeField, Range(0f, 1f)] private float maximumOpacity = 0.42f;
+        [SerializeField, Range(0f, 1f)] private float maximumOpacity = 0.62f;
 
         private SplatMotor _motor;
         private Transform _shadowTransform;
@@ -89,10 +89,10 @@ namespace SpaceAndCrafts.Player
             var height01 = Mathf.Clamp01(height / maximumVisibleHeight);
             var size = groundRadius * Mathf.Lerp(1f, 1.7f, height01);
             _shadowTransform.localScale = new Vector3(size * 1.25f, 1f, size);
-            var opacity = maximumOpacity * (1f - height01 * 0.72f);
+            var opacity = maximumOpacity * (1f - height01 * 0.68f);
             if (_motor.IsGrounded)
             {
-                opacity *= 0.8f;
+                opacity *= 0.92f;
             }
 
             _material.color = new Color(ShadowTint.r, ShadowTint.g, ShadowTint.b, opacity);
@@ -143,24 +143,47 @@ namespace SpaceAndCrafts.Player
 
         private static Mesh BuildSoftDisc()
         {
+            // Two-ring radial falloff disc: rich soft core (r=0..0.44) feathering
+            // smoothly to transparent at r=1.0 so Splat's Mario-style contact shadow
+            // stays unmistakable even on bright sunlit flagstones and meadow grass.
+            const float innerRatio = 0.44f;
+            const float innerAlpha = 0.88f;
             var mesh = new Mesh { name = "Splat Soft Landing Shadow" };
-            var vertices = new Vector3[Segments + 2];
+            var ringVertCount = Segments + 1;
+            var vertices = new Vector3[1 + ringVertCount * 2];
             var colors = new Color[vertices.Length];
-            var triangles = new int[Segments * 3];
+            var triangles = new int[Segments * 9];
+
             vertices[0] = Vector3.zero;
             colors[0] = Color.white;
+
             for (var i = 0; i <= Segments; i++)
             {
                 var angle = i * Mathf.PI * 2f / Segments;
-                vertices[i + 1] = new Vector3(Mathf.Cos(angle) * 0.5f, 0f,
-                    Mathf.Sin(angle) * 0.5f);
-                colors[i + 1] = new Color(1f, 1f, 1f, 0f);
+                var cos = Mathf.Cos(angle) * 0.5f;
+                var sin = Mathf.Sin(angle) * 0.5f;
+
+                var innerIdx = 1 + i;
+                var outerIdx = 1 + ringVertCount + i;
+                vertices[innerIdx] = new Vector3(cos * innerRatio, 0f, sin * innerRatio);
+                colors[innerIdx] = new Color(1f, 1f, 1f, innerAlpha);
+                vertices[outerIdx] = new Vector3(cos, 0f, sin);
+                colors[outerIdx] = new Color(1f, 1f, 1f, 0f);
+
                 if (i < Segments)
                 {
-                    var triangle = i * 3;
-                    triangles[triangle] = 0;
-                    triangles[triangle + 1] = i + 2;
-                    triangles[triangle + 2] = i + 1;
+                    var t = i * 9;
+                    // Center fan
+                    triangles[t] = 0;
+                    triangles[t + 1] = innerIdx + 1;
+                    triangles[t + 2] = innerIdx;
+                    // Outer feather quad
+                    triangles[t + 3] = innerIdx;
+                    triangles[t + 4] = innerIdx + 1;
+                    triangles[t + 5] = outerIdx;
+                    triangles[t + 6] = innerIdx + 1;
+                    triangles[t + 7] = outerIdx + 1;
+                    triangles[t + 8] = outerIdx;
                 }
             }
 

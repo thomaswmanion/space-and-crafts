@@ -1,10 +1,10 @@
 # Splat character production brief
 
-![User-approved Splat concept](../../Assets/SpaceAndCrafts/Art/Characters/Splat/Splat_ApprovedCapEyePortrait.png)
+![User-approved Splat concept](../../Assets/SpaceAndCrafts/Resources/Characters/SplatApprovedConceptCapEye.png)
 
 ## Approved hero design — source of truth (2026-11-01)
 
-The current approved Splat image is `Assets/SpaceAndCrafts/Art/Characters/Splat/Splat_ApprovedCapEyePortrait.png`. Follow that image for new art and stop using the earlier purple-body/antenna/mapmaker-satchel studies as visual targets. Splat is a cute, youthful alien with one continuous, smooth white ball-shaped head and body, purple mitten-like hands and feet that join the body cleanly, a jaunty backwards purple cap, tall deep-violet single-color eyes with one small white catchlight each, simple purple brows, and a small black smile. Keep the face readable and friendly. No colored face patch, blush marks, antenna, backpack, layered teal eye color, or prominent eye-white crescents.
+The current approved Splat image is `Assets/SpaceAndCrafts/Resources/Characters/SplatApprovedConceptCapEye.png`. Follow that image for new art and stop using the earlier purple-body/antenna/mapmaker-satchel studies as visual targets. Splat is a cute, youthful alien with one continuous, smooth white ball-shaped head and body, purple mitten-like hands and feet that join the body cleanly, a jaunty backwards purple cap, tall deep-violet single-color eyes with one small white catchlight each, simple purple brows, and a small black smile. Keep the face readable and friendly. No colored face patch, blush marks, antenna, backpack, layered teal eye color, or prominent eye-white crescents.
 
 The approved design is now installed as a compatible skinned visual beneath the active `Splat_TEMP` player root in the saved prefab and World 1 Arrival scene. The existing physics/collision root is retained, while marker-aware repair keeps the Meshy rig and preserves Organic as a rollback visual. This establishes saved production wiring, but not a verified in-game result: no gameplay-camera capture or human play confirms the appearance, animation, or contact yet.
 

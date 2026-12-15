@@ -107,15 +107,16 @@ namespace SpaceAndCrafts.Audio
 
         private void UpdateCore()
         {
-            _combatIntensity = Mathf.MoveTowards(_combatIntensity, _combatTarget, Time.deltaTime * 1.4f);
+            _combatIntensity = Mathf.MoveTowards(_combatIntensity, _combatTarget, Time.unscaledDeltaTime * 1.4f);
+            var gain = AudioPreferences.EffectiveMusicGain;
             if (_source != null)
             {
-                _source.volume = Mathf.Lerp(volume, volume * 0.72f, _combatIntensity);
+                _source.volume = Mathf.Lerp(volume, volume * 0.68f, _combatIntensity) * gain;
             }
 
             if (_combat != null)
             {
-                _combat.volume = volume * 0.9f * _combatIntensity;
+                _combat.volume = volume * 0.95f * _combatIntensity * gain;
             }
         }
 
@@ -138,7 +139,7 @@ namespace SpaceAndCrafts.Audio
             var stinger = Resources.Load<AudioClip>("Audio/Music/BGM_Stinger_Complete");
             if (stinger != null && _source != null)
             {
-                _source.PlayOneShot(stinger, 0.7f);
+                _source.PlayOneShot(stinger, 0.78f);
             }
         }
 
@@ -147,7 +148,7 @@ namespace SpaceAndCrafts.Audio
             var stinger = Resources.Load<AudioClip>("Audio/Music/BGM_Stinger_Craft");
             if (stinger != null && _source != null)
             {
-                _source.PlayOneShot(stinger, 0.55f);
+                _source.PlayOneShot(stinger, 0.62f);
             }
         }
 

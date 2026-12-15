@@ -1,9 +1,11 @@
+using SpaceAndCrafts.VFX;
 using UnityEngine;
 
 namespace SpaceAndCrafts.Art
 {
     /// <summary>
-    /// TEMP craft spark pops (organic SoftBlob shards). Replace with authored VFX later.
+    /// Craft spark pops & pickup sparkle arcs. Routes bursts through the pooled
+    /// CraftVfxPool ParticleSystem while preserving pickup arc diagnostics.
     /// </summary>
     public static class TempCraftSparkBurst
     {
@@ -14,6 +16,21 @@ namespace SpaceAndCrafts.Art
 
         public static void Spawn(Vector3 worldPosition, int count = 10, float lifetime = 0.45f)
         {
+            if (Application.isPlaying)
+            {
+                var pool = CraftVfxPool.Ensure();
+                if (pool != null)
+                {
+                    pool.EmitCraftSparks(worldPosition, Mathf.Clamp(count, 6, 28), null, 3.8f);
+                    if (count >= 14)
+                    {
+                        pool.EmitConfettiBurst(worldPosition, Mathf.Min(32, count + 8), 5.0f);
+                    }
+
+                    return;
+                }
+            }
+
             var root = new GameObject("TEMP_ART_CraftSparks");
             root.transform.position = worldPosition;
             var driver = root.AddComponent<TempCraftSparkDriver>();
@@ -25,6 +42,11 @@ namespace SpaceAndCrafts.Art
             if (target == null)
             {
                 return;
+            }
+
+            if (Application.isPlaying)
+            {
+                CraftVfxPool.Ensure()?.EmitCraftSparks(worldPosition, 10, null, 3.2f);
             }
 
             if (_pickupStarMesh == null)

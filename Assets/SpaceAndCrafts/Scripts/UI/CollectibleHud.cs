@@ -22,6 +22,8 @@ namespace SpaceAndCrafts.UI
         private Image _panel;
         private Text _summary;
         private float _flashUntil;
+        private int _lastLayoutWidth = -1;
+        private int _lastLayoutHeight = -1;
 
         private static readonly Color PanelColor = new(1f, 1f, 1f, 0.88f);
 
@@ -99,7 +101,7 @@ namespace SpaceAndCrafts.UI
                 return;
             }
 
-            var canvas = RuntimeUiFactory.EnsureOverlayCanvas("UI_CollectibleHud", 82);
+            var canvas = RuntimeUiFactory.EnsureGameplayHudCanvas("UI_CollectibleHud", 82);
             _root = RuntimeUiFactory.Panel(
                 canvas.transform,
                 "CollectibleRibbon",
@@ -108,6 +110,7 @@ namespace SpaceAndCrafts.UI
                 Vector2.zero,
                 Vector2.zero,
                 PanelColor);
+            ApplyResponsiveLayout();
             _panel = _root.GetComponent<Image>();
             RuntimeUiFactory.ApplyNordicHudFrame(_panel, 0.95f);
             _panel.raycastTarget = false;
@@ -172,14 +175,17 @@ namespace SpaceAndCrafts.UI
             {
                 var minX = i / (float)slotCount;
                 var maxX = (i + 1) / (float)slotCount;
-                var slot = RuntimeUiFactory.Panel(
+                var slot = RuntimeUiFactory.RoundedCard(
                     _itemsRoot,
                     $"CollectibleSlot_{i}",
                     new Vector2(minX, 0f),
                     new Vector2(maxX, 1f),
-                    new Vector2(2f, 1f),
-                    new Vector2(-2f, -1f),
-                    new Color(0.16f, 0.2f, 0.33f, 0.76f));
+                    new Color(0.16f, 0.20f, 0.36f, 0.86f),
+                    new Color(1f, 0.86f, 0.46f, 0.42f),
+                    addShadow: false,
+                    pill: true);
+                slot.offsetMin = new Vector2(3f, 2f);
+                slot.offsetMax = new Vector2(-3f, -2f);
                 slot.GetComponent<Image>().raycastTarget = false;
 
                 var marker = RuntimeUiFactory.Panel(
@@ -203,9 +209,7 @@ namespace SpaceAndCrafts.UI
                     TextAnchor.MiddleLeft,
                     false);
                 RuntimeUiFactory.Stretch(label.rectTransform, 42f, 0f, 5f, 0f);
-                label.resizeTextForBestFit = true;
-                label.resizeTextMinSize = 11;
-                label.resizeTextMaxSize = 14;
+                RuntimeUiFactory.SetBestFit(label, 11, 14);
             }
         }
 
@@ -221,6 +225,11 @@ namespace SpaceAndCrafts.UI
 
         private void Update()
         {
+            if (_root != null && (Screen.width != _lastLayoutWidth || Screen.height != _lastLayoutHeight))
+            {
+                ApplyResponsiveLayout();
+            }
+
             if (_panel == null)
             {
                 return;
@@ -229,6 +238,20 @@ namespace SpaceAndCrafts.UI
             var remaining = _flashUntil - Time.unscaledTime;
             var pulse = remaining > 0f ? Mathf.Sin((0.75f - remaining) * 18f) * 0.5f + 0.5f : 0f;
             _panel.color = Color.Lerp(PanelColor, new Color(0.82f, 0.93f, 1f, 0.96f), pulse * 0.48f);
+        }
+
+        private void ApplyResponsiveLayout()
+        {
+            _lastLayoutWidth = Screen.width;
+            _lastLayoutHeight = Screen.height;
+            if (_root == null)
+            {
+                return;
+            }
+
+            var portrait = Screen.height > Screen.width * 1.15f;
+            _root.anchorMin = portrait ? new Vector2(0.08f, 0.52f) : new Vector2(0.69f, 0.20f);
+            _root.anchorMax = portrait ? new Vector2(0.92f, 0.59f) : new Vector2(0.98f, 0.275f);
         }
     }
 }

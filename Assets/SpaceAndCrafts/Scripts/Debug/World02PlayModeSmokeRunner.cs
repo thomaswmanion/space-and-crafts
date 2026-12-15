@@ -181,6 +181,9 @@ namespace SpaceAndCrafts.DebugTools
 
             if (teachPad != null)
             {
+                var spooler = FindAnyObjectByType<VineSpooler>(FindObjectsInactive.Include);
+                var activationsBefore = teachPad.ActivationCountForDiagnostics;
+                var latchesBefore = spooler != null ? spooler.LatchCountForDiagnostics : 0;
                 var before = motor.transform.position;
                 Teleport(motor, teachPad.transform.position + Vector3.up * 0.4f);
                 Physics.SyncTransforms();
@@ -190,8 +193,50 @@ namespace SpaceAndCrafts.DebugTools
                     cc.Move(Vector3.down * 0.15f);
                 }
 
-                yield return new WaitForSeconds(0.35f);
-                Ok("Stepped InventionTeachPad");
+                var zipElapsed = 0f;
+                var peakY = motor.transform.position.y;
+                var minY = motor.transform.position.y;
+                var sawLatched = false;
+                var sawTetherOrPulse = false;
+                while (zipElapsed < 1.35f)
+                {
+                    zipElapsed += Time.deltaTime;
+                    if (spooler == null)
+                    {
+                        spooler = FindAnyObjectByType<VineSpooler>();
+                    }
+
+                    if (spooler != null)
+                    {
+                        sawLatched |= spooler.IsLatched || spooler.LatchCountForDiagnostics > latchesBefore;
+                        sawTetherOrPulse |= spooler.HasVisibleTetherForDiagnostics || spooler.HasVisiblePingRingForDiagnostics;
+                    }
+
+                    peakY = Mathf.Max(peakY, motor.transform.position.y);
+                    minY = Mathf.Min(minY, motor.transform.position.y);
+                    if (sawLatched && spooler != null && !spooler.IsLatched && zipElapsed >= 0.45f)
+                    {
+                        break;
+                    }
+
+                    yield return null;
+                }
+
+                var traveledFromPad = Vector3.Distance(teachPad.transform.position, motor.transform.position);
+                var anchors = FindObjectsByType<PinglineAnchor>(FindObjectsInactive.Exclude);
+                Debug.Log($"[World02Smoke] Pingline teach zip: activations={activationsBefore}->{teachPad.ActivationCountForDiagnostics}, latches={latchesBefore}->{(spooler != null ? spooler.LatchCountForDiagnostics : 0)}, sawLatched={sawLatched}, sawVfx={sawTetherOrPulse}, anchors={anchors.Length}, traveled={traveledFromPad:F2}m, yRange={minY:F2}..{peakY:F2}m.");
+                if (teachPad.ActivationCountForDiagnostics <= activationsBefore)
+                {
+                    Fail("InventionTeachPad did not activate when Splat stepped onto it");
+                }
+                else if (minY < -4.0f)
+                {
+                    Fail($"World02 Pingline zip dropped below safe cavern floor (minY={minY:F2}m)");
+                }
+                else
+                {
+                    Ok($"Stepped InventionTeachPad and verified Pingline Spooler zip (latched={sawLatched}, vfx={sawTetherOrPulse}, anchors={anchors.Length}, minY={minY:F2}m)");
+                }
                 _ = before;
             }
             else

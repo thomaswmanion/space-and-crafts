@@ -1,8 +1,10 @@
 using System.Collections;
 using SpaceAndCrafts.Art;
 using SpaceAndCrafts.Audio;
+using SpaceAndCrafts.Core;
 using SpaceAndCrafts.Player;
 using SpaceAndCrafts.UI;
+using SpaceAndCrafts.VFX;
 using UnityEngine;
 
 namespace SpaceAndCrafts.AI
@@ -10,7 +12,7 @@ namespace SpaceAndCrafts.AI
     /// <summary>
     /// Fourth combat archetype: hovers, telegraphs, spits a scrap blob projectile.
     /// </summary>
-    public sealed class ScrapSpitter : MonoBehaviour
+    public sealed class ScrapSpitter : MonoBehaviour, IWaterReactiveCraft
     {
         [SerializeField] private float noticeRadius = 7f;
         [SerializeField] private float fireCooldown = 1.8f;
@@ -18,9 +20,20 @@ namespace SpaceAndCrafts.AI
         [SerializeField] private float hoverAmp = 0.08f;
 
         private const float WindupRiseDuration = 0.52f;
-        private const float WindupDuration = 0.70f;
+        // Hold the fully readable charge before firing so a close-range player
+        // still gets an actionable dodge window even when projectile travel is
+        // too short to contribute meaningful reaction time.
+        private const float MinimumFullPoseHoldDuration = 0.60f;
+        private const float WindupDuration = WindupRiseDuration + MinimumFullPoseHoldDuration;
+        private const float AttackThreatCueDurationSeconds = WindupDuration + 0.18f;
         private const float InterruptedWindupRetryDelay = 0.25f;
         private const float InterruptedWindupRecoveryDuration = 0.22f;
+        private const float VisibilityCheckInterval = 0.1f;
+        private const float MinTelegraphViewportX = 0.06f;
+        private const float MaxTelegraphViewportX = 0.94f;
+        private const float MinTelegraphViewportY = 0.14f;
+        private const float MaxTelegraphViewportY = 0.92f;
+        private readonly RaycastHit[] _visibilityHitBuffer = new RaycastHit[24];
 
         private Transform _splat;
         private float _nextFire;
@@ -41,9 +54,16 @@ namespace SpaceAndCrafts.AI
         private float _lastFireTime = -1f;
         private float _interruptedWindupStartedAt = -1f;
         private float _interruptedWindupWeight;
+        private float _nextVisibilityCheckTime;
         private float _idlePhaseOffset;
+        private float _waterStaggerUntil = -1f;
+        private float _waterStaggerStartedAt = -1f;
+        private float _waterStaggerDuration;
+        private float _waterShotImmuneUntil = -1f;
+        private int _waterShotsReceived;
         private static readonly int MouthBaseColor = Shader.PropertyToID("_BaseColor");
         private static readonly int MouthColor = Shader.PropertyToID("_Color");
+        private static readonly int MouthEmissionColor = Shader.PropertyToID("_EmissionColor");
         private static Material _spitMaterial;
         private static Material _spitTrailMaterial;
 
@@ -51,6 +71,18 @@ namespace SpaceAndCrafts.AI
         public float RecoilWeight { get; private set; }
         public int FireCountForDiagnostics { get; private set; }
         public bool IsDefeatedForDiagnostics => _defeated;
+        public bool IsWaterStaggeredForDiagnostics => Time.time < _waterStaggerUntil;
+        public float WaterHitReactionWeight
+        {
+            get
+            {
+                if (_waterStaggerStartedAt < 0f || _waterStaggerDuration <= 0f) return 0f;
+                var elapsed = Mathf.Clamp01((Time.time - _waterStaggerStartedAt) / _waterStaggerDuration);
+                return 1f - Mathf.SmoothStep(0f, 1f, elapsed);
+            }
+        }
+        public float WaterShotImmunityRemainingForDiagnostics => Mathf.Max(0f, _waterShotImmuneUntil - Time.time);
+        public int WaterShotsReceivedForDiagnostics => _waterShotsReceived;
         public float LastFireTimeForDiagnostics => _lastFireTime;
         public float IdlePhaseOffsetForDiagnostics => _idlePhaseOffset;
 
@@ -60,8 +92,32 @@ namespace SpaceAndCrafts.AI
             transform.position = origin;
         }
 
+        public bool ReceiveWaterShot(Vector3 impactPoint, Vector3 shotDirection, float staggerSeconds)
+        {
+            if (_defeated || staggerSeconds <= 0f || Time.time < _waterShotImmuneUntil) return false;
+
+            var staggerDuration = Mathf.Clamp(staggerSeconds, 0.1f, 1.1f);
+            _waterStaggerStartedAt = Time.time;
+            _waterStaggerDuration = staggerDuration;
+            _waterStaggerUntil = Time.time + staggerDuration;
+            _waterShotImmuneUntil = Time.time + Mathf.Clamp(Mathf.Max(1f, staggerDuration + 0.1f), 1f, 1.2f);
+            if (_windupStartedAt >= 0f)
+            {
+                _interruptedWindupWeight = WindupWeight;
+                _interruptedWindupStartedAt = Time.time;
+                _windupStartedAt = -1f;
+            }
+            _nextFire = Mathf.Max(_nextFire, _waterStaggerUntil + InterruptedWindupRetryDelay);
+            var animator = GetComponentInChildren<CraftEnemyAnimator>(true);
+            if (animator != null)
+                animator.TriggerHitFlash(new Color(0.48f, 0.88f, 1f), 0.24f);
+            _waterShotsReceived++;
+            return true;
+        }
+
         private void Awake()
         {
+            KinematicTriggerBody.EnsureFor(GetComponent<Collider>());
             _origin = transform.position;
             _restScale = transform.localScale;
             _restRotation = transform.rotation;
@@ -104,7 +160,9 @@ namespace SpaceAndCrafts.AI
             var bob = Mathf.Sin(Time.time * 1.8f + _idlePhaseOffset) * hoverAmp;
             transform.position = _origin + Vector3.up * bob;
 
-            var inNotice = _splat != null
+            var playerInvisible = _splat != null && SplatAbilityController.IsPlayerInvisible(_splat);
+            var waterStaggered = IsWaterStaggeredForDiagnostics;
+            var inNotice = !playerInvisible && _splat != null
                 && (_splat.position - transform.position).sqrMagnitude < noticeRadius * noticeRadius;
             ReportAggro(inNotice);
             if (!inNotice)
@@ -119,12 +177,22 @@ namespace SpaceAndCrafts.AI
                     _nextFire = Mathf.Max(_nextFire, Time.time + InterruptedWindupRetryDelay);
                 }
             }
-            else if (_windupStartedAt < 0f && Time.time >= _nextFire)
+            else if (!waterStaggered && _windupStartedAt < 0f && Time.time >= _nextFire
+                && Time.time >= _nextVisibilityCheckTime)
             {
-                _windupStartedAt = Time.time;
-                _interruptedWindupStartedAt = -1f;
-                _interruptedWindupWeight = 0f;
-                TempSfxPlayer.PlayWarn();
+                _nextVisibilityCheckTime = Time.time + VisibilityCheckInterval;
+                if (IsSpitterVisibleToGameplayCamera())
+                {
+                    _windupStartedAt = Time.time;
+                    _interruptedWindupStartedAt = -1f;
+                    _interruptedWindupWeight = 0f;
+                    GameEvents.RaiseCombatThreatCue(new CombatThreatCue(
+                        CombatThreatSource.ScrapSpitter,
+                        "PENCIL POPPER  ·  SHOT CHARGING",
+                        AttackThreatCueDurationSeconds,
+                        85));
+                    TempSfxPlayer.PlayWarn("Scrap Spitter winds up!", 1.1f, CraftEnemyAudioFamily.Spitter);
+                }
             }
 
             // Reach the fully charged pose before the shot instead of
@@ -185,9 +253,9 @@ namespace SpaceAndCrafts.AI
                 var recoil = RecoilWeight;
                 var anticipation = WindupWeight;
                 // Keep the charged source legible without letting the fused bead
-                // cover the Spitter's eyes in the release pose. Return it to its
-                // authored size as the recoil resolves.
-                var cueScale = Mathf.Lerp(1f, 0.68f, anticipation);
+                // cover the Spitter's eyes. Retain most of its idle size while it
+                // brightens so the warning survives the gameplay camera distance.
+                var cueScale = Mathf.Lerp(1f, 0.84f, anticipation);
                 cueScale = Mathf.Lerp(cueScale, 0.82f, recoil);
                 _mouthGlow.localScale = Vector3.Lerp(_mouthGlow.localScale, _mouthRestScale * cueScale,
                     1f - Mathf.Exp(-14f * Time.deltaTime));
@@ -199,7 +267,7 @@ namespace SpaceAndCrafts.AI
                     1f - Mathf.Exp(-16f * Time.deltaTime));
                 if (_mouthRenderer != null && _mouthProperties != null)
                 {
-                    var chargedColor = Color.Lerp(_mouthRestColor, new Color(1f, 0.48f, 0.12f), anticipation * 0.8f);
+                    var chargedColor = Color.Lerp(_mouthRestColor, new Color(1f, 0.40f, 0.06f), anticipation);
                     // Keep the release flash in the projectile's warm craft-scrap
                     // palette. Pure white made the fused mouth bead read as a
                     // separate gray sphere instead of the hot source of the shot.
@@ -208,13 +276,92 @@ namespace SpaceAndCrafts.AI
                     _mouthRenderer.GetPropertyBlock(_mouthProperties);
                     _mouthProperties.SetColor(MouthBaseColor, firedColor);
                     _mouthProperties.SetColor(MouthColor, firedColor);
+                    if (_mouthRenderer.sharedMaterial.HasProperty(MouthEmissionColor))
+                    {
+                        // A soft pulse makes the firing source readable in a busy
+                        // scene without adding a permanent point light or changing
+                        // the Spitter's craft silhouette.
+                        var pulse = 0.8f + 0.2f * Mathf.Sin(Time.time * 10f);
+                        var warningEmission = new Color(1f, 0.28f, 0.025f) * (anticipation * pulse * 1.35f);
+                        _mouthProperties.SetColor(MouthEmissionColor,
+                            Color.Lerp(Color.black, warningEmission, anticipation));
+                    }
                     _mouthRenderer.SetPropertyBlock(_mouthProperties);
                 }
             }
 
-            if (inNotice && _splat != null && _windupStartedAt >= 0f
+            if (!waterStaggered && inNotice && _splat != null && _windupStartedAt >= 0f
                 && Time.time - _windupStartedAt >= WindupDuration)
                 Fire();
+        }
+
+        /// <summary>
+        /// Start a visible, fair telegraph. Once a windup begins it is allowed to
+        /// finish even if Splat turns away, so the attack cannot be cancelled by
+        /// simply looking elsewhere after the warning has played.
+        /// </summary>
+        private bool IsSpitterVisibleToGameplayCamera()
+        {
+            var gameplayCamera = Camera.main;
+            if (gameplayCamera == null)
+            {
+                return true;
+            }
+
+            var bodyCollider = GetComponent<Collider>();
+            var focusPoint = bodyCollider != null
+                ? bodyCollider.bounds.center
+                : transform.position + Vector3.up * 0.75f;
+            var viewportPoint = gameplayCamera.WorldToViewportPoint(focusPoint);
+            if (viewportPoint.z <= 0f
+                || viewportPoint.x < MinTelegraphViewportX
+                || viewportPoint.x > MaxTelegraphViewportX
+                || viewportPoint.y < MinTelegraphViewportY
+                || viewportPoint.y > MaxTelegraphViewportY)
+            {
+                return false;
+            }
+
+            var sight = focusPoint - gameplayCamera.transform.position;
+            var distance = sight.magnitude;
+            if (distance <= 0.01f)
+            {
+                return true;
+            }
+
+            if (bodyCollider == null)
+            {
+                return false;
+            }
+
+            var sightRay = new Ray(gameplayCamera.transform.position, sight / distance);
+            if (!bodyCollider.Raycast(sightRay, out var enemyHit, distance + 0.05f))
+            {
+                return false;
+            }
+
+            var hitCount = Physics.RaycastNonAlloc(
+                sightRay.origin,
+                sightRay.direction,
+                _visibilityHitBuffer,
+                Mathf.Max(0f, enemyHit.distance - 0.04f),
+                ~0,
+                QueryTriggerInteraction.Ignore);
+            for (var i = 0; i < hitCount; i++)
+            {
+                var collider = _visibilityHitBuffer[i].collider;
+                if (collider == null
+                    || collider.GetComponentInParent<SplatMotor>() != null
+                    || collider.transform == transform
+                    || collider.transform.IsChildOf(transform))
+                {
+                    continue;
+                }
+
+                return false;
+            }
+
+            return true;
         }
 
         private void Fire()
@@ -248,17 +395,14 @@ namespace SpaceAndCrafts.AI
             projectileBody.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
             var trail = blob.AddComponent<TrailRenderer>();
             trail.sharedMaterial = GetSpitTrailMaterial();
-            // Keep the streak subordinate to the spit itself. The previous
-            // 12 cm head-width made a close shot read as a solid orange beam
-            // instead of a small blob moving away from the mouth.
-            // Keep the streak short enough to read as a moving blob, but leave
-            // it visible for a few more frames so the launch direction connects
-            // visually to the Spitter's recoil instead of appearing as a bare
-            // object that simply materializes in flight.
-            trail.time = 0.095f;
-            trail.startWidth = 0.025f;
-            trail.endWidth = 0.001f;
-            trail.minVertexDistance = 0.025f;
+            // Keep a slim streak behind the handmade scrap blob: the previous
+            // 12 cm head-width read as a solid beam, while the 2.5 cm / 0.095 s
+            // streak was nearly invisible at gameplay distance. At 9 m/s this
+            // leaves a tapered ~2 m flight cue without hiding the projectile.
+            trail.time = 0.22f;
+            trail.startWidth = 0.055f;
+            trail.endWidth = 0.004f;
+            trail.minVertexDistance = 0.035f;
             trail.alignment = LineAlignment.View;
             trail.textureMode = LineTextureMode.Stretch;
             trail.colorGradient = CreateSpitTrailGradient();
@@ -344,9 +488,8 @@ namespace SpaceAndCrafts.AI
                 return null;
             }
 
-            // Keep the spit distinct from the overexposed sky and small enough
-            // to read as a projectile instead of a second enemy face.
-            var color = new Color(0.78f, 0.18f, 0.025f);
+            // Bright playful craft paint-glob color (vivid coral-magenta) so shots read clearly in sunlight.
+            var color = new Color(0.96f, 0.24f, 0.56f);
             _spitMaterial = new Material(shader) { name = "Mat_ScrapSpitProjectile" };
             if (_spitMaterial.HasProperty("_Metallic"))
             {
@@ -355,7 +498,7 @@ namespace SpaceAndCrafts.AI
 
             if (_spitMaterial.HasProperty("_Smoothness"))
             {
-                _spitMaterial.SetFloat("_Smoothness", 0.08f);
+                _spitMaterial.SetFloat("_Smoothness", 0.65f);
             }
 
             if (_spitMaterial.HasProperty(MouthBaseColor))
@@ -371,7 +514,7 @@ namespace SpaceAndCrafts.AI
             if (_spitMaterial.HasProperty("_EmissionColor"))
             {
                 _spitMaterial.EnableKeyword("_EMISSION");
-                _spitMaterial.SetColor("_EmissionColor", color * 0.025f);
+                _spitMaterial.SetColor("_EmissionColor", color * 0.45f);
             }
 
             return _spitMaterial;
@@ -390,11 +533,18 @@ namespace SpaceAndCrafts.AI
                 return;
             }
 
-            var descending = !motor.IsGrounded && other.bounds.center.y > transform.position.y + 0.25f;
-            if (descending || motor.PlanarVelocity.sqrMagnitude > 90f)
+            // A height-only check also classified upward jump contacts as a
+            // stomp. Require actual downward motion before rewarding a top hit.
+            var descending = !motor.IsGrounded && motor.VerticalVelocity < -0.1f
+                && other.bounds.center.y > transform.position.y + 0.15f;
+            if (descending || motor.IsGroundPounding || motor.PlanarVelocity.sqrMagnitude > 80f)
             {
+                var craftAnim = GetComponentInChildren<CraftEnemyAnimator>(true);
+                if (craftAnim != null) craftAnim.TriggerHitFlash(Color.white, 0.18f);
+                TempSfxPlayer.PlayEnemyBonk(CraftEnemyAudioFamily.Spitter);
+                CraftVfxDirector.PlayEnemyPop(transform.position + Vector3.up * 0.5f, new Color(1f, 0.82f, 0.16f));
                 Defeat();
-                motor.ApplyLaunch(Vector3.up * 6.5f);
+                motor.ApplyStompBounce(2.6f, true);
             }
         }
 

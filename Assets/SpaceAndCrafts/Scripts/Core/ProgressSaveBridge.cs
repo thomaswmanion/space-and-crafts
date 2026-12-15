@@ -1,3 +1,4 @@
+using System.Collections;
 using SpaceAndCrafts.Gameplay;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -10,6 +11,7 @@ namespace SpaceAndCrafts.Core
     public sealed class ProgressSaveBridge : MonoBehaviour
     {
         private static ProgressSaveBridge _instance;
+        private bool _completionSyncInProgress;
 
         public static ProgressSaveBridge Ensure()
         {
@@ -55,6 +57,7 @@ namespace SpaceAndCrafts.Core
         private void OnEnable()
         {
             GameEvents.BuildCompleted += HandleBuild;
+            GameEvents.SpaceshipUnlocked += HandleSpaceshipUnlocked;
             GameEvents.LevelCompleted += HandleLevelComplete;
             GameEvents.SecretWonderClaimed += HandleWonder;
             GameEvents.CollectibleAcquired += HandleCollectible;
@@ -63,6 +66,7 @@ namespace SpaceAndCrafts.Core
         private void OnDisable()
         {
             GameEvents.BuildCompleted -= HandleBuild;
+            GameEvents.SpaceshipUnlocked -= HandleSpaceshipUnlocked;
             GameEvents.LevelCompleted -= HandleLevelComplete;
             GameEvents.SecretWonderClaimed -= HandleWonder;
             GameEvents.CollectibleAcquired -= HandleCollectible;
@@ -70,9 +74,36 @@ namespace SpaceAndCrafts.Core
 
         private void HandleBuild(string inventionId) => PlayerProgressSave.RecordBuild(inventionId);
 
+        private void HandleSpaceshipUnlocked(string spaceshipId)
+            => PlayerProgressSave.RecordSpaceshipUnlocked(spaceshipId);
+
         private void HandleLevelComplete()
         {
-            PlayerProgressSave.RecordWorldComplete(SceneManager.GetActiveScene().name);
+            var localSaveSucceeded = PlayerProgressSave.RecordWorldComplete(SceneManager.GetActiveScene().name);
+            if (!_completionSyncInProgress)
+            {
+                StartCoroutine(ConfirmCompletionSaveDurability(localSaveSucceeded));
+            }
+        }
+
+        private IEnumerator ConfirmCompletionSaveDurability(bool localSaveSucceeded)
+        {
+            _completionSyncInProgress = true;
+            var durable = false;
+            yield return PersistentStorageSync.SyncDurably(result => durable = result);
+            _completionSyncInProgress = false;
+
+            if (Application.platform == RuntimePlatform.WebGLPlayer)
+            {
+                if (localSaveSucceeded && durable)
+                {
+                    Debug.Log("[Space & Crafts] Level completion save reached browser storage.");
+                }
+                else
+                {
+                    Debug.LogWarning("[Space & Crafts] Level completion could not be confirmed in browser storage. Keep this tab open and try again.");
+                }
+            }
         }
 
         private void HandleWonder(string wonderId) => PlayerProgressSave.RecordWonder(wonderId);
@@ -91,6 +122,10 @@ namespace SpaceAndCrafts.Core
             else if (definition.Category == CollectibleCategory.Component)
             {
                 PlayerProgressSave.RecordComponent(definition.Id);
+            }
+            else if (definition.Category == CollectibleCategory.Material)
+            {
+                PlayerProgressSave.RecordMaterial(definition.Id);
             }
         }
     }

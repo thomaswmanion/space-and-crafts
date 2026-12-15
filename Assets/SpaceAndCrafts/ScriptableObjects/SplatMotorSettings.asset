@@ -12,19 +12,27 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 740921466d99ca64696e15a46a43f237, type: 3}
   m_Name: SplatMotorSettings
   m_EditorClassIdentifier: Assembly-CSharp::SpaceAndCrafts.Player.SplatMotorSettings
-  MaxSpeed: 7.75
-  Acceleration: 38
-  Deceleration: 50
-  AirControlPercent: 0.64
-  TurnSpeedDegrees: 680
-  JumpHeight: 2.52
+  MaxSpeed: 8.2
+  Acceleration: 42
+  Deceleration: 58
+  TurnAroundBoost: 1.6
+  AirControlPercent: 0.7
+  TurnSpeedDegrees: 720
+  JumpHeight: 2.55
   Gravity: -46
-  JumpCutGravityMultiplier: 2.35
+  JumpCutGravityMultiplier: 2.45
+  ApexGravityMultiplier: 0.58
+  ApexHangVelocityThreshold: 3.2
+  ApexAirControlMultiplier: 1.18
+  FallGravityMultiplier: 1.16
   CoyoteTime: 0.15
   JumpBufferTime: 0.15
+  StompBounceHeight: 2.1
+  StompBounceHoldMultiplier: 1.35
   GroundPoundPlanarCarry: 0.82
   GroundPoundLandingCarry: 0.65
-  GroundedStickForce: -3.5
+  GroundedStickForce: -5.5
+  SlopeStickForce: -14
   GroundMask:
     serializedVersion: 2
     m_Bits: 1

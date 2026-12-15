@@ -1,0 +1,10 @@
+﻿using System.Linq;
+using UnityEngine;
+using SpaceAndCrafts.Art;
+var p = GameObject.FindGameObjectWithTag("Player");
+if (p == null) return "no player";
+var visual = SplatMeshyVisualMode.ResolveVisual(p.transform);
+if (visual == null) return "no visual";
+var rows = visual.GetComponentsInChildren<Transform>(true).Select(t => $"{t.name}: local={t.localPosition:F3} scale={t.localScale:F2} world={t.position:F2}");
+var renders = visual.GetComponentsInChildren<SkinnedMeshRenderer>(true).Select(r => $"skin={r.name} mesh={r.sharedMesh?.name} bounds={r.bounds.center:F2}/{r.bounds.size:F2} bones={r.bones.Length}");
+return string.Join("\n", rows.Concat(renders));

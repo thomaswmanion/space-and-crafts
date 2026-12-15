@@ -1,0 +1,5 @@
+﻿using System.Linq;
+using System.Reflection;
+using UnityEngine;
+using SpaceAndCrafts.Cameras;
+var r=Object.FindAnyObjectByType<PlatformingCameraRig>();var p=Object.FindObjectsByType<SplatMotor>().First();var i=p.GetComponent<SplatInputReader>();var s=Object.FindObjectsByType<ScrapSpitter>().First(x=>x.name=="ART_ScrapSpitter_0");var cam=Camera.main;var yaw=typeof(PlatformingCameraRig).GetField("_yaw",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(r);var pivot=typeof(PlatformingCameraRig).GetField("cameraPivot",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(r) as Transform;var ps=cam.WorldToViewportPoint(p.transform.position);return $"player={p.transform.position} playerScreen={ps} playerYaw={p.transform.eulerAngles.y:F1} input={i.Move} camera={cam.transform.position} camRot={cam.transform.eulerAngles} camForward={cam.transform.forward} pivot={pivot.position} pivotYaw={pivot.eulerAngles.y:F1} yawField={yaw} arm={r.CameraArmDistanceForDiagnostics:F2} windup={s.WindupWeight:F2} fires={s.FireCountForDiagnostics}";

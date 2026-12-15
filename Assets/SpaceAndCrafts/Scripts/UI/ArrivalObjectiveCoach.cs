@@ -5,26 +5,39 @@ using SpaceAndCrafts.Gameplay;
 using SpaceAndCrafts.Player;
 using Unity.Profiling;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
 namespace SpaceAndCrafts.UI
 {
     /// <summary>
-    /// Persistent “what do I do?” coach for Arrival — genre + next step always on screen.
+    /// Persistent Mario-Odyssey-style Rainbow Kingdom field note: shows next goal,
+    /// high-contrast craft part medallions with collect pop animations, side trails,
+    /// and an auto-fading bottom-left control pill.
     /// </summary>
     public sealed class ArrivalObjectiveCoach : MonoBehaviour
     {
+        public const string ArrivalCompleteGoalCopy = "King free! Nine rainbow roads open.";
+        private const string BoingUnlockedRattleGoalLine = "Cross Gulch by the lantern trail; Boing-O-Matic is an optional shortcut.";
+        private const string RattleRelayObjectiveLine = "Jump and land on Rattle's glowing relay from above! Ground pound works too.";
         private static readonly ProfilerMarker UpdateMarker = new("ArrivalObjectiveCoach.Update");
         private Text _goal;
         private Text _tip;
         private Text _sideQuestLine;
+        private Text _partCounter;
         private CanvasGroup _tipCanvasGroup;
         private SplatMotor _splatMotor;
         private SplatInputReader _inputReader;
         private string _lastControlHintGroup;
         private RectTransform _uiRoot;
-        private Image[] _partPips = new Image[3];
+        private RectTransform _objectiveCard;
+        private RectTransform _tipPanel;
+        private int _lastLayoutWidth = -1;
+        private int _lastLayoutHeight = -1;
+        private readonly Image[] _partPips = new Image[3];
+        private readonly Image[] _partRings = new Image[3];
+        private readonly float[] _partPopTimers = new float[3];
         private static readonly string[] RequiredPartIds =
         {
             "component_spring",
@@ -41,17 +54,26 @@ namespace SpaceAndCrafts.UI
         private readonly HashSet<string> _collectedPartIds = new();
         private int _parts;
         private bool _hasSecretBadge;
+        private bool _ribbonBridgeBuilt;
+        private float _ribbonBridgeCompletionCueUntil;
         private bool _crafted;
-        private bool _craftedTurbo;
         private WorldQuestDirector _questDirector;
         private bool _tipDismissalStarted;
         private float _tipMovementDuration;
         private float _tipDismissDelay;
+        private float _routeHintRefreshAt;
+        private Transform _gulchCheckpoint;
+        private Transform _arrivalBuildSite;
+        private string _lastPartWaypointTargetId;
+        private int _partWaypointSector = int.MinValue;
+        private const float PartWaypointSectorHysteresisDegrees = 8f;
 
         public string GoalCopyForDiagnostics => _goal != null ? _goal.text : string.Empty;
 
         private void OnEnable()
         {
+            InputRebindPanel.BindingsChanged -= RefreshControlHint;
+            InputRebindPanel.BindingsChanged += RefreshControlHint;
             GameEvents.CollectibleAcquired += OnPickup;
             GameEvents.BuildCompleted += OnCrafted;
             GameEvents.QuestBoardChanged += RefreshCopy;
@@ -62,6 +84,7 @@ namespace SpaceAndCrafts.UI
 
         private void OnDisable()
         {
+            InputRebindPanel.BindingsChanged -= RefreshControlHint;
             GameEvents.CollectibleAcquired -= OnPickup;
             GameEvents.BuildCompleted -= OnCrafted;
             GameEvents.QuestBoardChanged -= RefreshCopy;
@@ -87,7 +110,14 @@ namespace SpaceAndCrafts.UI
                 }
 
                 _hasSecretBadge = true;
-                GameplayFeedback.Toast("Secret badge found — it unlocks Turbo Boing at the Workshop!", 2.8f);
+                GameplayFeedback.Toast(_ribbonBridgeBuilt
+                    ? "Ribbon Bridge complete — Secret Nook reached!"
+                    : "Secret badge found — it unlocks Turbo Boing at the Workshop!", 2.8f);
+                if (_ribbonBridgeBuilt)
+                {
+                    _ribbonBridgeCompletionCueUntil = Time.unscaledTime + 4f;
+                }
+
                 RefreshCopy();
                 return;
             }
@@ -97,14 +127,36 @@ namespace SpaceAndCrafts.UI
                 return;
             }
 
-            // Arrival has four component pickups but only three required recipe IDs;
-            // the extra power crystal must not make the coach claim the set is complete.
             if (!IsRequiredArrivalPart(def.Id) || !_collectedPartIds.Add(def.Id))
             {
                 return;
             }
 
             _parts = _collectedPartIds.Count;
+            for (var i = 0; i < RequiredPartIds.Length; i++)
+            {
+                if (RequiredPartIds[i] == def.Id)
+                {
+                    _partPopTimers[i] = 0.65f;
+                }
+            }
+
+            if (_parts == RequiredPartIds.Length)
+            {
+                var group = _inputReader != null ? _inputReader.ActiveBindingGroup : "Keyboard&Mouse";
+                var interact = _inputReader != null ? _inputReader.GetBindingHint("Interact", group) : string.Empty;
+                if (string.IsNullOrWhiteSpace(interact))
+                {
+                    interact = group.IndexOf("Gamepad", System.StringComparison.OrdinalIgnoreCase) >= 0
+                        ? "A"
+                        : "E";
+                }
+
+                GameplayFeedback.Toast(
+                    $"All three parts found! Follow the Workshop marker and press {interact} to build Boing-O-Matic.",
+                    3.2f);
+            }
+
             RefreshCopy();
         }
 
@@ -114,7 +166,7 @@ namespace SpaceAndCrafts.UI
             if (session != null)
             {
                 _crafted = session.HasInvention("boing_o_matic");
-                _craftedTurbo = session.HasInvention("boing_o_matic_turbo");
+                _ribbonBridgeBuilt = session.HasInvention("craft_ribbon_bridge");
             }
 
             var inventory = Object.FindAnyObjectByType<InventoryComponent>();
@@ -147,17 +199,28 @@ namespace SpaceAndCrafts.UI
 
         private void OnCrafted(string inventionId)
         {
-            // Arrival's next beat depends on building the launcher, not any unrelated
-            // recipe or future craft event raised in the same scene.
+            if (inventionId == "craft_ribbon_bridge")
+            {
+                _ribbonBridgeBuilt = true;
+                if (_hasSecretBadge)
+                {
+                    _ribbonBridgeCompletionCueUntil = Time.unscaledTime + 4f;
+                }
+
+                RefreshSideQuestCopy();
+                return;
+            }
+
             if (!InventionCompatibility.Satisfies("boing_o_matic", inventionId))
             {
                 return;
             }
 
             _crafted = true;
-            if (inventionId == "boing_o_matic_turbo")
+
+            for (var i = 0; i < _partPopTimers.Length; i++)
             {
-                _craftedTurbo = true;
+                _partPopTimers[i] = 0.65f;
             }
 
             RefreshCopy();
@@ -165,7 +228,7 @@ namespace SpaceAndCrafts.UI
 
         private void BuildUi()
         {
-            var canvas = RuntimeUiFactory.EnsureOverlayCanvas("UI_ArrivalObjectiveCoach", 80);
+            var canvas = RuntimeUiFactory.EnsureGameplayHudCanvas("UI_ArrivalObjectiveCoach", 80);
             var rootObject = new GameObject("ArrivalObjectiveCoachRoot", typeof(RectTransform));
             _uiRoot = rootObject.GetComponent<RectTransform>();
             _uiRoot.SetParent(canvas.transform, false);
@@ -178,115 +241,129 @@ namespace SpaceAndCrafts.UI
             var card = RuntimeUiFactory.Panel(
                 root,
                 "ObjectiveCard",
-                new Vector2(0.02f, 0.82f),
-                new Vector2(0.255f, 0.95f),
+                new Vector2(0.018f, 0.855f),
+                new Vector2(0.325f, 0.975f),
                 Vector2.zero,
                 Vector2.zero,
                 Color.white);
-            // One shared field note replaces the separate mission and side-task cards.
-            // Keep the card compact so it reads as a note on the world, not another panel.
-            RuntimeUiFactory.ApplyNordicHudFrame(card.GetComponent<Image>(), 0.84f, 0.54f);
-            AddSideAccent(card, new Color(0.96f, 0.67f, 0.3f, 0.98f));
+            _objectiveCard = card;
+            RuntimeUiFactory.ApplyNordicHudFrame(card.GetComponent<Image>(), 0.88f, 0.44f);
+            AddSideAccent(card, RuntimeUiFactory.WarmGold);
+
             var header = RuntimeUiFactory.Label(
                 card,
                 "Header",
                 "RAINBOW KINGDOM",
                 15,
                 FontStyle.Bold,
-                new Color(1f, 0.86f, 0.56f),
+                RuntimeUiFactory.WarmGold,
                 TextAnchor.MiddleLeft);
-            // Keep the part pips in their own right-side pocket.
-            RuntimeUiFactory.Stretch(header.rectTransform, 28f, 0f, 126f, 0f);
-            header.rectTransform.anchorMin = new Vector2(0f, 0.78f);
-            header.rectTransform.anchorMax = new Vector2(1f, 1f);
+            RuntimeUiFactory.Stretch(header.rectTransform, 22f, 0f, 12f, 0f);
+            header.rectTransform.anchorMin = new Vector2(0f, 0.64f);
+            header.rectTransform.anchorMax = new Vector2(0.50f, 0.96f);
+            RuntimeUiFactory.SetBestFit(header, 13, 15);
+            RuntimeUiFactory.AddTextShadow(header, -1.5f, 0.6f);
+
+            _partCounter = RuntimeUiFactory.Label(
+                card,
+                "PartCounter",
+                "0/3",
+                14,
+                FontStyle.Bold,
+                RuntimeUiFactory.SkyCyan,
+                TextAnchor.MiddleRight);
+            RuntimeUiFactory.Stretch(_partCounter.rectTransform, 0f, 0f, 126f, 0f);
+            _partCounter.rectTransform.anchorMin = new Vector2(0.46f, 0.64f);
+            _partCounter.rectTransform.anchorMax = new Vector2(1f, 0.96f);
+            RuntimeUiFactory.SetBestFit(_partCounter, 12, 14);
 
             _goal = RuntimeUiFactory.Label(
                 card,
                 "Goal",
                 "",
-                18,
+                16,
                 FontStyle.Bold,
-                new Color(0.98f, 0.98f, 1f),
-                TextAnchor.UpperLeft);
-            RuntimeUiFactory.Stretch(_goal.rectTransform, 28f, 4f, 28f, 4f);
-            _goal.rectTransform.anchorMin = new Vector2(0f, 0.36f);
-            _goal.rectTransform.anchorMax = new Vector2(1f, 0.77f);
-            _goal.resizeTextForBestFit = true;
-            _goal.resizeTextMinSize = 16;
-            _goal.resizeTextMaxSize = 19;
+                RuntimeUiFactory.InkLight,
+                TextAnchor.MiddleLeft);
+            RuntimeUiFactory.Stretch(_goal.rectTransform, 22f, 2f, 14f, 2f);
+            _goal.rectTransform.anchorMin = new Vector2(0f, 0.25f);
+            _goal.rectTransform.anchorMax = new Vector2(1f, 0.63f);
+            RuntimeUiFactory.SetBestFit(_goal, 13, 16);
+            RuntimeUiFactory.AddTextShadow(_goal, -1.5f, 0.55f);
 
-            // Ingredient marks make the gathering goal readable without another count label.
+            // Bright, tactile 32x32 craft part medallions tucked neatly in the header bar.
             for (var i = 0; i < 3; i++)
             {
-                var pip = RuntimeUiFactory.Panel(
+                var ring = RuntimeUiFactory.Panel(
                     card,
+                    $"PartRing_{i}",
+                    new Vector2(1f, 0.80f),
+                    new Vector2(1f, 0.80f),
+                    Vector2.zero,
+                    Vector2.zero,
+                    new Color(0.32f, 0.44f, 0.66f, 0.85f));
+                ring.sizeDelta = new Vector2(32f, 32f);
+                ring.anchoredPosition = new Vector2(-102f + i * 36f, -1f);
+                var ringImg = ring.GetComponent<Image>();
+                RuntimeUiFactory.SetCircleImage(ringImg);
+                ringImg.raycastTarget = false;
+                _partRings[i] = ringImg;
+
+                var pip = RuntimeUiFactory.Panel(
+                    ring,
                     $"PartIcon_{i}",
-                    new Vector2(1f, 0.89f),
-                    new Vector2(1f, 0.89f),
+                    new Vector2(0.08f, 0.08f),
+                    new Vector2(0.92f, 0.92f),
                     Vector2.zero,
                     Vector2.zero,
-                    new Color(0.35f, 0.4f, 0.55f, 0.85f));
-                pip.GetComponent<RectTransform>().sizeDelta = new Vector2(28f, 28f);
-                pip.GetComponent<RectTransform>().anchoredPosition = new Vector2(-112f + i * 30f, 0f);
+                    Color.white);
                 _partPips[i] = pip.GetComponent<Image>();
                 _partPips[i].sprite = LoadRequiredPartSprite(i);
                 _partPips[i].preserveAspect = true;
                 _partPips[i].raycastTarget = false;
             }
 
-            // Keep optional discoveries as a single quiet footer line. A separate
-            // "TRAILS" caption and divider repeated the same hierarchy in two labels.
             _sideQuestLine = RuntimeUiFactory.Label(
                 card,
                 "SideTrails",
                 string.Empty,
-                15,
+                13,
                 FontStyle.Bold,
-                new Color(0.91f, 0.96f, 1f, 0.98f),
+                new Color(0.84f, 0.94f, 1f, 0.96f),
                 TextAnchor.MiddleLeft);
-            RuntimeUiFactory.Stretch(_sideQuestLine.rectTransform, 28f, 2f, 24f, 3f);
-            _sideQuestLine.rectTransform.anchorMin = new Vector2(0f, 0.06f);
-            _sideQuestLine.rectTransform.anchorMax = new Vector2(1f, 0.32f);
-            _sideQuestLine.resizeTextForBestFit = true;
-            _sideQuestLine.resizeTextMinSize = 14;
-            _sideQuestLine.resizeTextMaxSize = 16;
+            RuntimeUiFactory.Stretch(_sideQuestLine.rectTransform, 22f, 2f, 14f, 2f);
+            _sideQuestLine.rectTransform.anchorMin = new Vector2(0f, 0.04f);
+            _sideQuestLine.rectTransform.anchorMax = new Vector2(1f, 0.25f);
+            RuntimeUiFactory.SetBestFit(_sideQuestLine, 11, 13);
             _sideQuestLine.verticalOverflow = VerticalWrapMode.Truncate;
             RefreshSideQuestCopy();
 
-            // Keep only the two core movement hints; interaction appears contextually.
+            // Clean rounded bottom-center controls pill (zero overlap with Field Kit or Toast!).
             var tipPanel = RuntimeUiFactory.Panel(
                 root,
                 "TipStrip",
-                new Vector2(0.02f, 0.015f),
-                new Vector2(0.32f, 0.062f),
+                new Vector2(0.315f, 0.018f),
+                new Vector2(0.675f, 0.062f),
                 Vector2.zero,
                 Vector2.zero,
                 Color.white);
+            _tipPanel = tipPanel;
             _tipCanvasGroup = tipPanel.gameObject.AddComponent<CanvasGroup>();
             _tipCanvasGroup.interactable = false;
             _tipCanvasGroup.blocksRaycasts = false;
             _splatMotor = Object.FindAnyObjectByType<SplatMotor>();
-            RuntimeUiFactory.ApplyCompactHudFrame(tipPanel.GetComponent<Image>(), 0.96f);
-            RuntimeUiFactory.Panel(
-                tipPanel,
-                "TipAccent",
-                new Vector2(0f, 0f),
-                new Vector2(0.012f, 1f),
-                Vector2.zero,
-                Vector2.zero,
-                new Color(1f, 0.72f, 0.28f, 1f));
+            RuntimeUiFactory.ApplyCompactHudFrame(tipPanel.GetComponent<Image>(), 0.86f);
             _tip = RuntimeUiFactory.Label(
                 tipPanel,
                 "Tip",
                 ControlHintCopy(),
-                18,
+                15,
                 FontStyle.Bold,
-                new Color(0.95f, 0.92f, 1f),
-                TextAnchor.MiddleLeft);
-            RuntimeUiFactory.Stretch(_tip.rectTransform, 16f, 2f, 10f, 2f);
-            _tip.resizeTextForBestFit = true;
-            _tip.resizeTextMinSize = 16;
-            _tip.resizeTextMaxSize = 18;
+                RuntimeUiFactory.InkLight,
+                TextAnchor.MiddleCenter);
+            RuntimeUiFactory.Stretch(_tip.rectTransform, 14f, 2f, 14f, 2f);
+            RuntimeUiFactory.SetBestFit(_tip, 12, 15);
+            ApplyResponsiveLayout();
         }
 
         private static void AddSideAccent(RectTransform parent, Color color)
@@ -294,12 +371,14 @@ namespace SpaceAndCrafts.UI
             var accent = RuntimeUiFactory.Panel(
                 parent,
                 "HudAccentRail",
-                new Vector2(0f, 0.18f),
-                new Vector2(0f, 0.82f),
-                new Vector2(9f, 0f),
-                new Vector2(13f, 0f),
+                new Vector2(0f, 0.16f),
+                new Vector2(0f, 0.84f),
+                new Vector2(10f, 0f),
+                new Vector2(15f, 0f),
                 color);
-            accent.GetComponent<Image>().raycastTarget = false;
+            var img = accent.GetComponent<Image>();
+            RuntimeUiFactory.ApplyRoundedSprite(img, pill: true);
+            img.raycastTarget = false;
         }
 
         private string ControlHintCopy()
@@ -313,18 +392,36 @@ namespace SpaceAndCrafts.UI
             var jump = _inputReader != null
                 ? _inputReader.GetBindingHint("Jump", group)
                 : string.Empty;
-            if (string.IsNullOrWhiteSpace(move)) move = gamepad ? "Left Stick" : "WASD";
-            if (string.IsNullOrWhiteSpace(jump)) jump = gamepad ? "South Button" : "Space";
+            if (string.IsNullOrWhiteSpace(move))
+            {
+                move = gamepad ? "Left Stick" : "WASD";
+            }
+            else if (!gamepad && move.Length > 14)
+            {
+                move = "WASD / Arrows";
+            }
+
+            if (string.IsNullOrWhiteSpace(jump)) jump = gamepad ? "South" : "Space";
             _lastControlHintGroup = group;
-            return $"MOVE  {move}     JUMP  {jump}";
+            var recenter = _inputReader != null
+                ? _inputReader.GetBindingHint("RecenterCamera", group)
+                : string.Empty;
+            if (string.IsNullOrWhiteSpace(recenter)) recenter = gamepad ? "R3" : "C / MMB";
+            var cameraLook = gamepad ? "Right Stick" : "Mouse";
+            return $"MOVE {move}  ·  JUMP {jump}  ·  LOOK {cameraLook}  ·  RECENTER {recenter}";
+        }
+
+        private void RefreshControlHint()
+        {
+            if (_tip != null)
+            {
+                _tip.text = ControlHintCopy();
+            }
         }
 
         private void RefreshCopy()
         {
-            if (_goal != null)
-            {
-                _goal.text = NextGoal();
-            }
+            RefreshGoalCopy();
 
             if (_tip != null)
             {
@@ -332,6 +429,12 @@ namespace SpaceAndCrafts.UI
             }
 
             RefreshSideQuestCopy();
+
+            if (_partCounter != null)
+            {
+                _partCounter.text = _crafted ? "BUILT!" : $"{_parts}/3";
+                _partCounter.color = _crafted || _parts >= 3 ? RuntimeUiFactory.WarmGold : RuntimeUiFactory.SkyCyan;
+            }
 
             for (var i = 0; i < _partPips.Length; i++)
             {
@@ -343,11 +446,33 @@ namespace SpaceAndCrafts.UI
                 var collected = _collectedPartIds.Contains(RequiredPartIds[i]);
                 _partPips[i].color = collected
                     ? Color.white
-                    // Keep each dark-blue/amber ingredient badge recognizable,
-                    // but lower pending-icon brightness so a collected white
-                    // badge reads as progress at the compact HUD scale.
-                    : new Color(0.54f, 0.63f, 0.76f, 0.68f);
+                    : new Color(0.84f, 0.90f, 1f, 0.72f);
+                if (_partRings[i] != null)
+                {
+                    _partRings[i].color = collected
+                        ? RuntimeUiFactory.WarmGold
+                        : new Color(0.28f, 0.38f, 0.60f, 0.78f);
+                }
             }
+
+            ApplyResponsiveLayout();
+        }
+
+        private void RefreshGoalCopy()
+        {
+            if (_goal == null)
+            {
+                return;
+            }
+
+            var nextGoal = NextGoal();
+            if (_goal.text == nextGoal)
+            {
+                return;
+            }
+
+            _goal.text = nextGoal;
+            ApplyResponsiveLayout();
         }
 
         private void RefreshSideQuestCopy()
@@ -359,6 +484,51 @@ namespace SpaceAndCrafts.UI
 
             if (_sideQuestLine == null)
             {
+                return;
+            }
+
+            // The three parts do not auto-build the invention. Point back to the
+            // actual Workshop bench so the player can finish the crafting loop
+            // before entering Rattle's arena.
+            if (_parts >= 3 && !_crafted)
+            {
+                RefreshWorkshopWayfinder(force: true);
+                return;
+            }
+
+            if (_parts < 3)
+            {
+                RefreshPartWayfinder(force: true);
+                return;
+            }
+
+            // Keep the required route recoverable after the player leaves the main
+            // path. The optional-trail row is temporarily reused so this adds no
+            // competing HUD panel or sky marker; optional content returns at the
+            // checkpoint and after the main crossing objective is complete.
+            if (_crafted && _questDirector != null
+                && !_questDirector.HasReachedCheckpoint("Checkpoint_GulchFar"))
+            {
+                RefreshGulchWayfinder(force: true);
+                return;
+            }
+
+            if (_ribbonBridgeBuilt && _hasSecretBadge
+                && Time.unscaledTime < _ribbonBridgeCompletionCueUntil)
+            {
+                _sideQuestLine.text = "Bridge complete · Nook reached";
+                _sideQuestLine.gameObject.SetActive(true);
+                return;
+            }
+
+            if (!_ribbonBridgeBuilt || !_hasSecretBadge)
+            {
+                _sideQuestLine.text = !_ribbonBridgeBuilt
+                    ? (_hasSecretBadge
+                        ? "Nook found · Ribbon Bridge optional"
+                        : "Optional: Ribbon Bridge → Nook")
+                    : "Built · Cross to Secret Nook";
+                _sideQuestLine.gameObject.SetActive(true);
                 return;
             }
 
@@ -396,11 +566,71 @@ namespace SpaceAndCrafts.UI
 
         private void Update()
         {
+            if (Screen.width != _lastLayoutWidth || Screen.height != _lastLayoutHeight)
+            {
+                ApplyResponsiveLayout();
+            }
+
             using (UpdateMarker.Auto()) UpdateCore();
+        }
+
+        private void ApplyResponsiveLayout()
+        {
+            _lastLayoutWidth = Screen.width;
+            _lastLayoutHeight = Screen.height;
+            if (_objectiveCard == null || _tipPanel == null)
+            {
+                return;
+            }
+
+            var portrait = Screen.height > Screen.width * 1.15f;
+            if (portrait)
+            {
+                _objectiveCard.anchorMin = new Vector2(0.02f, 0.78f);
+                _objectiveCard.anchorMax = new Vector2(0.98f, 0.98f);
+                _tipPanel.anchorMin = new Vector2(0.02f, 0.255f);
+                _tipPanel.anchorMax = new Vector2(0.98f, 0.315f);
+            }
+            else
+            {
+                // Keep the combat reminder's three wrapped lines inside the card.
+                // Its lower edge still clears the lower-left Field Kit by ~30 px.
+                var expandedGoal = _goal != null
+                    && (_goal.text.StartsWith(RattleRelayObjectiveLine)
+                        || _goal.text.StartsWith(BoingUnlockedRattleGoalLine));
+                // Reserve enough vertical room for the recipe-ordered part waypoint.
+                // The compact card clipped that third line in the normal landscape HUD.
+                _objectiveCard.anchorMin = new Vector2(0.018f, expandedGoal ? 0.80f : 0.82f);
+                _objectiveCard.anchorMax = new Vector2(0.325f, 0.975f);
+                _tipPanel.anchorMin = new Vector2(0.315f, 0.018f);
+                _tipPanel.anchorMax = new Vector2(0.675f, 0.062f);
+            }
         }
 
         private void UpdateCore()
         {
+            RefreshPartWayfinder();
+            RefreshWorkshopWayfinder();
+            RefreshGulchWayfinder();
+
+            if (_ribbonBridgeCompletionCueUntil > 0f
+                && Time.unscaledTime >= _ribbonBridgeCompletionCueUntil)
+            {
+                _ribbonBridgeCompletionCueUntil = 0f;
+                RefreshSideQuestCopy();
+            }
+
+            for (var i = 0; i < _partPopTimers.Length; i++)
+            {
+                if (_partPopTimers[i] > 0f && _partRings[i] != null)
+                {
+                    _partPopTimers[i] = Mathf.Max(0f, _partPopTimers[i] - Time.unscaledDeltaTime);
+                    var u = _partPopTimers[i] / 0.65f;
+                    var scale = 1f + Mathf.Sin(u * Mathf.PI) * 0.34f;
+                    _partRings[i].rectTransform.localScale = new Vector3(scale, scale, 1f);
+                }
+            }
+
             var foundInputReader = false;
             if (_inputReader == null)
             {
@@ -409,9 +639,26 @@ namespace SpaceAndCrafts.UI
             }
 
             var activeGroup = _inputReader != null ? _inputReader.ActiveBindingGroup : "Keyboard&Mouse";
-            if (_tip != null && (foundInputReader || activeGroup != _lastControlHintGroup))
+            var bindingGroupChanged = !foundInputReader
+                && _inputReader != null
+                && activeGroup != _lastControlHintGroup;
+            if (_tip != null && (foundInputReader || bindingGroupChanged))
             {
                 _tip.text = ControlHintCopy();
+            }
+
+            if (_goal != null && (foundInputReader || bindingGroupChanged))
+            {
+                RefreshGoalCopy();
+            }
+
+            if (bindingGroupChanged && _tipCanvasGroup != null)
+            {
+                _tipCanvasGroup.gameObject.SetActive(true);
+                _tipCanvasGroup.alpha = 1f;
+                _tipDismissalStarted = false;
+                _tipMovementDuration = 0f;
+                _tipDismissDelay = 0f;
             }
 
             if (_tipCanvasGroup == null || _tipCanvasGroup.alpha <= 0f)
@@ -428,13 +675,13 @@ namespace SpaceAndCrafts.UI
                 }
 
                 _tipMovementDuration += Time.unscaledDeltaTime;
-                if (_tipMovementDuration < 0.8f)
+                if (_tipMovementDuration < 4f)
                 {
                     return;
                 }
 
                 _tipDismissalStarted = true;
-                _tipDismissDelay = 2f;
+                _tipDismissDelay = 4f;
             }
 
             if (_tipDismissDelay > 0f)
@@ -450,6 +697,322 @@ namespace SpaceAndCrafts.UI
             }
         }
 
+        private void RefreshPartWayfinder(bool force = false)
+        {
+            if (_parts >= 3 || _crafted || _sideQuestLine == null)
+            {
+                return;
+            }
+
+            if (!force && Time.unscaledTime < _routeHintRefreshAt)
+            {
+                return;
+            }
+
+            _routeHintRefreshAt = Time.unscaledTime + 0.25f;
+            if (_splatMotor == null)
+            {
+                _splatMotor = Object.FindAnyObjectByType<SplatMotor>();
+            }
+
+            var nextPartId = NextMissingPartId();
+            if (_splatMotor == null)
+            {
+                SetSideQuestHint($"Find {ArrivalPartName(nextPartId)}");
+                return;
+            }
+
+            CollectiblePickup targetPickup = null;
+            var pickups = Object.FindObjectsByType<CollectiblePickup>();
+            // Keep the waypoint aligned with the authored craft recipe. Selecting
+            // the nearest missing part can skip the supported land trail and send
+            // Splat across the creek bank to a later pickup.
+            foreach (var pickup in pickups)
+            {
+                if (pickup == null || !pickup.isActiveAndEnabled
+                    || pickup.Definition == null || pickup.Definition.Id != nextPartId)
+                {
+                    continue;
+                }
+
+                targetPickup = pickup;
+                break;
+            }
+
+            var partName = ArrivalPartName(nextPartId);
+            if (_splatMotor == null || targetPickup == null)
+            {
+                SetSideQuestHint($"Find {partName}");
+                return;
+            }
+
+            var targetId = targetPickup.Definition.Id;
+            if (_lastPartWaypointTargetId != targetId)
+            {
+                _lastPartWaypointTargetId = targetId;
+                _partWaypointSector = int.MinValue;
+            }
+
+            var delta = targetPickup.transform.position - _splatMotor.transform.position;
+            delta.y = 0f;
+            var distance = delta.magnitude;
+            var camera = Camera.main;
+            var forward = camera != null ? camera.transform.forward : _splatMotor.transform.forward;
+            forward.y = 0f;
+            forward.Normalize();
+            if (forward.sqrMagnitude < 0.01f)
+            {
+                forward = _splatMotor.transform.forward;
+                forward.y = 0f;
+                forward.Normalize();
+            }
+
+            var right = Vector3.Cross(Vector3.up, forward).normalized;
+            var direction = delta.sqrMagnitude > 0.01f ? delta.normalized : forward;
+            var angle = Mathf.Atan2(Vector3.Dot(direction, right), Vector3.Dot(direction, forward))
+                * Mathf.Rad2Deg;
+            var candidateSector = Mathf.RoundToInt(angle / 45f);
+            if (_partWaypointSector == int.MinValue
+                || Mathf.Abs(Mathf.DeltaAngle(_partWaypointSector * 45f, angle))
+                    > 22.5f + PartWaypointSectorHysteresisDegrees)
+            {
+                _partWaypointSector = candidateSector;
+            }
+
+            var sector = _partWaypointSector;
+            var bearing = BearingForSector(sector);
+            var group = _inputReader != null ? _inputReader.ActiveBindingGroup : "Keyboard&Mouse";
+            var controls = group.IndexOf("Gamepad", System.StringComparison.OrdinalIgnoreCase) >= 0
+                ? "Left Stick"
+                : KeysForSector(sector);
+            SetSideQuestHint($"{partName} {bearing} {controls} {distance:0.0}m");
+        }
+
+        private string NextMissingPartId()
+        {
+            for (var i = 0; i < RequiredPartIds.Length; i++)
+            {
+                if (!_collectedPartIds.Contains(RequiredPartIds[i]))
+                {
+                    return RequiredPartIds[i];
+                }
+            }
+
+            return RequiredPartIds[0];
+        }
+
+        private static string ArrivalPartName(string id)
+        {
+            return id switch
+            {
+                "component_spring" => "Spring",
+                "component_metal_dish" => "Metal dish",
+                "component_power_crystal" => "Power crystal",
+                _ => "Craft part"
+            };
+        }
+
+        private static string BearingForSector(int sector)
+        {
+            return sector switch
+            {
+                -4 or 4 => "back",
+                -3 => "back-left",
+                -2 => "left",
+                -1 => "ahead-left",
+                0 => "ahead",
+                1 => "ahead-right",
+                2 => "right",
+                3 => "back-right",
+                _ => "back"
+            };
+        }
+
+        private static string KeysForSector(int sector)
+        {
+            return sector switch
+            {
+                -4 or 4 => "S",
+                -3 => "S+A",
+                -2 => "A",
+                -1 => "W+A",
+                0 => "W",
+                1 => "W+D",
+                2 => "D",
+                3 => "S+D",
+                _ => "S"
+            };
+        }
+
+        private void SetSideQuestHint(string hint)
+        {
+            if (_sideQuestLine.text != hint || !_sideQuestLine.gameObject.activeSelf)
+            {
+                _sideQuestLine.text = hint;
+                _sideQuestLine.gameObject.SetActive(true);
+            }
+        }
+
+        private void RefreshWorkshopWayfinder(bool force = false)
+        {
+            if (_parts < 3 || _crafted || _sideQuestLine == null)
+            {
+                return;
+            }
+
+            if (!force && Time.unscaledTime < _routeHintRefreshAt)
+            {
+                return;
+            }
+
+            _routeHintRefreshAt = Time.unscaledTime + 0.25f;
+            if (_splatMotor == null)
+            {
+                _splatMotor = Object.FindAnyObjectByType<SplatMotor>();
+            }
+
+            if (_arrivalBuildSite == null)
+            {
+                var buildSite = Object.FindAnyObjectByType<BuildSite>();
+                _arrivalBuildSite = buildSite != null ? buildSite.transform : null;
+            }
+
+            if (_splatMotor == null || _arrivalBuildSite == null)
+            {
+                return;
+            }
+
+            var delta = _arrivalBuildSite.position - _splatMotor.transform.position;
+            delta.y = 0f;
+            var distance = delta.magnitude;
+            var camera = Camera.main;
+            var forward = camera != null ? camera.transform.forward : _splatMotor.transform.forward;
+            forward.y = 0f;
+            forward.Normalize();
+            if (forward.sqrMagnitude < 0.01f)
+            {
+                forward = _splatMotor.transform.forward;
+                forward.y = 0f;
+                forward.Normalize();
+            }
+
+            var right = Vector3.Cross(Vector3.up, forward).normalized;
+            var direction = delta.sqrMagnitude > 0.01f ? delta.normalized : forward;
+            var angle = Mathf.Atan2(Vector3.Dot(direction, right), Vector3.Dot(direction, forward))
+                * Mathf.Rad2Deg;
+            var sector = Mathf.RoundToInt(angle / 45f);
+            var bearing = sector switch
+            {
+                -4 or 4 => "back",
+                -3 => "back-left",
+                -2 => "left",
+                -1 => "ahead-left",
+                0 => "ahead",
+                1 => "ahead-right",
+                2 => "right",
+                3 => "back-right",
+                _ => "back"
+            };
+
+            var group = _inputReader != null ? _inputReader.ActiveBindingGroup : "Keyboard&Mouse";
+            var interact = _inputReader != null ? _inputReader.GetBindingHint("Interact", group) : string.Empty;
+            if (string.IsNullOrWhiteSpace(interact))
+            {
+                interact = group.IndexOf("Gamepad", System.StringComparison.OrdinalIgnoreCase) >= 0
+                    ? "A"
+                    : "E";
+            }
+
+            var hint = $"Workshop {bearing} {Mathf.CeilToInt(distance)}m  ·  {interact} to build";
+            if (_sideQuestLine.text != hint || !_sideQuestLine.gameObject.activeSelf)
+            {
+                _sideQuestLine.text = hint;
+                _sideQuestLine.gameObject.SetActive(true);
+            }
+        }
+
+        private void RefreshGulchWayfinder(bool force = false)
+        {
+            if (!_crafted || _sideQuestLine == null || _questDirector == null)
+            {
+                return;
+            }
+
+            if (!force && Time.unscaledTime < _routeHintRefreshAt)
+            {
+                return;
+            }
+
+            _routeHintRefreshAt = Time.unscaledTime + 0.25f;
+            if (_questDirector.HasReachedCheckpoint("Checkpoint_GulchFar"))
+            {
+                RefreshSideQuestCopy();
+                return;
+            }
+
+            if (_gulchCheckpoint == null)
+            {
+                var checkpoint = GameObject.Find("ART_Checkpoint_GulchFar");
+                _gulchCheckpoint = checkpoint != null ? checkpoint.transform : null;
+            }
+
+            if (_splatMotor == null)
+            {
+                _splatMotor = Object.FindAnyObjectByType<SplatMotor>();
+            }
+
+            if (_gulchCheckpoint == null || _splatMotor == null)
+            {
+                return;
+            }
+
+            // The courtyard ring is in the boss arena, beyond the far-bank
+            // checkpoint. Keep the field arrow on the safe crossing objective;
+            // targeting the ring first sends players past the checkpoint and
+            // then reverses the waypoint back toward it.
+            const string destinationLabel = "Gulch trail";
+            var delta = _gulchCheckpoint.position - _splatMotor.transform.position;
+            delta.y = 0f;
+            var distance = delta.magnitude;
+            var camera = Camera.main;
+            var forward = camera != null ? camera.transform.forward : _splatMotor.transform.forward;
+            forward.y = 0f;
+            forward.Normalize();
+            if (forward.sqrMagnitude < 0.01f)
+            {
+                forward = _splatMotor.transform.forward;
+                forward.y = 0f;
+                forward.Normalize();
+            }
+
+            var right = Vector3.Cross(Vector3.up, forward).normalized;
+            var direction = delta.sqrMagnitude > 0.01f ? delta.normalized : forward;
+            var angle = Mathf.Atan2(Vector3.Dot(direction, right), Vector3.Dot(direction, forward))
+                * Mathf.Rad2Deg;
+            var sector = Mathf.RoundToInt(angle / 45f);
+            // Use plain direction words instead of Unicode arrow glyphs. The
+            // browser's legacy UI font omits the arrow code points in WebGL.
+            var bearing = sector switch
+            {
+                -4 or 4 => "back",
+                -3 => "back-left",
+                -2 => "left",
+                -1 => "ahead-left",
+                0 => "ahead",
+                1 => "ahead-right",
+                2 => "right",
+                3 => "back-right",
+                _ => "back"
+            };
+
+            var hint = $"{destinationLabel} {bearing} {Mathf.CeilToInt(distance)}m  ·  Follow the warm lanterns";
+            if (_sideQuestLine.text != hint || !_sideQuestLine.gameObject.activeSelf)
+            {
+                _sideQuestLine.text = hint;
+                _sideQuestLine.gameObject.SetActive(true);
+            }
+        }
+
         private string NextGoal()
         {
             if (_questDirector == null)
@@ -457,112 +1020,73 @@ namespace SpaceAndCrafts.UI
                 _questDirector = Object.FindAnyObjectByType<WorldQuestDirector>();
             }
 
-            if (_questDirector != null && _questDirector.IsQuestComplete("arrival_main"))
+            if (PlayerProgressSave.ShouldRestoreSessionProgress
+                && string.Equals(SceneManager.GetActiveScene().name, "RainbowWorld_Arrival")
+                && PlayerProgressSave.HasCompletedWorld("RainbowWorld_Arrival"))
             {
-                return "Rainbow gateway open — onward, Splat!";
+                return ArrivalCompleteGoalCopy;
             }
 
-            // Only advance to "ride" after the player actually crafts — ignore showcase Boings.
+            if (_questDirector != null && _questDirector.IsQuestComplete("arrival_main"))
+            {
+                return ArrivalCompleteGoalCopy;
+            }
+
             if (_crafted)
             {
                 if (_questDirector != null && _questDirector.HasReachedCheckpoint("Checkpoint_GulchFar"))
                 {
-                    return "Use Boing-O-Matic on Rattle's exposed relay.";
+                    return $"{RattleRelayObjectiveLine}\n{GroundPoundHint()}";
                 }
 
-                if (HasUsedArrivalInvention())
-                {
-                    return "Reach the high Rainbow path checkpoint.";
-                }
-
-                if (_craftedTurbo)
-                {
-                    return "Launch Turbo Boing to reach the high Rainbow path.";
-                }
-
-                if (_hasSecretBadge)
-                {
-                    return "Launch Boing-O-Matic to reach the high Rainbow path.";
-                }
-
-                return "Launch Boing-O-Matic to reach the high Rainbow path.";
+                return BoingUnlockedRattleGoalLine;
             }
 
             if (_parts >= 3)
             {
                 if (_hasSecretBadge)
                 {
-                    return "Build Turbo Boing to reach Vesper faster.";
+                    return "Build Turbo Boing at the Workshop.";
                 }
 
-                return "Build Boing-O-Matic to reach Vesper.";
+                return "Build Boing-O-Matic at the Workshop.";
             }
 
-            return $"Find {MissingArrivalParts()} to build Splat's first invention.";
-        }
-
-        private bool HasUsedArrivalInvention()
-        {
-            if (_questDirector == null)
-            {
-                _questDirector = Object.FindAnyObjectByType<WorldQuestDirector>();
-            }
-
-            if (_questDirector == null)
-            {
-                return false;
-            }
-
-            foreach (var quest in _questDirector.Quests)
-            {
-                if (quest == null || quest.id != "arrival_main" || quest.steps == null)
-                {
-                    continue;
-                }
-
-                for (var i = 0; i < quest.steps.Count; i++)
-                {
-                    var step = quest.steps[i];
-                    if (step != null && step.kind == QuestStepKind.UseInvention
-                        && InventionCompatibility.Satisfies("boing_o_matic", step.targetId))
-                    {
-                        return _questDirector.IsStepComplete(quest, i);
-                    }
-                }
-            }
-
-            return false;
+            return "Find the parts for Boing-O-Matic.";
         }
 
         private string MissingArrivalParts()
         {
             var missing = new List<string>(3);
-            if (!_collectedPartIds.Contains("component_spring"))
-            {
-                missing.Add("spring");
-            }
+            if (!_collectedPartIds.Contains("component_spring")) missing.Add("spring");
+            if (!_collectedPartIds.Contains("component_metal_dish")) missing.Add("metal dish");
+            if (!_collectedPartIds.Contains("component_power_crystal")) missing.Add("power crystal");
 
-            if (!_collectedPartIds.Contains("component_metal_dish"))
-            {
-                missing.Add("metal dish");
-            }
-
-            if (!_collectedPartIds.Contains("component_power_crystal"))
-            {
-                missing.Add("power crystal");
-            }
-
-            if (missing.Count == 1)
-            {
-                return missing[0];
-            }
-
-            if (missing.Count == 2)
-            {
-                return $"{missing[0]} and {missing[1]}";
-            }
-
+            if (missing.Count == 1) return missing[0];
+            if (missing.Count == 2) return $"{missing[0]} and {missing[1]}";
             return $"{missing[0]}, {missing[1]}, and {missing[2]}";
+        }
+
+        private string GroundPoundHint()
+        {
+            var group = _inputReader != null ? _inputReader.ActiveBindingGroup : "Keyboard&Mouse";
+            var jump = _inputReader != null ? _inputReader.GetBindingHint("Jump", group) : string.Empty;
+            var down = _inputReader != null
+                ? _inputReader.GetCompositePartBindingHint("Move", group, "down")
+                : string.Empty;
+
+            if (group == "Gamepad")
+            {
+                var move = _inputReader != null ? _inputReader.GetBindingHint("Move", group) : string.Empty;
+                down = string.IsNullOrWhiteSpace(move) ? "Left Stick ↓" : $"{move} ↓";
+            }
+            else if (string.IsNullOrWhiteSpace(down))
+            {
+                down = "S/↓";
+            }
+
+            if (string.IsNullOrWhiteSpace(jump)) jump = group == "Gamepad" ? "South" : "Space";
+            return $"Optional ground pound: airborne, hold {down}, tap {jump}";
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]

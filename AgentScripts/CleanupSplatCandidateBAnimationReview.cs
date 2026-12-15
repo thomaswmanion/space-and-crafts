@@ -1,0 +1,10 @@
+using UnityEngine;
+var player=GameObject.FindGameObjectWithTag("Player");
+var camera=Camera.main;
+var reader=player!=null?player.GetComponentInChildren<SpaceAndCrafts.Player.SplatInputReader>(true):null;
+if(reader!=null)reader.DebugClear();
+if(camera!=null)camera.targetTexture=null;
+RenderTexture.active=null;
+var candidate=GameObject.Find("~ReviewOnly_CandidateB_Runtime");
+if(candidate!=null)Object.Destroy(candidate);
+return $"cleaned input={reader!=null} cameraTarget={(camera!=null?camera.targetTexture:null)} candidateRemoved={(candidate!=null)} frame={Time.frameCount}";

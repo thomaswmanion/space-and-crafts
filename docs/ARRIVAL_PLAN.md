@@ -30,7 +30,7 @@ Checkpoint recovery camera polish: `PlatformingCameraRig` now recenters immediat
 
 Finale dialogue order: after Rattle releases the relay, it admits it feared the road would break and recognizes Splat's repair idea. The gateways brighten during that line; the beacon then sends Vesper's three-tap answer. The 5.8-second camera hold and 6.1-second hub delay provide room for the toast exchange and signal. Confirm both lines remain legible and the camera frames the signal in a playthrough.
 
-Primary idea of the level: **answer Vesper's signal by gathering odd parts, building a launch invention, and resetting Rattle's gateway relay.** Rattle's weak point accepts a hit only during the short airborne window after Boing-O-Matic launches Splat; a normal jump or fall cannot substitute for the crafted traversal tool. If an ordinary airborne contact reaches the exposed point, a throttled toast explains the required launch.
+Primary idea of the level: **answer Vesper's signal by gathering odd parts, building a launch invention, and resetting Rattle's gateway relay.** Crafting Boing-O-Matic is required to unlock the boss encounter, but it is not a traversal toll: Splat can follow the broad lower land trail to Rattle and hit the exposed relay with an ordinary jump-stomp. Boing-O-Matic offers a faster, higher shortcut through the route. The encounter tests timing and a readable airborne hit, not a precision jump over a fatal void.
 
 First invention (prototype): **Boing-O-Matic** (spring + metal dish + power crystal). Arrival also has an optional badge recipe, **Turbo Boing**; it is an upgrade of the same traversal tool and must satisfy the standard Boing objective, pad, and boss gates while retaining its separate side-quest ID. At the build site, Q / right shoulder explicitly cycles recipe choices before Interact commits the selected craft; the prompt shows the active bindings and each selection reports whether its parts are ready. Each unique recipe can be assembled once, so if Splat builds Standard before finding the Secret Nook badge, the unbuilt Turbo recipe remains selectable afterward. Collecting the badge immediately explains that it unlocks Turbo; the field note gives the selection instruction once the main parts are gathered, and points back to the Workshop if Standard was already built. Exact recipe may change if a stronger idea appears, but keep “three parts → traversal tool → boss exam.”
 
@@ -47,13 +47,13 @@ First invention (prototype): **Boing-O-Matic** (spring + metal dish + power crys
 | 5 | Primary material | One clear collectible that teaches pickup | CollectiblePickup |
 | 6 | Three components | Spring, dish, crystal (or renamed equivalents) | Inventory |
 | 7 | Simple enemy | One readable foe; teaches caution, not combat depth | AI lite |
-| 8 | Traversal beat | Gap / height that foreshadows the invention | Level geometry |
+| 8 | Traversal beat | Safe lower land route plus an optional higher Boing shortcut | Level geometry / invention |
 | 9 | Craft sequence | Build site assembles Boing-O-Matic visibly | BuildSite + presentation |
 | 10 | Optional secret | Off-path reward for curiosity | Badge/Spark light or vista |
 | 11 | Landmark | Authored memorable space (not generic rainbow fill) | Environment kit |
-| 12 | Final challenge | Short mastery of launch + prior lessons | Invention use |
-| 13 | Mini-boss | Final exam for Boing-O-Matic | Boss phases |
-| 14 | Final invention payoff | Use the Boing-O-Matic to reach Rattle's exposed relay and calm its storm | Invention / boss exam |
+| 12 | Final challenge | Explore the safe trail or choose the higher Boing shortcut | Land route / invention |
+| 13 | Mini-boss | Final exam for crafting, timing, and jump-stomp combat | Boss phases |
+| 14 | Final invention payoff | Craft Boing-O-Matic to unlock Rattle, then land a normal jump-stomp on the exposed relay; the craft remains an optional route advantage | Craft / boss exam |
 | 15 | Signal + multi-gateway reveal | Vesper answers from beyond the gate with the promised three taps; a brief portrait hologram appears above the beacon alongside the written “I’m here, Splat. Keep looking.” reply; newly lit rainbows point to the other worlds | Gateway beacon / chime / hologram / reply toast |
 
 ---
@@ -67,7 +67,7 @@ Build completion waits for the assembly presenter's actual end, and the selected
 3. **Expand** — find dish + crystal; inventory UI/prompt stays light.
 4. **Combine** — assemble Boing-O-Matic at workshop-ish build site.
 5. **Twist** — optional secret requiring a precise launch.
-6. **Test** — mini-boss that telegraphs windows for launch / stun / finish.
+6. **Test** — Rattle telegraphs slam windows; after Boing is crafted, Splat can dodge on the land and jump-stomp the exposed relay. Boing can shorten the approach but is not required to cross the gulch or strike.
 
 ---
 
@@ -78,7 +78,7 @@ Rough zones (names temporary):
 1. **Arrival Shelf** — vista + nursery platforms.
 2. **Paintfall Glade** — material + first component; soft enemy intro.
 3. **Junk Arch Workshop** — remaining components + build site.
-4. **Launch Gulch** — mandatory Boing-O-Matic traversal.
+4. **Launch Gulch** — broad walkable land route with optional Boing-O-Matic traversal.
 5. **Secret Nook** — optional, readable from Gulch if curious.
 6. **Gateway Terrace** — mini-boss arena + reveal of multiple rainbows.
 
@@ -92,10 +92,10 @@ Sightline rule: from Arrival Shelf, player should see Gateway Terrace rainbow (i
 
 | Phase | Intent |
 |---|---|
-| 1 | Read pattern: wind / debris / slam with clear anticipation |
-| 2 | Use Boing-O-Matic to reach weak perch / interrupt |
-| 3 | Activate or overcharge a nearby invention socket |
-| 4 | Memorable launch finish; arena calms; Vesper's three-tap signal answers and rainbows awaken |
+| 1 | Read the wind / debris / slam pattern and its clear anticipation |
+| 2 | Dodge on the walkable arena and jump-stomp the exposed relay; Boing is an optional approach advantage |
+| 3 | Repeat the readable slam/recovery loop as Rattle's defenses loosen |
+| 4 | The final relay hit calms the arena; the King rescue and Vesper's three-tap answer awaken the rainbows |
 
 Keep timing forgiving; readable for kids; no huge opaque health bar as the fantasy.
 

@@ -1,0 +1,17 @@
+﻿using UnityEditor;
+using UnityEngine;
+var path = "Assets/SpaceAndCrafts/Resources/Environment/ArrivalNordicFjordSkyboxStarsV2.mat";
+if (AssetDatabase.LoadAssetAtPath<Material>(path) != null) return "already exists";
+var shader = Shader.Find("Skybox/Panoramic");
+var tex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/SpaceAndCrafts/Resources/Environment/ArrivalNordicFjordPanoramaStarsV2.png");
+if (shader == null || tex == null) return $"missing shader={shader != null} texture={tex != null}";
+var mat = new Material(shader) { name = "Mat_ArrivalNordicFjordSkyboxStarsV2" };
+mat.SetTexture("_MainTex", tex);
+mat.SetFloat("_ImageType", 0f);
+mat.SetFloat("_Mapping", 1f);
+mat.SetFloat("_Rotation", 12f);
+mat.SetColor("_Tint", new Color(0.98f, 0.99f, 1.02f, 1f));
+mat.SetFloat("_Exposure", 1.08f);
+AssetDatabase.CreateAsset(mat, path);
+AssetDatabase.SaveAssets();
+return $"created shader={mat.shader.name} texture={mat.GetTexture("_MainTex").name}";

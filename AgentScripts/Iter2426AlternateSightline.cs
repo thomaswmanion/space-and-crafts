@@ -1,0 +1,12 @@
+using System.Linq;
+using System.Reflection;
+using UnityEngine;
+using SpaceAndCrafts.Cameras;
+var p=Object.FindObjectsByType<SpaceAndCrafts.Player.SplatMotor>().First();
+var s=Object.FindObjectsByType<SpaceAndCrafts.AI.ScrapSpitter>().First(x=>x.name=="ART_ScrapSpitter_0");
+var input=p.GetComponent<SpaceAndCrafts.Player.SplatInputReader>(); input.DebugSetMove(Vector2.zero); p.enabled=false;
+var cc=p.GetComponent<CharacterController>();cc.enabled=false;p.transform.position=new Vector3(0f,0.25f,20.5f);p.transform.rotation=Quaternion.identity;cc.enabled=true;p.HardResetState();
+s.Configure(new Vector3(0f,0.25f,27f));
+var rig=Object.FindAnyObjectByType<PlatformingCameraRig>();var f=BindingFlags.Instance|BindingFlags.NonPublic;typeof(PlatformingCameraRig).GetField("_yaw",f).SetValue(rig,0f);typeof(PlatformingCameraRig).GetField("_initialYaw",f).SetValue(rig,0f);typeof(PlatformingCameraRig).GetField("_recentering",f).SetValue(rig,false);
+var type=typeof(SpaceAndCrafts.AI.ScrapSpitter);type.GetField("_windupStartedAt",f).SetValue(s,-1f);type.GetField("_nextFire",f).SetValue(s,Time.time+0.1f);Time.timeScale=0.1f;
+return $"player={p.transform.position} enemy={s.transform.position} distance={Vector3.Distance(p.transform.position,s.transform.position):F2}";

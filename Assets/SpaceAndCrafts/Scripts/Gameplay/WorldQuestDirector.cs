@@ -42,6 +42,10 @@ namespace SpaceAndCrafts.Gameplay
             _secretCount = 0;
             _bossDefeated = false;
             _levelDone = false;
+            if (Application.isPlaying)
+            {
+                RestoreCompletedWorldState();
+            }
             RecomputeAll();
         }
 
@@ -90,8 +94,53 @@ namespace SpaceAndCrafts.Gameplay
                 RestoreQuestSubsteps();
             }
 
+            RestoreCompletedWorldState();
+
             // Rebuild objective progress from restored inventory/build state on Continue.
             RecomputeAll();
+        }
+
+        private void RestoreCompletedWorldState()
+        {
+            var sceneId = SceneManager.GetActiveScene().name;
+            if (!PlayerProgressSave.ShouldRestoreSessionProgress
+                || !PlayerProgressSave.HasCompletedWorld(sceneId))
+            {
+                return;
+            }
+
+            // A Continue session restores the saved completion. Fresh sessions
+            // (including an explicit Restart Kingdom) replay the main quest while
+            // leaving the completed-world save and unlocked routes intact.
+            // The completion save is authoritative after Continue. Restore
+            // the main quest as finished without replaying its completion toast or
+            // raising a second LevelCompleted event. Optional side quests remain
+            // available and keep their own progress rules.
+            _bossDefeated = true;
+            _levelDone = true;
+            for (var i = 0; i < quests.Count; i++)
+            {
+                var quest = quests[i];
+                if (quest == null || quest.isSideQuest || string.IsNullOrWhiteSpace(quest.id))
+                {
+                    continue;
+                }
+
+                _completedQuests.Add(quest.id);
+                if (quest.steps == null)
+                {
+                    continue;
+                }
+
+                for (var stepIndex = 0; stepIndex < quest.steps.Count; stepIndex++)
+                {
+                    var step = quest.steps[stepIndex];
+                    if (step != null)
+                    {
+                        _stepProgress[StepKey(quest.id, stepIndex)] = Mathf.Max(1, step.requiredCount);
+                    }
+                }
+            }
         }
 
         private void RestoreQuestSubsteps()
@@ -242,6 +291,24 @@ namespace SpaceAndCrafts.Gameplay
         {
             _bossDefeated = true;
             _levelDone = true;
+            // Completing the boss past the gulch guarantees prior traversal checkpoints
+            // on the main quest were crossed even on creative open-world routes.
+            var sceneId = SceneManager.GetActiveScene().name;
+            for (var q = 0; q < quests.Count; q++)
+            {
+                var quest = quests[q];
+                if (quest == null || quest.isSideQuest || quest.steps == null) continue;
+                for (var s = 0; s < quest.steps.Count; s++)
+                {
+                    var step = quest.steps[s];
+                    if (step != null && step.kind == QuestStepKind.ReachCheckpoint
+                        && !string.IsNullOrWhiteSpace(step.targetId)
+                        && _reachedCheckpointIds.Add(step.targetId))
+                    {
+                        PlayerProgressSave.RecordReachedCheckpoint(sceneId, step.targetId);
+                    }
+                }
+            }
             RecomputeAll();
         }
 
@@ -280,13 +347,14 @@ namespace SpaceAndCrafts.Gameplay
             _secretCount = 0;
             _bossDefeated = false;
             _levelDone = false;
+            RestoreCompletedWorldState();
             GameEvents.RaiseQuestBoardChanged();
         }
 
         private static string GetStepDisplayLabel(QuestDefinition quest, QuestStep step)
         {
-            // Older Arrival scenes serialize the original wording directly into the
-            // quest list. Keep their live board clear while the scene data is refreshed.
+            // Older Arrival scenes may retain the old side-quest wording in a save or
+            // unsaved scene; keep its live board clear while authored data is refreshed.
             if (quest != null && quest.id == "arrival_wonder_seeker"
                 && step != null && step.kind == QuestStepKind.FindSecrets
                 && step.label == "Find secret rainbow hushes")

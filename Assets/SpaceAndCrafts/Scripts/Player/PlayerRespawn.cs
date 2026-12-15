@@ -48,7 +48,13 @@ namespace SpaceAndCrafts.Player
             var shelf = GameObject.Find("ART_Checkpoint_Shelf");
             if (shelf != null)
             {
-                SetCheckpoint(shelf.transform.position + Vector3.up * 0.7f, shelf.transform.rotation);
+                var spawnPosition = shelf.transform.position + Vector3.up * 0.7f;
+                if (TryGetWalkableSpawnPosition(shelf.transform.position, out var groundedSpawn))
+                {
+                    spawnPosition = groundedSpawn;
+                }
+
+                SetCheckpoint(spawnPosition, shelf.transform.rotation);
                 _controller.enabled = false;
                 transform.SetPositionAndRotation(_checkpointPosition, _checkpointRotation);
                 _controller.enabled = true;
@@ -67,8 +73,48 @@ namespace SpaceAndCrafts.Player
                     transform.SetPositionAndRotation(_checkpointPosition, _checkpointRotation);
                     _controller.enabled = true;
                     _motor?.HardResetState();
+                    // A restored checkpoint can overlap an active patrol or its notice
+                    // radius. Give the player the same short recovery window used after
+                    // a fall so Continue never starts with an unavoidable hit.
+                    _invulnerableUntil = Time.time + invulnerabilityDuration;
                 }
             }
+        }
+
+        private bool TryGetWalkableSpawnPosition(Vector3 markerPosition, out Vector3 spawnPosition)
+        {
+            spawnPosition = default;
+            var supportMask = _motor != null ? _motor.GroundSupportMask : Physics.DefaultRaycastLayers;
+            var origin = markerPosition + Vector3.up * 4f;
+            var hits = Physics.RaycastAll(origin, Vector3.down, 12f, supportMask,
+                QueryTriggerInteraction.Ignore);
+            var closestDistance = float.PositiveInfinity;
+            var support = default(RaycastHit);
+
+            for (var i = 0; i < hits.Length; i++)
+            {
+                var hit = hits[i];
+                if (hit.collider == null || hit.collider.transform == transform
+                    || hit.collider.transform.IsChildOf(transform) || hit.normal.y < 0.65f
+                    || hit.distance >= closestDistance)
+                {
+                    continue;
+                }
+
+                closestDistance = hit.distance;
+                support = hit;
+            }
+
+            if (float.IsPositiveInfinity(closestDistance))
+            {
+                return false;
+            }
+
+            var controllerBottomOffset = (_controller.center.y - _controller.height * 0.5f)
+                * transform.lossyScale.y;
+            spawnPosition = markerPosition;
+            spawnPosition.y = support.point.y - controllerBottomOffset + _controller.skinWidth;
+            return true;
         }
 
         private void LateUpdate()
@@ -295,13 +341,27 @@ namespace SpaceAndCrafts.Player
                 dir.y = Mathf.Max(0.35f, dir.y);
                 var launchSpeed = speed > 0f ? speed : knockbackSpeed;
                 var knockbackDirection = dir.normalized;
-                _motor.ApplyLaunch(knockbackDirection * launchSpeed);
+                // Preserve the contact impulse briefly when the player isn't
+                // steering. Normal air control resumes immediately afterward.
+                _motor.ApplyLaunch(knockbackDirection * launchSpeed, unsteeredPlanarCarrySeconds: 0.22f);
                 _knockbackEventCountForDiagnostics++;
                 _lastKnockbackSpeedForDiagnostics = launchSpeed;
-                var animator = GetComponent<SplatSkeletonAnimator>();
-                if (animator != null)
+                // Odyssey/Meshy is the active production visual on the current
+                // player prefab. The legacy skeleton animator is disabled there,
+                // so sending knockback only to it silently drops the visible hit
+                // reaction. Keep the skeleton path for older player visuals.
+                var meshyAnimator = SplatMeshyAnimatorDriver.FindForPlayer(transform);
+                if (meshyAnimator != null)
                 {
-                    animator.PlayHitReaction(knockbackDirection);
+                    meshyAnimator.TriggerHitReaction(knockbackDirection);
+                }
+                else
+                {
+                    var animator = GetComponent<SplatSkeletonAnimator>();
+                    if (animator != null)
+                    {
+                        animator.PlayHitReaction(knockbackDirection);
+                    }
                 }
             }
 

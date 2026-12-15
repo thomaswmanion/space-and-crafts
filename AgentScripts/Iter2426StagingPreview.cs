@@ -1,0 +1,14 @@
+using System.Linq;
+using System.Reflection;
+using UnityEngine;
+using SpaceAndCrafts.Cameras;
+var p=Object.FindObjectsByType<SpaceAndCrafts.Player.SplatMotor>().First();
+p.GetComponent<SpaceAndCrafts.Player.SplatInputReader>().DebugSetMove(Vector2.zero);p.enabled=false;
+var cc=p.GetComponent<CharacterController>();cc.enabled=false;p.transform.position=new Vector3(7f,0.25f,22.5f);p.transform.rotation=Quaternion.identity;cc.enabled=true;p.HardResetState();
+var rig=Object.FindAnyObjectByType<PlatformingCameraRig>();var f=BindingFlags.Instance|BindingFlags.NonPublic;typeof(PlatformingCameraRig).GetField("_yaw",f).SetValue(rig,0f);typeof(PlatformingCameraRig).GetField("_initialYaw",f).SetValue(rig,0f);typeof(PlatformingCameraRig).GetField("_recentering",f).SetValue(rig,false);
+var s=Object.FindObjectsByType<SpaceAndCrafts.AI.ScrapSpitter>().First(x=>x.name=="ART_ScrapSpitter_0");s.Configure(new Vector3(4.5f,0.25f,28.5f));
+var rock=GameObject.Find("World1_Boulder_07");if(rock!=null)rock.transform.position=new Vector3(11f,rock.transform.position.y,18.8f);
+var fence=Object.FindObjectsByType<Renderer>().FirstOrDefault(r=>r.name=="World1_TrailFenceBunting"&&Mathf.Abs(r.bounds.center.x-5.76f)<0.3f&&Mathf.Abs(r.bounds.center.z-21.81f)<0.4f);if(fence!=null)fence.transform.position=new Vector3(8.8f,fence.transform.position.y,21.81f);
+var flower=Object.FindObjectsByType<Renderer>().FirstOrDefault(r=>r.name=="World1_WildflowerPatch"&&Mathf.Abs(r.bounds.center.x-4.59f)<0.3f&&Mathf.Abs(r.bounds.center.z-28.48f)<0.4f);if(flower!=null)flower.transform.position=new Vector3(9f,flower.transform.position.y,30.5f);
+typeof(SpaceAndCrafts.AI.ScrapSpitter).GetField("_windupStartedAt",f).SetValue(s,-1f);typeof(SpaceAndCrafts.AI.ScrapSpitter).GetField("_nextFire",f).SetValue(s,Time.time+0.1f);Time.timeScale=0.1f;
+return $"player={p.transform.position} enemy={s.transform.position} dist={Vector3.Distance(p.transform.position,s.transform.position):F1} movedRock={(rock!=null)} movedFence={(fence!=null)} movedFlowers={(flower!=null)}";

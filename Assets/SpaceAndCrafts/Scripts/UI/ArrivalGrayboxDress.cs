@@ -68,6 +68,13 @@ namespace SpaceAndCrafts.UI
 
         private void Dress()
         {
+            // Yield cleanly when the authored World 1 Open-Land peninsula is present so
+            // painterly URP materials and sculpted terrain are never overwritten with graybox tints.
+            if (GameObject.Find("World1_OpenLandRoot") != null)
+            {
+                return;
+            }
+
             var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
             if (shader == null)
             {

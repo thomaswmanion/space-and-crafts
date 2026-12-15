@@ -1,11 +1,14 @@
+using SpaceAndCrafts.Art;
 using UnityEngine;
 using Unity.Profiling;
 
 namespace SpaceAndCrafts.Player
 {
     /// <summary>
-    /// Third-person CharacterController motor. Feel-first; abilities deferred.
-    /// Phase 2 fills in polish; architecture is intentionally small.
+    /// Third-person CharacterController motor tuned for Mario Galaxy / Odyssey feel:
+    /// crisp camera-relative movement, snappy skid-turn reversal, variable jump height
+    /// with buoyant apex hang-time, generous coyote time & jump buffer, smooth rolling-hill
+    /// slope contact, and responsive bounce/launch arcs.
     /// </summary>
     [RequireComponent(typeof(CharacterController))]
     public sealed class SplatMotor : MonoBehaviour
@@ -17,10 +20,12 @@ namespace SpaceAndCrafts.Player
         [SerializeField] private SplatMotorSettings settings;
         [SerializeField] private SplatInputReader input;
         [SerializeField] private Transform cameraTransform;
-        [SerializeField] private float craftedLaunchProofDuration = 2.5f;
+        [SerializeField] private float craftedLaunchProofDuration = 3.2f;
 
         private CharacterController _controller;
         private Vector3 _velocity;
+        private Vector3 _groundNormal = Vector3.up;
+        private Vector3 _groundSupportPoint;
         private float _coyoteTimer;
         private float _jumpBufferTimer;
         private bool _jumpCutAvailable;
@@ -28,23 +33,51 @@ namespace SpaceAndCrafts.Player
         private bool _skipGravityThisFrame;
         private float _moveBoostMultiplier = 1f;
         private float _moveBoostUntil;
+        private float _unsteeredPlanarLaunchCarryUntil;
         private float _floatUntil;
         private bool _groundPounding;
         private float _craftedLaunchProvenUntil;
+        private float _nextSkidDustTime;
+        private float _lastAirborneFeetY = float.NaN;
+        private int _airborneStompSequenceId;
+        private int _consumedAirborneStompSequenceId = -1;
+        private int _landingSequenceId;
+        private int _consumedLandingStompSequenceId = -1;
         private readonly RaycastHit[] _groundSupportHits = new RaycastHit[8];
         private const float MinimumGroundNormalY = 0.65f;
+        private const float StompBounceContactGraceSeconds = 0.22f;
+        private float _stompBounceProtectedUntil;
+        private Vector3 _aimFacingDirection;
+        private bool _aimFacingActive;
 
         public bool IsGrounded { get; private set; }
+        public Vector3 GroundNormal => _groundNormal;
+        /// <summary>The walkable contact selected by the motor's current grounding probe.</summary>
+        public Vector3 GroundSupportPoint => _groundSupportPoint;
+        public float GroundSlopeAngle => Vector3.Angle(_groundNormal, Vector3.up);
+        public bool IsSkidding { get; private set; }
+        public bool IsAtJumpApex => !IsGrounded && !_groundPounding && settings != null
+            && Mathf.Abs(_velocity.y) <= Mathf.Max(0.1f, settings.ApexHangVelocityThreshold);
         public int GroundSupportMask => settings != null && settings.GroundMask.value != 0
             ? settings.GroundMask.value
             : DefaultWalkableGroundMask;
         public float LastLandingImpactSpeed { get; private set; }
+        public float LastLandingTime { get; private set; } = -1f;
+        public float LastLandingApproachFeetY { get; private set; } = float.NaN;
+        public float LastLandingPreviousAirborneFeetY { get; private set; } = float.NaN;
+        public float LastLandingFeetY { get; private set; } = float.NaN;
+        public Vector3 LastLandingPosition { get; private set; }
+        public int LastLandingSequenceId => _landingSequenceId;
+        public int AirborneStompSequenceId => _airborneStompSequenceId;
         public bool IsGroundPounding => _groundPounding;
+        public bool IsStompBounceProtected => Time.time < _stompBounceProtectedUntil;
         public bool WalkableSupportUnderCapsuleForDiagnostics => HasWalkableSupportBelow();
         public int WalkableSupportProbeIndexForDiagnostics { get; private set; } = -1;
         public Vector3 PlanarVelocity => new Vector3(_velocity.x, 0f, _velocity.z);
         public Vector3 LastRequestedMoveForDiagnostics { get; private set; }
         public Vector3 LastAppliedMoveForDiagnostics { get; private set; }
+        /// <summary>Planar world speed measured from the CharacterController's actual prior-frame displacement.</summary>
+        public Vector3 LastAppliedPlanarVelocity { get; private set; }
         public float VerticalVelocity => _velocity.y;
         public float EstimatedJumpFlightSeconds => settings != null
             ? 2f * Mathf.Sqrt(2f * Mathf.Max(0f, settings.JumpHeight)
@@ -54,11 +87,14 @@ namespace SpaceAndCrafts.Player
 
         public event System.Action Landed;
         public event System.Action Jumped;
+        public event System.Action<Vector3> SkidTurned;
 
         /// <summary>Zero locomotion state after checkpoint warp so fall momentum cannot carry over.</summary>
         public void HardResetState()
         {
             _velocity = Vector3.zero;
+            _groundNormal = Vector3.up;
+            IsSkidding = false;
             _coyoteTimer = 0f;
             _jumpBufferTimer = 0f;
             _jumpCutAvailable = false;
@@ -68,16 +104,82 @@ namespace SpaceAndCrafts.Player
             _moveBoostUntil = 0f;
             _floatUntil = 0f;
             _groundPounding = false;
+            _stompBounceProtectedUntil = 0f;
             _craftedLaunchProvenUntil = 0f;
+            _unsteeredPlanarLaunchCarryUntil = 0f;
+            LastLandingImpactSpeed = 0f;
+            LastLandingTime = -1f;
+            LastAppliedPlanarVelocity = Vector3.zero;
+            LastLandingApproachFeetY = float.NaN;
+            LastLandingPreviousAirborneFeetY = float.NaN;
+            LastLandingFeetY = float.NaN;
+            LastLandingPosition = transform.position;
+            _lastAirborneFeetY = float.NaN;
+            _aimFacingActive = false;
+            _aimFacingDirection = Vector3.zero;
+            _airborneStompSequenceId = 0;
+            _consumedAirborneStompSequenceId = -1;
+            _landingSequenceId = 0;
+            _consumedLandingStompSequenceId = -1;
+        }
+
+        /// <summary>Allows only one Mite to consume a single airborne stomp arc.</summary>
+        public bool TryConsumeAirborneStompContact()
+        {
+            if (_airborneStompSequenceId <= 0
+                || _consumedAirborneStompSequenceId == _airborneStompSequenceId)
+            {
+                return false;
+            }
+
+            _consumedAirborneStompSequenceId = _airborneStompSequenceId;
+            return true;
+        }
+
+        /// <summary>Allows only one Mite to consume a single hard landing.</summary>
+        public bool TryConsumeLandingStompContact()
+        {
+            if (_landingSequenceId <= 0
+                || _consumedLandingStompSequenceId == _landingSequenceId)
+            {
+                return false;
+            }
+
+            _consumedLandingStompSequenceId = _landingSequenceId;
+            return true;
+        }
+
+        /// <summary>
+        /// Temporarily face an aimed action while keeping movement camera-relative.
+        /// Clear the override when aiming ends so ordinary movement resumes owning facing.
+        /// </summary>
+        public void SetAimFacingDirection(Vector3 worldDirection)
+        {
+            worldDirection.y = 0f;
+            if (worldDirection.sqrMagnitude < 0.0001f)
+            {
+                ClearAimFacingDirection();
+                return;
+            }
+
+            _aimFacingDirection = worldDirection.normalized;
+            _aimFacingActive = true;
+        }
+
+        public void ClearAimFacingDirection()
+        {
+            _aimFacingActive = false;
+            _aimFacingDirection = Vector3.zero;
         }
 
         /// <summary>Used by inventions like Boing-O-Matic. Replaces vertical velocity when upward.</summary>
-        public void ApplyLaunch(Vector3 worldVelocity)
+        public void ApplyLaunch(Vector3 worldVelocity, float unsteeredPlanarCarrySeconds = 0f)
         {
             // Only ApplyCraftedLaunch may grant invention-hit proof. Generic
             // launches such as boss knockback, rescue lifts, and enemy hits
             // must invalidate any proof left by an earlier spring.
             _craftedLaunchProvenUntil = 0f;
+            _unsteeredPlanarLaunchCarryUntil = Time.time + Mathf.Max(0f, unsteeredPlanarCarrySeconds);
             _velocity.x = worldVelocity.x;
             _velocity.z = worldVelocity.z;
             if (worldVelocity.y > _velocity.y)
@@ -98,10 +200,36 @@ namespace SpaceAndCrafts.Player
         }
 
         /// <summary>Marks a launch from a crafted traversal tool for invention-gated encounters.</summary>
-        public void ApplyCraftedLaunch(Vector3 worldVelocity)
+        public void ApplyCraftedLaunch(Vector3 worldVelocity, float planarCarrySeconds = 0f)
         {
-            ApplyLaunch(worldVelocity);
+            ApplyLaunch(worldVelocity, planarCarrySeconds);
             _craftedLaunchProvenUntil = Time.time + Mathf.Max(0.1f, craftedLaunchProofDuration);
+        }
+
+        /// <summary>Mario-style bouncy hop after stomping a craft enemy. Holding Jump boosts height.</summary>
+        public void ApplyStompBounce(float bounceHeight = -1f, bool allowHoldBoost = true)
+        {
+            var gravityAbs = settings != null ? Mathf.Max(0.1f, Mathf.Abs(settings.Gravity)) : 46f;
+            var targetHeight = bounceHeight > 0f
+                ? bounceHeight
+                : (settings != null ? Mathf.Max(0.8f, settings.StompBounceHeight) : 2.1f);
+            if (allowHoldBoost && input != null && input.JumpHeld)
+            {
+                var holdMult = settings != null ? Mathf.Max(1f, settings.StompBounceHoldMultiplier) : 1.35f;
+                targetHeight *= holdMult;
+            }
+
+            var bounceVelocity = Mathf.Sqrt(2f * gravityAbs * targetHeight);
+            _groundPounding = false;
+            _stompBounceProtectedUntil = Time.time + StompBounceContactGraceSeconds;
+            _velocity.y = Mathf.Max(_velocity.y, bounceVelocity);
+            _coyoteTimer = 0f;
+            _jumpBufferTimer = 0f;
+            _jumpCutAvailable = true;
+            _skipGravityThisFrame = true;
+            BeginAirborne();
+            SeparateFromGround(0.06f);
+            Jumped?.Invoke();
         }
 
         /// <summary>Temporary planar speed multiplier for invention teach pads.</summary>
@@ -177,18 +305,53 @@ namespace SpaceAndCrafts.Player
             ApplyMove(dt);
             TryJump(dt);
             ApplyGravity(dt);
-            LastRequestedMoveForDiagnostics = _velocity * dt;
+            var moveStep = ComputeFrameDisplacement(dt);
+            LastRequestedMoveForDiagnostics = moveStep;
             var beforeMove = transform.position;
-            _controller.Move(LastRequestedMoveForDiagnostics);
+            var feetBeforeMoveY = _controller.bounds.min.y;
+            _controller.Move(moveStep);
             LastAppliedMoveForDiagnostics = transform.position - beforeMove;
+            var frameDuration = Mathf.Max(Time.deltaTime, 0.0001f);
+            LastAppliedPlanarVelocity = new Vector3(
+                LastAppliedMoveForDiagnostics.x,
+                0f,
+                LastAppliedMoveForDiagnostics.z) / frameDuration;
             // Reconcile contact after the controller's actual displacement so
             // landing/grounded consumers don't remain one frame behind a new
             // support surface. The existing takeoff lockout still guards the
             // immediate post-jump controller contact reported by Unity.
-            UpdateGrounding();
+            UpdateGrounding(feetBeforeMoveY);
+            _lastAirborneFeetY = IsGrounded ? float.NaN : _controller.bounds.min.y;
         }
 
-        private void UpdateGrounding()
+        private Vector3 ComputeFrameDisplacement(float dt)
+        {
+            // Project grounded planar motion onto rolling-hill terrain slopes and sloped
+            // craft bridges so running downhill at full speed hugs the deck without micro-hopping.
+            if (IsGrounded && _velocity.y <= 0f && _groundNormal.y < 0.999f && _groundNormal.y >= MinimumGroundNormalY)
+            {
+                var planar = new Vector3(_velocity.x, 0f, _velocity.z);
+                if (planar.sqrMagnitude > 0.0001f)
+                {
+                    var planarSpeed = planar.magnitude;
+                    var alongSlope = Vector3.ProjectOnPlane(planar, _groundNormal).normalized * planarSpeed;
+                    var slopeFactor = Mathf.InverseLerp(1f, MinimumGroundNormalY, _groundNormal.y);
+                    var stickForce = Mathf.Lerp(settings.GroundedStickForce, settings.SlopeStickForce, slopeFactor);
+                    if (alongSlope.y < -0.01f)
+                    {
+                        // Extra downhill hug proportional to speed keeps CharacterController.isGrounded
+                        // solid across fast sloped bridges and rolling meadow descents.
+                        stickForce = Mathf.Min(stickForce, -planarSpeed * 1.45f);
+                    }
+                    var vertical = Mathf.Min(alongSlope.y, 0f) + stickForce;
+                    return new Vector3(alongSlope.x, vertical, alongSlope.z) * dt;
+                }
+            }
+
+            return _velocity * dt;
+        }
+
+        private void UpdateGrounding(float landingApproachFeetY = float.NaN)
         {
             var wasGrounded = IsGrounded;
             // isGrounded can stay true while the capsule scrapes the side of a
@@ -208,10 +371,19 @@ namespace SpaceAndCrafts.Player
                     // Preserve downward speed before the ground-stick force
                     // replaces it; the landing animation uses the real impact.
                     LastLandingImpactSpeed = Mathf.Max(0f, -_velocity.y);
+                    LastLandingTime = Time.time;
+                    LastLandingApproachFeetY = !float.IsNaN(landingApproachFeetY)
+                        ? landingApproachFeetY
+                        : _lastAirborneFeetY;
+                    LastLandingPreviousAirborneFeetY = _lastAirborneFeetY;
+                    LastLandingFeetY = _controller.bounds.min.y;
+                    LastLandingPosition = transform.position;
+                    _landingSequenceId++;
                 }
                 if (_velocity.y < 0f)
                 {
-                    _velocity.y = settings.GroundedStickForce;
+                    var slopeFactor = Mathf.InverseLerp(1f, MinimumGroundNormalY, _groundNormal.y);
+                    _velocity.y = Mathf.Lerp(settings.GroundedStickForce, settings.SlopeStickForce, slopeFactor);
                 }
 
                 if (!wasGrounded)
@@ -226,6 +398,18 @@ namespace SpaceAndCrafts.Player
                     Landed?.Invoke();
                     _groundPounding = false;
                 }
+            }
+            else
+            {
+                if (wasGrounded)
+                {
+                    // Walking off a ledge starts a new one-shot stomp arc even
+                    // though no explicit jump method called BeginAirborne().
+                    _airborneStompSequenceId++;
+                }
+
+                _groundNormal = Vector3.up;
+                IsSkidding = false;
             }
         }
 
@@ -243,8 +427,9 @@ namespace SpaceAndCrafts.Player
             // The controller can report a walkable Below contact on the uphill
             // rim of its capsule while the center support ray misses the same
             // slope by a few millimetres. Keep the check local to the capsule
-            // foot plane, but give that ray enough margin to confirm the contact.
-            var probeDistance = _controller.skinWidth + 0.075f;
+            // foot plane, but give that ray enough margin to confirm the contact
+            // on rolling hills as well as flat pads.
+            var probeDistance = _controller.skinWidth + 0.18f;
             // A single center ray falsely drops the grounded state when a narrow
             // deck supports the capsule's sole area but not its exact center.
             // Sample a compact cross under the foot plane; IsGrounded still
@@ -270,6 +455,8 @@ namespace SpaceAndCrafts.Player
                 var hitCount = Physics.RaycastNonAlloc(sampleOrigin, Vector3.down,
                     _groundSupportHits, probeDistance, groundMask,
                     QueryTriggerInteraction.Ignore);
+                var nearestWalkableHit = default(RaycastHit);
+                var nearestWalkableDistance = float.PositiveInfinity;
                 for (var i = 0; i < hitCount; i++)
                 {
                     var hit = _groundSupportHits[i];
@@ -279,7 +466,25 @@ namespace SpaceAndCrafts.Player
                         continue;
                     }
 
+                    // RaycastNonAlloc does not guarantee hit order. When authored
+                    // land and a trail deck overlap at a bank, choosing the first
+                    // buffer entry can flip Splat's support normal/height frame to
+                    // frame. Keep the nearest walkable face for this sample; at an
+                    // equal-distance seam prefer the flatter surface.
+                    if (hit.distance < nearestWalkableDistance - 0.0001f
+                        || (Mathf.Abs(hit.distance - nearestWalkableDistance) <= 0.0001f
+                            && hit.normal.y > nearestWalkableHit.normal.y))
+                    {
+                        nearestWalkableHit = hit;
+                        nearestWalkableDistance = hit.distance;
+                    }
+                }
+
+                if (nearestWalkableHit.collider != null)
+                {
                     WalkableSupportProbeIndexForDiagnostics = sample;
+                    _groundNormal = nearestWalkableHit.normal.normalized;
+                    _groundSupportPoint = nearestWalkableHit.point;
                     return true;
                 }
             }
@@ -298,6 +503,17 @@ namespace SpaceAndCrafts.Player
             if (!input.JumpPressedThisFrame || input.Move.y > -0.45f)
             {
                 return;
+            }
+
+            // Do not hijack a jump buffer when Splat is moments from touching ground.
+            if (_velocity.y < 0f && _controller != null)
+            {
+                var feetOrigin = new Vector3(_controller.bounds.center.x,
+                    _controller.bounds.min.y + 0.05f, _controller.bounds.center.z);
+                if (Physics.Raycast(feetOrigin, Vector3.down, 0.45f, GroundSupportMask, QueryTriggerInteraction.Ignore))
+                {
+                    return;
+                }
             }
 
             _groundPounding = true;
@@ -327,14 +543,31 @@ namespace SpaceAndCrafts.Player
 
         private void ApplyMove(float dt)
         {
-            // The pound commits to its descent, but carries the pre-pound run-up
-            // rather than braking horizontal velocity to zero in mid-air.
-            if (_groundPounding)
+            // Crafted traversal launches should keep their authored forward
+            // momentum briefly when the player is not steering. Directional
+            // input still uses normal air control, so the carry remains steerable.
+            if (!IsGrounded && Time.time < _unsteeredPlanarLaunchCarryUntil
+                && input.Move.sqrMagnitude < 0.0025f)
             {
+                IsSkidding = false;
                 return;
             }
 
             var moveInput = Vector2.ClampMagnitude(input.Move, 1f);
+            if (_groundPounding)
+            {
+                // Down is the ground-pound activation control. Keep it from
+                // steering Splat backward while held, but allow W/A/D or a
+                // forward/sideways stick correction to keep a crafted launch
+                // from carrying him into the arch or scenery during the dive.
+                moveInput.y = Mathf.Max(0f, moveInput.y);
+                if (moveInput.sqrMagnitude < 0.0025f)
+                {
+                    IsSkidding = false;
+                    return;
+                }
+            }
+
             Vector3 desired;
 
             if (cameraTransform != null)
@@ -362,28 +595,77 @@ namespace SpaceAndCrafts.Player
             }
 
             var currentPlanar = PlanarVelocity;
-            var accel = desired.sqrMagnitude > currentPlanar.sqrMagnitude
-                ? settings.Acceleration
-                : settings.Deceleration;
+            var currentSpeed = currentPlanar.magnitude;
+            var desiredSpeed = desired.magnitude;
+            var isReversing = false;
+            if (currentSpeed > settings.MaxSpeed * 0.42f && desiredSpeed > 0.25f)
+            {
+                var alignment = Vector3.Dot(currentPlanar / currentSpeed, desired / desiredSpeed);
+                isReversing = alignment < -0.25f;
+            }
+
+            float accel;
+            if (IsGrounded && isReversing)
+            {
+                accel = settings.Deceleration * Mathf.Max(1f, settings.TurnAroundBoost);
+                if (!IsSkidding)
+                {
+                    SkidTurned?.Invoke(currentPlanar.normalized);
+                }
+                IsSkidding = true;
+                if (Time.time >= _nextSkidDustTime && _controller != null)
+                {
+                    TempLandDustBurst.Spawn(transform.position, _controller.bounds.min.y, 0.35f, false);
+                    _nextSkidDustTime = Time.time + 0.14f;
+                }
+            }
+            else
+            {
+                IsSkidding = false;
+                accel = desired.sqrMagnitude > currentPlanar.sqrMagnitude
+                    ? settings.Acceleration
+                    : settings.Deceleration;
+            }
 
             if (!IsGrounded)
             {
                 accel *= settings.AirControlPercent;
+                if (_groundPounding)
+                {
+                    // Preserve the decisive downward commitment while still
+                    // giving the player enough lateral control to correct a
+                    // Boing launch aimed past the relay.
+                    accel *= 0.4f;
+                }
+                else if (IsAtJumpApex)
+                {
+                    accel *= Mathf.Max(1f, settings.ApexAirControlMultiplier);
+                }
             }
 
             var planar = Vector3.MoveTowards(currentPlanar, desired, accel * dt);
             _velocity.x = planar.x;
             _velocity.z = planar.z;
 
-            if (planar.sqrMagnitude > 0.01f)
+            if (_aimFacingActive && _aimFacingDirection.sqrMagnitude > 0.0001f)
+            {
+                var look = Quaternion.LookRotation(_aimFacingDirection, Vector3.up);
+                var turnRate = IsSkidding ? settings.TurnSpeedDegrees * 1.45f : settings.TurnSpeedDegrees;
+                transform.rotation = Quaternion.RotateTowards(
+                    transform.rotation,
+                    look,
+                    turnRate * dt);
+            }
+            else if (planar.sqrMagnitude > 0.01f)
             {
                 var look = Quaternion.LookRotation(planar.normalized, Vector3.up);
                 // Rotate once at the authored turn rate. A second smoothing layer
                 // made direction changes lag behind the already-accelerated motor.
+                var turnRate = IsSkidding ? settings.TurnSpeedDegrees * 1.45f : settings.TurnSpeedDegrees;
                 transform.rotation = Quaternion.RotateTowards(
                     transform.rotation,
                     look,
-                    settings.TurnSpeedDegrees * dt);
+                    turnRate * dt);
             }
         }
 
@@ -411,6 +693,7 @@ namespace SpaceAndCrafts.Player
             _coyoteTimer = 0f;
             _jumpCutAvailable = true;
             _skipGravityThisFrame = true;
+            IsSkidding = false;
             BeginAirborne();
             // CharacterController cancels upward Move while still intersecting ground — peel off the floor.
             SeparateFromGround(0.06f);
@@ -450,6 +733,19 @@ namespace SpaceAndCrafts.Player
             }
 
             var gravity = settings.Gravity;
+            var apexThreshold = Mathf.Max(0.1f, settings.ApexHangVelocityThreshold);
+            var cuttingJump = !input.JumpHeld && _jumpCutAvailable && _velocity.y > 0f;
+            if (!cuttingJump && Mathf.Abs(_velocity.y) <= apexThreshold)
+            {
+                // Buoyant Mario-style apex hang-time makes mid-air landing adjustments effortless.
+                gravity *= Mathf.Clamp(settings.ApexGravityMultiplier, 0.35f, 1f);
+            }
+            else if (_velocity.y < -apexThreshold)
+            {
+                // Slightly snappier descent keeps jumps crisp and grounded.
+                gravity *= Mathf.Clamp(settings.FallGravityMultiplier, 1f, 1.5f);
+            }
+
             _velocity.y += gravity * dt;
             // Soft terminal fall — avoids brick-landing from tall drops.
             const float maxFall = -28f;
@@ -461,6 +757,11 @@ namespace SpaceAndCrafts.Player
 
         private void BeginAirborne()
         {
+            if (IsGrounded)
+            {
+                _airborneStompSequenceId++;
+            }
+
             IsGrounded = false;
             _ungroundedLockout = 0.14f;
         }

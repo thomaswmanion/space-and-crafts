@@ -33,6 +33,8 @@ namespace SpaceAndCrafts.Player
         private Vector3 _skinnedSquashBoneRestScale = Vector3.one;
         private Vector3 _skinnedSquashScale = Vector3.one;
         private Vector3 _skinnedSquashTarget = Vector3.one;
+        private bool _initialSpawnSettleHandled;
+        private bool _hasJumpedSinceSpawn;
         private float _footTimer;
         private float _skinnedSquashRecoverAt;
         private SplatSkeletonAnimator _boundAnimator;
@@ -121,13 +123,14 @@ namespace SpaceAndCrafts.Player
             var shapedTarget = Vector3.Scale(_targetScale, shape);
             if (_skinnedSquashBone != null)
             {
-                // Keep the model root and feet stable. Apply only the discrete impact squash
-                // to this rig; an additional idle/run scale pulse made the body feel gelatinous.
+                // Keep the model root and feet stable. Reset the bone's presentation
+                // scale before Animator evaluation; the LateUpdate below layers the
+                // discrete impact squash onto the pose produced by the current clip.
+                // Pre-applying _skinnedSquashScale here and multiplying it again in
+                // LateUpdate doubled the squash whenever a clip did not animate Body scale.
                 visualRoot.localScale = Vector3.Lerp(visualRoot.localScale, _defaultScale, blend);
                 _skinnedSquashScale = Vector3.Lerp(_skinnedSquashScale, _skinnedSquashTarget, blend);
-                _skinnedSquashBone.localScale = Vector3.Scale(
-                    _skinnedSquashBoneRestScale,
-                    _skinnedSquashScale);
+                _skinnedSquashBone.localScale = _skinnedSquashBoneRestScale;
             }
             else
             {
@@ -138,16 +141,16 @@ namespace SpaceAndCrafts.Player
 
         private void LateUpdate()
         {
-            // Meshy animation restores every imported bind scale in its own
-            // LateUpdate to prevent animated scale channels stretching Splat.
-            // Reapply only the small, authored landing impact after that safety
-            // pass; otherwise the Animator erases the squash before rendering.
-            // The physics root and jump scale remain untouched.
             if (!SplatMeshyVisualMode.IsEnabledOn(transform) || _skinnedSquashBone == null)
                 return;
 
-            _skinnedSquashBone.localScale = Vector3.Scale(
-                _skinnedSquashBoneRestScale, _skinnedSquashScale);
+            // Multiply impact squash onto the animated pose cleanly so authored
+            // clips (like Splat_Land) combine smoothly without snapping or erasing.
+            if ((_skinnedSquashScale - Vector3.one).sqrMagnitude > 0.00001f)
+            {
+                _skinnedSquashBone.localScale = Vector3.Scale(
+                    _skinnedSquashBone.localScale, _skinnedSquashScale);
+            }
         }
 
         private void RefreshEventBindings()
@@ -192,7 +195,7 @@ namespace SpaceAndCrafts.Player
         {
             if (SplatMeshyVisualMode.IsEnabledOn(transform))
             {
-                var meshy = transform.Find(SplatMeshyVisualMode.MeshyVisualRootName);
+                var meshy = SplatMeshyVisualMode.ResolveVisual(transform);
                 if (meshy != null && visualRoot != meshy)
                 {
                     visualRoot = meshy;
@@ -203,7 +206,7 @@ namespace SpaceAndCrafts.Player
             {
                 var organic = transform.Find(OrganicSplatBuilder.VisualRootName);
                 var meshy = SplatMeshyVisualMode.IsEnabledOn(transform)
-                    ? transform.Find(SplatMeshyVisualMode.MeshyVisualRootName)
+                    ? SplatMeshyVisualMode.ResolveVisual(transform)
                     : null;
                 visualRoot = meshy != null ? meshy : organic != null ? organic : transform;
             }
@@ -221,10 +224,10 @@ namespace SpaceAndCrafts.Player
             _skinnedSquashBone = FindDeep(visualRoot, OrganicSplatBuilder.SpineName);
             if (_skinnedSquashBone == null && SplatMeshyVisualMode.IsEnabledOn(transform))
             {
-                // Meshy humanoid exports use standard bone names, unlike the
-                // ART_Organic rig. Put the landing impulse on the torso joint
-                // instead of scaling the whole visual and moving its feet.
-                _skinnedSquashBone = FindDeep(visualRoot, "Spine")
+                // Odyssey Hero rig puts the round ball on "Body"; legacy Meshy
+                // humanoid exports use "Spine" / "Spine01" / "UpperChest".
+                _skinnedSquashBone = FindDeep(visualRoot, "Body")
+                    ?? FindDeep(visualRoot, "Spine")
                     ?? FindDeep(visualRoot, "Spine01")
                     ?? FindDeep(visualRoot, "UpperChest");
             }
@@ -281,6 +284,20 @@ namespace SpaceAndCrafts.Player
         private void HandleLanded()
         {
             LandedEventCountForDiagnostics++;
+
+            // PlayerRespawn may place Splat above the checkpoint when the marker
+            // has no walkable support beneath it. Ignore that automatic settle as
+            // a player landing so it cannot begin the level with a false squash.
+            var isInitialSpawnSettle = !_initialSpawnSettleHandled
+                && !_hasJumpedSinceSpawn
+                && Time.timeSinceLevelLoad < 0.75f
+                && (motor == null || !motor.IsGroundPounding);
+            if (isInitialSpawnSettle)
+            {
+                _initialSpawnSettleHandled = true;
+                return;
+            }
+
             var pounding = motor != null && motor.IsGroundPounding;
             if (_skinnedSquashBone != null)
             {
@@ -309,6 +326,7 @@ namespace SpaceAndCrafts.Player
 
         private void HandleJumped()
         {
+            _hasJumpedSinceSpawn = true;
             // Scene overrides can outlive a tuning change. Keep jump feedback
             // deliberately subtle so no stale value can elongate the full hero.
             if (_skinnedSquashBone != null)
@@ -333,5 +351,6 @@ namespace SpaceAndCrafts.Player
                 MinimumJumpUniformScale, MaximumJumpUniformScale);
             return Vector3.one * uniformScale;
         }
+
     }
 }

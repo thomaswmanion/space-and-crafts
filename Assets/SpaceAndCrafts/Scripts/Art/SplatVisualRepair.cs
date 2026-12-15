@@ -116,7 +116,7 @@ namespace SpaceAndCrafts.Art
             if (SplatMeshyVisualMode.IsEnabledOn(transform))
             {
                 _poseAnimator = null;
-                var meshRoot = transform.Find(SplatMeshyVisualMode.MeshyVisualRootName);
+                var meshRoot = SplatMeshyVisualMode.ResolveVisual(transform);
                 if (!MeshyModeRoots.Contains(transform.GetEntityId()) || meshRoot == null
                     || !meshRoot.gameObject.activeSelf)
                 {
@@ -193,6 +193,69 @@ namespace SpaceAndCrafts.Art
             // driver use its whole-visual bounds fallback instead; that seats the
             // imported silhouette without deforming the rig.
             return false;
+        }
+
+        /// <summary>
+        /// Samples the imported Meshy feet after animation for diagnostics only.
+        /// This deliberately does not reposition or rotate the visual or rig.
+        /// </summary>
+        public bool SampleMeshyGroundedSolesForDiagnostics()
+        {
+            var root = transform;
+            var motor = _groundMotor != null ? _groundMotor : root.GetComponent<SplatMotor>();
+            var controller = root.GetComponent<CharacterController>();
+            var visual = ResolveSplatVisualRoot(root);
+            var missing = new Vector3(float.NaN, float.NaN, float.NaN);
+            LeftSoleWorldPointForDiagnostics = missing;
+            RightSoleWorldPointForDiagnostics = missing;
+            if (!SplatMeshyVisualMode.IsEnabledOn(root) || visual == null)
+            {
+                SoleContactDiagnostics = "method=Meshy read-only; visual mode/root unavailable";
+                return false;
+            }
+            if (motor == null || controller == null || !controller.enabled || !motor.IsGrounded)
+            {
+                SoleContactDiagnostics = $"method=Meshy read-only; grounded support unavailable (motor={motor != null}, controller={controller != null && controller.enabled}, grounded={motor != null && motor.IsGrounded})";
+                return false;
+            }
+
+            _groundMotor = motor;
+            if (_groundContactVisual != visual || _groundContactSkinnedRenderers == null
+                || _groundContactSkinnedRenderers.Length == 0)
+            {
+                _groundContactVisual = visual;
+                _groundContactRenderers = visual.GetComponentsInChildren<Renderer>(true);
+                _groundContactSkinnedRenderers = visual.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+                CacheLegWeightedVertices();
+                _groundContactMeshyLeftFootPivot = FindMeshyFootPivot(_groundContactSkinnedRenderers, true);
+                _groundContactMeshyRightFootPivot = FindMeshyFootPivot(_groundContactSkinnedRenderers, false);
+            }
+            if (_groundContactBakedMesh == null)
+            {
+                _groundContactBakedMesh = new Mesh { name = "SplatGroundContactDiagnosticBake", hideFlags = HideFlags.DontSave };
+            }
+
+            var hasLeft = TryMeasureWeightedFoot(true, out var leftY, out var leftWeight, out var leftPoint);
+            var hasRight = TryMeasureWeightedFoot(false, out var rightY, out var rightWeight, out var rightPoint);
+            var leftSupportY = 0f;
+            var rightSupportY = 0f;
+            var leftSupportName = string.Empty;
+            var rightSupportName = string.Empty;
+            var leftOffset = Vector2.zero;
+            var rightOffset = Vector2.zero;
+            var leftSupport = hasLeft && TryGetGroundSurfaceY(root, controller, leftPoint,
+                out leftSupportY, out leftSupportName, out leftOffset, out _);
+            var rightSupport = hasRight && TryGetGroundSurfaceY(root, controller, rightPoint,
+                out rightSupportY, out rightSupportName, out rightOffset, out _);
+            if (hasLeft) LeftSoleWorldPointForDiagnostics = leftPoint;
+            if (hasRight) RightSoleWorldPointForDiagnostics = rightPoint;
+            var leftPivot = _groundContactMeshyLeftFootPivot;
+            var rightPivot = _groundContactMeshyRightFootPivot;
+            SoleContactDiagnostics = $"method=Meshy read-only weighted vertices; visualLocalY={visual.localPosition.y:F3}, "
+                + $"leftSoleY={(hasLeft ? leftY.ToString("F3") : "unmeasured")}, leftSupport={(leftSupport ? $"{leftSupportName}@{leftSupportY:F3}" : "unavailable")}, leftGap={(leftSupport ? (leftY-leftSupportY).ToString("F3") : "n/a")}, leftWeight={(hasLeft ? leftWeight.ToString("F3") : "n/a")}, leftPivot={(leftPivot != null ? $"{leftPivot.name}@{leftPivot.position.y:F3}" : "missing")}, leftProbe={(leftSupport ? leftOffset.ToString("F3") : "n/a")}, "
+                + $"rightSoleY={(hasRight ? rightY.ToString("F3") : "unmeasured")}, rightSupport={(rightSupport ? $"{rightSupportName}@{rightSupportY:F3}" : "unavailable")}, rightGap={(rightSupport ? (rightY-rightSupportY).ToString("F3") : "n/a")}, rightWeight={(hasRight ? rightWeight.ToString("F3") : "n/a")}, rightPivot={(rightPivot != null ? $"{rightPivot.name}@{rightPivot.position.y:F3}" : "missing")}, rightProbe={(rightSupport ? rightOffset.ToString("F3") : "n/a")}, "
+                + $"cache={_groundContactCacheDiagnostics}, leftEval={_leftFootSampleEvaluationDiagnostics}, rightEval={_rightFootSampleEvaluationDiagnostics}";
+            return hasLeft || hasRight;
         }
 
         private void KeepSkinnedSolesSeated(Transform root)
@@ -1499,12 +1562,10 @@ namespace SpaceAndCrafts.Art
             var existingVisual = root.Find(OrganicSplatBuilder.VisualRootName);
             var hasCurrentFace = OrganicSplatBuilder.ContainsBone(existingVisual,
                 OrganicSplatBuilder.FaceVersionMarkerName);
-            var footRigCandidateAvailable = Resources.Load<GameObject>(
-                "Characters/Splat_Rigged_Candidate_Iter1137") != null;
             var existingHasFootRig = OrganicSplatBuilder.ContainsBone(existingVisual, "Bone_FootL")
                 && OrganicSplatBuilder.ContainsBone(existingVisual, "Bone_FootR");
             if (HasUsableSkinnedCharacter(existingVisual) && hasCurrentFace
-                && (!footRigCandidateAvailable || existingHasFootRig))
+                && existingHasFootRig)
             {
                 PrepareSkinnedCharacter(root, existingVisual);
                 return;
@@ -1519,7 +1580,7 @@ namespace SpaceAndCrafts.Art
             var riggedPrefab = Resources.Load<GameObject>("Characters/Splat_Rigged_Candidate_Iter241")
                 ?? Resources.Load<GameObject>("Characters/Splat_Rigged");
             if (riggedPrefab != null && (!HasUsableSkinnedCharacter(existingVisual)
-                || !hasCurrentFace || (footRigCandidateAvailable && !existingHasFootRig)))
+                || !hasCurrentFace || !existingHasFootRig))
             {
                 OrganicSplatBuilder.BuildVisualRoot(root, ApplyLit);
                 var installedVisual = root.Find(OrganicSplatBuilder.VisualRootName);
@@ -1612,6 +1673,8 @@ namespace SpaceAndCrafts.Art
                 }
             }
 
+            ApplyMeshyFaceReadability(meshy);
+
             HideCompetingSkinnedRigs(root, meshy);
 
             var organic = root.Find(OrganicSplatBuilder.VisualRootName);
@@ -1659,6 +1722,135 @@ namespace SpaceAndCrafts.Art
             personalityDriver.enabled = true;
         }
 
+        private static void ApplyMeshyFaceReadability(Transform visual)
+        {
+            if (visual == null)
+            {
+                return;
+            }
+
+            // Splat_Hero_Odyssey has authored deep-violet eyes, pure-white catchlights,
+            // and a sculpted curved backwards visor built directly into Splat_Hero_Mesh.
+            // Strip any legacy overlay spheres or duplicate cap bill so the authored hero
+            // silhouette renders cleanly without extra decals or double visors.
+            var hasAuthoredOdysseyHero = false;
+            foreach (var skin in visual.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                if (skin != null && (skin.name == "Splat_Hero_Mesh"
+                    || (skin.sharedMesh != null && skin.sharedMesh.name.Contains("Splat_Hero"))))
+                {
+                    hasAuthoredOdysseyHero = true;
+                    break;
+                }
+            }
+
+            if (hasAuthoredOdysseyHero)
+            {
+                foreach (var candidate in visual.GetComponentsInChildren<Transform>(true))
+                {
+                    if (candidate == null) continue;
+                    if (candidate.name.StartsWith("ART_SplatPupil_", System.StringComparison.Ordinal)
+                        || candidate.name.StartsWith("ART_SplatCatchlight_", System.StringComparison.Ordinal)
+                        || candidate.name == "ART_SplatBackwardCapBill")
+                    {
+                        candidate.gameObject.SetActive(false);
+                    }
+                }
+
+                return;
+            }
+
+            var catchlightMaterial = Resources.Load<Material>("Characters/Mat_Splat_Catchlight_ProductionV1");
+            var eyeNames = new[] { "EyeL", "EyeR" };
+            for (var eyeIndex = 0; eyeIndex < eyeNames.Length; eyeIndex++)
+            {
+                Transform eye = null;
+                foreach (var candidate in visual.GetComponentsInChildren<Transform>(true))
+                {
+                    if (candidate.name == eyeNames[eyeIndex])
+                    {
+                        eye = candidate;
+                        break;
+                    }
+                }
+
+                if (eye == null)
+                {
+                    continue;
+                }
+
+                Transform pupil = null;
+                for (var childIndex = 0; childIndex < eye.childCount; childIndex++)
+                {
+                    var child = eye.GetChild(childIndex);
+                    if (child.name == $"ART_SplatPupil_{eye.name}")
+                    {
+                        pupil = child;
+                        break;
+                    }
+                }
+
+                if (pupil == null)
+                {
+                    continue;
+                }
+
+                var scale = pupil.localScale;
+                pupil.localScale = new Vector3(
+                    Mathf.Max(scale.x, 0.07f),
+                    Mathf.Max(scale.y, 0.108f),
+                    Mathf.Max(scale.z, 0.029f));
+
+                var pupilRenderer = pupil.GetComponent<Renderer>();
+                if (pupilRenderer != null && pupilRenderer.sharedMaterial != null
+                    && pupilRenderer.sharedMaterial.HasProperty("_BaseColor"))
+                {
+                    var propertyBlock = new MaterialPropertyBlock();
+                    pupilRenderer.GetPropertyBlock(propertyBlock);
+                    propertyBlock.SetColor("_BaseColor", new Color(0.16f, 0.03f, 0.42f, 1f));
+                    pupilRenderer.SetPropertyBlock(propertyBlock);
+                }
+
+                Transform catchlight = null;
+                for (var childIndex = 0; childIndex < pupil.childCount; childIndex++)
+                {
+                    var child = pupil.GetChild(childIndex);
+                    if (child.name == $"ART_SplatCatchlight_{eye.name}")
+                    {
+                        catchlight = child;
+                        break;
+                    }
+                }
+
+                if (catchlight != null)
+                {
+                    catchlight.localPosition = new Vector3(0.18f, -0.22f, 0.50f);
+                    continue;
+                }
+
+                if (catchlightMaterial == null)
+                {
+                    continue;
+                }
+
+                var glint = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                glint.name = $"ART_SplatCatchlight_{eye.name}";
+                glint.transform.SetParent(pupil, false);
+                glint.transform.localPosition = new Vector3(0.18f, -0.22f, 0.50f);
+                glint.transform.localScale = Vector3.one * 0.17f;
+                var collider = glint.GetComponent<Collider>();
+                if (collider != null)
+                {
+                    Object.Destroy(collider);
+                }
+
+                var glintRenderer = glint.GetComponent<Renderer>();
+                glintRenderer.sharedMaterial = catchlightMaterial;
+                glintRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                glintRenderer.receiveShadows = false;
+            }
+        }
+
         private static void HideCompetingSkinnedRigs(Transform root, Transform selected)
         {
             for (var childIndex = 0; childIndex < root.childCount; childIndex++)
@@ -1677,6 +1869,8 @@ namespace SpaceAndCrafts.Art
                     if (driver != null) driver.enabled = false;
                 foreach (var personality in child.GetComponentsInChildren<SplatMeshyIdlePersonalityDriver>(true))
                     if (personality != null) personality.enabled = false;
+                if (child.gameObject.activeSelf)
+                    child.gameObject.SetActive(false);
             }
         }
 

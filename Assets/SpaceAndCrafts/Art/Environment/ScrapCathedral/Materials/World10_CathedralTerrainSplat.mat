@@ -1,0 +1,78 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: World10_CathedralTerrainSplat
+  m_Shader: {fileID: 4800000, guid: 8d1c7c4ae2f2ac54aa287678819a77bb, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _CliffMap:
+        m_Texture: {fileID: 2800000, guid: 74e79d7b984778e42af367e75b70cd10, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _CliffNormal:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _CourtyardMap:
+        m_Texture: {fileID: 2800000, guid: 32e10ee666fb7ad48bc7c20f0742713e, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _CourtyardNormal:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _GrassMap:
+        m_Texture: {fileID: 2800000, guid: f77d9a9141a4a0146b02c3f36b95ad94, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _GrassNormal:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SandMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _TrailMap:
+        m_Texture: {fileID: 2800000, guid: 2c1a713c50ffe4e49abb64e756c0d2ac, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _TrailNormal:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _CliffScale: 0.14
+    - _CourtyardScale: 0.22
+    - _GrassScale: 0.17
+    - _NormalStrength: 0.65
+    - _SandScale: 0.24
+    - _Smoothness: 0.16
+    - _TrailScale: 0.28
+    m_Colors:
+    - _CliffTint: {r: 0.42, g: 0.44, b: 0.54, a: 1}
+    - _CourtyardTint: {r: 1, g: 0.9, b: 0.74, a: 1}
+    - _GrassTint: {r: 0.78, g: 0.74, b: 0.84, a: 1}
+    - _SandTint: {r: 0.96, g: 0.93, b: 0.87, a: 1}
+    - _TrailTint: {r: 1, g: 0.94, b: 0.82, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

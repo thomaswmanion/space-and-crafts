@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -6,10 +7,16 @@ namespace SpaceAndCrafts.Art
     /// <summary>Soft, short-lived particle dust for grounded impacts.</summary>
     public static class TempLandDustBurst
     {
+        private const int MaximumPooledBursts = 12;
+        private const float BurstLifetime = 0.65f;
+        private static readonly List<GameObject> PooledBursts = new(MaximumPooledBursts);
         private static Material _sharedDustMaterial;
         private static Material _sharedRingMaterial;
         private static Mesh _sharedRingMesh;
         private static Texture2D _sharedSoftTexture;
+        private static readonly AnimationCurve SharedSizeCurve = new(
+            new Keyframe(0f, 0.72f), new Keyframe(0.48f, 1f), new Keyframe(1f, 1.18f));
+        private static readonly Gradient SharedColorGradient = CreateColorGradient();
 
         public static GameObject Spawn(Vector3 worldPosition)
         {
@@ -23,10 +30,19 @@ namespace SpaceAndCrafts.Art
             float impactWeight, bool groundPound)
         {
             impactWeight = Mathf.Clamp01(impactWeight);
-            var root = new GameObject("TEMP_ART_LandDust");
+            var isPooled = false;
+            var root = Application.isPlaying
+                ? AcquireRuntimeBurst(out isPooled)
+                : CreateBurstRoot();
+            var driver = root.GetComponent<TempLandDustBurstDriver>();
+            if (Application.isPlaying && driver != null)
+            {
+                driver.Begin(isPooled, BurstLifetime);
+            }
+
             worldPosition.y = surfaceY + 0.025f;
             root.transform.position = worldPosition;
-            var particles = root.AddComponent<ParticleSystem>();
+            var particles = root.GetComponent<ParticleSystem>();
             // Unity may start a newly added ParticleSystem before its modules are
             // configured. Stop and clear it first so changing duration/curves is
             // applied cleanly instead of logging a live-system configuration warning.
@@ -37,35 +53,95 @@ namespace SpaceAndCrafts.Art
             renderer.alignment = ParticleSystemRenderSpace.View;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
-            renderer.material = SharedDustMaterial();
-            CreateContactRing(root.transform, impactWeight, groundPound);
+            renderer.sharedMaterial = SharedDustMaterial();
+            var ringAnimator = root.GetComponentInChildren<TempLandDustRingAnimator>(true);
+            if (ringAnimator == null)
+            {
+                ringAnimator = CreateContactRing(root.transform);
+            }
+            ConfigureContactRing(ringAnimator, impactWeight, groundPound);
             particles.Play(true);
             var count = Mathf.RoundToInt(Mathf.Lerp(3f, 9f, impactWeight) + (groundPound ? 2f : 0f));
             particles.Emit(Mathf.Clamp(count, 3, 11));
-            Object.Destroy(root, 0.65f);
+            if (!Application.isPlaying)
+            {
+                Object.Destroy(root, BurstLifetime);
+            }
             return root;
         }
 
-        private static void CreateContactRing(Transform root, float impactWeight, bool groundPound)
+        private static GameObject AcquireRuntimeBurst(out bool pooled)
+        {
+            for (var i = PooledBursts.Count - 1; i >= 0; i--)
+            {
+                var candidate = PooledBursts[i];
+                if (candidate == null)
+                {
+                    PooledBursts.RemoveAt(i);
+                    continue;
+                }
+
+                if (!candidate.activeSelf)
+                {
+                    candidate.SetActive(true);
+                    pooled = true;
+                    return candidate;
+                }
+            }
+
+            pooled = PooledBursts.Count < MaximumPooledBursts;
+            var root = CreateBurstRoot();
+            if (pooled)
+            {
+                PooledBursts.Add(root);
+            }
+            return root;
+        }
+
+        private static GameObject CreateBurstRoot()
+        {
+            var root = new GameObject("TEMP_ART_LandDust");
+            var particles = root.AddComponent<ParticleSystem>();
+            particles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var renderer = root.GetComponent<ParticleSystemRenderer>();
+            renderer.renderMode = ParticleSystemRenderMode.Billboard;
+            renderer.alignment = ParticleSystemRenderSpace.View;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            renderer.sharedMaterial = SharedDustMaterial();
+            CreateContactRing(root.transform);
+            root.AddComponent<TempLandDustBurstDriver>();
+            return root;
+        }
+
+        private static TempLandDustRingAnimator CreateContactRing(Transform root)
         {
             var ringObject = new GameObject("TEMP_ART_LandDustRing");
             ringObject.transform.SetParent(root, false);
             ringObject.transform.localPosition = Vector3.up * 0.02f;
             ringObject.transform.localRotation = Quaternion.identity;
-            var radius = Mathf.Lerp(0.70f, 0.92f, impactWeight)
-                + (groundPound ? 0.22f : 0f);
-            var maximumScale = new Vector3(radius, 1f, radius);
-            const float initialScale = 0.86f;
-            ringObject.transform.localScale = maximumScale * initialScale;
             var filter = ringObject.AddComponent<MeshFilter>();
             filter.sharedMesh = SharedRingMesh();
             var renderer = ringObject.AddComponent<MeshRenderer>();
             renderer.sharedMaterial = SharedRingMaterial();
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
-            var animator = ringObject.AddComponent<TempLandDustRingAnimator>();
-            animator.Initialize(renderer, maximumScale, initialScale, 0.64f,
-                new Color(0.60f, 0.32f, 0.92f, 0.88f));
+            return ringObject.AddComponent<TempLandDustRingAnimator>();
+        }
+
+        private static void ConfigureContactRing(TempLandDustRingAnimator animator,
+            float impactWeight, bool groundPound)
+        {
+            var radius = Mathf.Lerp(0.56f, 0.78f, impactWeight)
+                + (groundPound ? 0.24f : 0f);
+            var maximumScale = new Vector3(radius, 1f, radius);
+            const float initialScale = 0.72f;
+            // Subtle warm cream-white Odyssey-style landing ripple instead of a harsh solid purple ring.
+            var ringColor = groundPound
+                ? new Color(1.00f, 0.95f, 0.84f, 0.48f)
+                : new Color(0.98f, 0.95f, 0.88f, 0.26f);
+            animator.Initialize(animator.GetComponent<MeshRenderer>(), maximumScale, initialScale, 0.46f,
+                ringColor);
         }
 
         private static Material SharedRingMaterial()
@@ -77,7 +153,7 @@ namespace SpaceAndCrafts.Art
             if (shader == null) return null;
 
             _sharedRingMaterial = new Material(shader) { name = "TEMP_Mat_LandDustRing" };
-            var tint = new Color(0.60f, 0.32f, 0.92f, 0.88f);
+            var tint = new Color(0.98f, 0.95f, 0.88f, 0.26f);
             if (_sharedRingMaterial.HasProperty("_Color"))
                 _sharedRingMaterial.SetColor("_Color", tint);
             if (_sharedRingMaterial.HasProperty("_BaseColor"))
@@ -166,7 +242,7 @@ namespace SpaceAndCrafts.Art
             // The previous main alpha and color-over-lifetime alpha multiplied
             // together, leaving this already short-lived cue too faint at play
             // distance. Use one clear alpha envelope and a deeper lavender tint.
-            main.startColor = new Color(0.86f, 0.72f, 0.98f, 0.88f);
+            main.startColor = new Color(0.99f, 0.96f, 0.88f, 0.78f);
             main.gravityModifier = 0.24f;
             main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;
 
@@ -187,24 +263,32 @@ namespace SpaceAndCrafts.Art
 
             var size = particles.sizeOverLifetime;
             size.enabled = true;
-            size.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(
-                new Keyframe(0f, 0.72f), new Keyframe(0.48f, 1.0f), new Keyframe(1f, 1.18f)));
+            size.size = new ParticleSystem.MinMaxCurve(1f, SharedSizeCurve);
 
             var color = particles.colorOverLifetime;
             color.enabled = true;
+            color.color = SharedColorGradient;
+        }
+
+        private static Gradient CreateColorGradient()
+        {
             var gradient = new Gradient();
             gradient.SetKeys(
-                new[] { new GradientColorKey(new Color(0.80f, 0.68f, 0.96f), 0f),
-                    new GradientColorKey(new Color(0.66f, 0.56f, 0.82f), 1f) },
-                new[] { new GradientAlphaKey(0.84f, 0f), new GradientAlphaKey(0.56f, 0.45f),
+                new[] { new GradientColorKey(new Color(0.99f, 0.96f, 0.88f), 0f),
+                    new GradientColorKey(new Color(0.90f, 0.86f, 0.78f), 1f) },
+                new[] { new GradientAlphaKey(0.76f, 0f), new GradientAlphaKey(0.44f, 0.45f),
                     new GradientAlphaKey(0f, 1f) });
-            color.color = gradient;
+            return gradient;
         }
 
         private static Material SharedDustMaterial()
         {
             if (_sharedDustMaterial != null) return _sharedDustMaterial;
-            var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit")
+            // Rainbow WebGL rendered this procedural-alpha dust as hard white
+            // billboard rectangles with the URP particle shader. Prefer Unity's
+            // transparent sprite path so the radial alpha texture defines the puff.
+            var shader = Shader.Find("Sprites/Default")
+                ?? Shader.Find("Universal Render Pipeline/Particles/Unlit")
                 ?? Shader.Find("Universal Render Pipeline/Unlit")
                 ?? Shader.Find("Particles/Standard Unlit")
                 ?? Shader.Find("Unlit/Transparent");
@@ -253,6 +337,36 @@ namespace SpaceAndCrafts.Art
 
             _sharedSoftTexture.Apply(false, true);
             return _sharedSoftTexture;
+        }
+    }
+
+    /// <summary>Returns completed runtime landing-dust effects to a bounded static pool.</summary>
+    public sealed class TempLandDustBurstDriver : MonoBehaviour
+    {
+        private bool _returnToPool;
+        private float _releaseAt;
+
+        public void Begin(bool returnToPool, float lifetime)
+        {
+            _returnToPool = returnToPool;
+            _releaseAt = Time.time + Mathf.Max(0.05f, lifetime);
+        }
+
+        private void Update()
+        {
+            if (Time.time < _releaseAt)
+            {
+                return;
+            }
+
+            if (_returnToPool)
+            {
+                gameObject.SetActive(false);
+            }
+            else
+            {
+                Destroy(gameObject);
+            }
         }
     }
 }

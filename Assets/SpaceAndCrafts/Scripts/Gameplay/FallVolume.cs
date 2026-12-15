@@ -23,6 +23,10 @@ namespace SpaceAndCrafts.Gameplay
         private void Awake()
         {
             _collider = GetComponent<Collider>();
+            foreach (var trigger in GetComponents<Collider>())
+            {
+                SpaceAndCrafts.AI.KinematicTriggerBody.EnsureFor(trigger);
+            }
         }
 
         private void LateUpdate() => PositionAtFjordSurface();
@@ -122,7 +126,10 @@ namespace SpaceAndCrafts.Gameplay
             }
 
             var position = transform.position;
-            var catchY = _fjordWaterRenderer.bounds.center.y - 0.9f;
+            // Keep the trigger's upper face just above the rendered waterline. The
+            // broad backing landscape sits below the water and can otherwise ground
+            // Splat before the old submerged trigger is ever entered.
+            var catchY = _fjordWaterRenderer.bounds.center.y + 0.1f - _collider.bounds.extents.y;
             if (!Mathf.Approximately(position.y, catchY))
             {
                 position.y = catchY;

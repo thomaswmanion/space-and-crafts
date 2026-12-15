@@ -14,35 +14,36 @@ namespace SpaceAndCrafts.UI
     public sealed class OpeningStoryPresenter : MonoBehaviour
     {
         [SerializeField] private string arrivalScene = "RainbowWorld_Arrival";
-        [SerializeField] private float cardSeconds = 6f;
         [SerializeField] private bool skipWithJump = true;
 
         private static readonly (string title, string body)[] Cards =
         {
             (
                 "THREE TAPS FROM HOME",
-                "Splat is a teenage alien inventor who maps rainbow roads with Vesper, his best friend and shortcut rival. His brother Squat is usually Splat’s first test pilot. When a road in Rainbow Kingdom cracks and Vesper vanishes beyond it, Splat follows the signal they promised to answer: three taps mean, “I’m here. Keep looking.” He pats his spring: “Okay, map. Let’s see if you bounce.”"
+                "Splat is a teenage alien inventor who maps rainbow roads with Vesper, his best friend and shortcut rival. Rattle’s scrapstorm has trapped the Rainbow King inside the gatehouse, while Vesper’s three-tap signal flickers from beyond the broken road. Splat sets out to free the King and follow the taps. His brother Squat is usually Splat’s first test pilot. He pats his spring: “Okay, map. Let’s see if you bounce.”"
             ),
             (
                 "THE KEEPER IN THE STORM",
-                "Rattle, the arch’s old gatekeeper, is sealing the broken road before the crack spreads. To Rattle, it’s protection; to Vesper, it’s a lock. A scrapstorm has jammed the relay. Splat: “I appreciate the safety lecture. I’m still coming through.”"
+                "Rattle, the arch’s old gatekeeper, sealed the broken road to keep its crack from spreading. The Rainbow King remains locked inside the gatehouse, and Vesper’s signal is on the far side. A scrapstorm has jammed the relay. Splat: “I appreciate the safety lecture. I’m still coming through.”"
             ),
             (
                 "MAKE A WAY THROUGH",
-                "Every good shortcut starts with salvage. Find a spring, a dish, and a charged crystal. Build the Boing-O-Matic, ride Rattle’s storm to the relay, then use your invention to break through the jam."
+                "Every good shortcut starts with salvage. Find a spring, a dish, and a charged crystal. Build the Boing-O-Matic to face Rattle’s craft and free the King. The lower Rainbow trail gives Splat a grounded way across the gulch."
             ),
             (
-                "ANSWER THE SIGNAL",
-                "Reset the relay and send Vesper the three-tap signal you promised. The arch lights up; the other rainbows answer. Splat grins: “Vesper, hold that thought. I have a terrible idea.”"
+                "OPEN THE NINE ROADS",
+                "Free the Rainbow King and unlock the scoutship. From this Level 1 hub, nine rainbow roads open through space to the other kingdoms. Then Vesper answers the three taps: “I’m here, Splat. Keep looking.” The next map begins beyond the gate."
             ),
         };
 
         private int _card;
         private int _advanceToken;
+        private int _backToken;
         private Text _title;
         private Text _body;
         private RectTransform _bodyViewport;
         private Text _hint;
+        private Button _previousButton;
         private Canvas _canvas;
         private RectTransform _splatStage;
         private RectTransform _vesperStage;
@@ -86,25 +87,53 @@ namespace SpaceAndCrafts.UI
             Debug.Log($"[Space & Crafts] Holding opening story card {index + 1}/{Cards.Length} for layout review.");
         }
 
-        public void ForceAdvanceCard() => _advanceToken++;
+        public void ForceAdvanceCard()
+        {
+            TempSfxPlayer.PlayUiClick();
+            _advanceToken++;
+        }
+
+        public void ForcePreviousCard()
+        {
+            TempSfxPlayer.PlayUiBack();
+            _backToken++;
+        }
 
         private IEnumerator Run()
         {
             BuildUi();
             WorldMusicDirector.Ensure(1);
-            for (_card = 0; _card < Cards.Length; _card++)
+            var cardIndex = 0;
+            while (cardIndex < Cards.Length)
             {
+                _card = cardIndex;
                 ShowCard(_card);
-                var seen = _advanceToken;
-                var until = Time.unscaledTime + GetCardDisplaySeconds(Cards[_card].body);
-                while (Time.unscaledTime < until)
+                var seenAdvance = _advanceToken;
+                var seenBack = _backToken;
+                while (true)
                 {
-                    if (skipWithJump && (WasAdvancePressed() || _advanceToken != seen))
+                    // A card is never auto-advanced. Wait at least one frame
+                    // before sampling input so the press that opened this story
+                    // or advanced the previous card cannot advance this one too.
+                    yield return null;
+                    if (_backToken != seenBack || WasBackPressed())
                     {
-                        break;
+                        if (cardIndex > 0)
+                        {
+                            cardIndex--;
+                            break;
+                        }
+
+                        // Back has no destination on the opening card. Consume
+                        // click tokens so the reader can keep progressing.
+                        seenBack = _backToken;
                     }
 
-                    yield return null;
+                    if (skipWithJump && (WasAdvancePressed() || _advanceToken != seenAdvance))
+                    {
+                        cardIndex++;
+                        break;
+                    }
                 }
             }
 
@@ -128,15 +157,6 @@ namespace SpaceAndCrafts.UI
             Destroy(gameObject);
         }
 
-        private float GetCardDisplaySeconds(string body)
-        {
-            const float readingWordsPerMinute = 180f;
-            const float settleSeconds = 1.25f;
-            var wordCount = string.IsNullOrWhiteSpace(body) ? 0 : body.Split(' ').Length;
-            var readingTime = settleSeconds + wordCount * 60f / readingWordsPerMinute;
-            return Mathf.Max(cardSeconds, readingTime);
-        }
-
         private void BuildUi()
         {
             _canvas = RuntimeUiFactory.EnsureOverlayCanvas("UI_OpeningStory", 200);
@@ -155,53 +175,57 @@ namespace SpaceAndCrafts.UI
             // Directed visual beat behind the card — rainbow gateway + craft storm.
             BuildDirectedBackdrop(root, hasNordicPanorama);
 
-            RuntimeUiFactory.Panel(
-                root,
-                "Accent",
-                new Vector2(0.1f, 0.72f),
-                new Vector2(0.9f, 0.735f),
-                Vector2.zero,
-                Vector2.zero,
-                new Color(1f, 0.55f, 0.2f, 1f));
-
-            var card = RuntimeUiFactory.Panel(
+            var card = RuntimeUiFactory.RoundedCard(
                 root,
                 "Card",
-                new Vector2(0.08f, 0.2f),
-                new Vector2(0.92f, 0.74f),
-                Vector2.zero,
-                Vector2.zero,
-                new Color(0.1f, 0.12f, 0.28f, 0.985f));
+                new Vector2(0.08f, 0.16f),
+                new Vector2(0.92f, 0.78f),
+                new Color(0.08f, 0.11f, 0.25f, 0.95f),
+                new Color(1f, 0.84f, 0.38f, 0.72f),
+                addShadow: true);
 
-            // Rainbow strip under brand — genre color before the player reads a word.
-            for (var i = 0; i < 5; i++)
+            // Clean rainbow story thread across the top of the card.
+            var ribbonColors = new[]
             {
-                var t0 = 0.08f + i * 0.168f;
-                RuntimeUiFactory.Panel(
-                    root,
+                new Color(1f, 0.42f, 0.44f, 0.95f),
+                new Color(1f, 0.74f, 0.28f, 0.95f),
+                new Color(0.45f, 0.90f, 0.52f, 0.95f),
+                new Color(0.38f, 0.86f, 1f, 0.95f),
+                new Color(0.68f, 0.50f, 1f, 0.95f)
+            };
+            for (var i = 0; i < ribbonColors.Length; i++)
+            {
+                var t0 = 0.03f + i * 0.188f;
+                var seg = RuntimeUiFactory.Panel(
+                    card,
                     $"Rainbow_{i}",
-                    new Vector2(t0, 0.745f),
-                    new Vector2(t0 + 0.16f, 0.762f),
+                    new Vector2(t0, 0.962f),
+                    new Vector2(t0 + 0.18f, 0.985f),
                     Vector2.zero,
                     Vector2.zero,
-                    Color.HSVToRGB(i / 5f, 0.75f, 1f));
+                    ribbonColors[i]);
+                RuntimeUiFactory.ApplyRoundedSprite(seg.GetComponent<Image>(), pill: true);
+                seg.GetComponent<Image>().raycastTarget = false;
             }
 
-            RuntimeUiFactory.Label(
+            var brandPill = RuntimeUiFactory.RoundedCard(
                 root,
+                "BrandChipPill",
+                new Vector2(0.24f, 0.84f),
+                new Vector2(0.76f, 0.93f),
+                new Color(0.07f, 0.10f, 0.22f, 0.84f),
+                new Color(1f, 0.86f, 0.42f, 0.55f),
+                addShadow: true,
+                pill: true);
+            var brand = RuntimeUiFactory.Label(
+                brandPill,
                 "BrandChip",
                 "SPACE & CRAFTS  ·  OUR WAY GALAXY",
                 26,
                 FontStyle.Bold,
-                new Color(1f, 0.9f, 0.45f),
+                RuntimeUiFactory.WarmGold,
                 TextAnchor.MiddleCenter);
-            var brand = root.Find("BrandChip")?.GetComponent<UnityEngine.UI.Text>();
-            if (brand != null)
-            {
-                RuntimeUiFactory.Stretch(brand.rectTransform, 0f, 0f, 0f, 0f);
-                brand.rectTransform.anchorMin = new Vector2(0.08f, 0.86f);
-                brand.rectTransform.anchorMax = new Vector2(0.92f, 0.94f);
-            }
+            RuntimeUiFactory.AddTextShadow(brand, -2f, 0.7f);
 
             BuildSplatPortrait(card);
             BuildVesperPortrait(card);
@@ -227,9 +251,7 @@ namespace SpaceAndCrafts.UI
                 new Color(0.98f, 0.97f, 1f),
                 TextAnchor.UpperLeft);
             RuntimeUiFactory.Stretch(_body.rectTransform, 0f, 0f, 0f, 0f);
-            _body.resizeTextForBestFit = true;
-            _body.resizeTextMinSize = 20;
-            _body.resizeTextMaxSize = 28;
+            RuntimeUiFactory.SetBestFit(_body, 20, 28);
 
             _hint = RuntimeUiFactory.Label(
                 card,
@@ -256,11 +278,24 @@ namespace SpaceAndCrafts.UI
                 22);
             cont.onClick.AddListener(ForceAdvanceCard);
 
-            ApplyResponsiveLayout(card, cont.GetComponent<RectTransform>());
+            _previousButton = RuntimeUiFactory.MakeButton(
+                card,
+                "Previous",
+                "← BACK",
+                new Vector2(0.50f, 0.06f),
+                new Vector2(0.70f, 0.16f),
+                Vector2.zero,
+                Vector2.zero,
+                new Color(0.19f, 0.30f, 0.55f, 1f),
+                Color.white,
+                18);
+            _previousButton.onClick.AddListener(ForcePreviousCard);
+
+            ApplyResponsiveLayout(card, _previousButton.GetComponent<RectTransform>(), cont.GetComponent<RectTransform>());
             gameObject.AddComponent<StoryPortraitBob>().Bind(_splatStage, _vesperStage, _beatStage);
         }
 
-        private void ApplyResponsiveLayout(Transform card, RectTransform continueButton)
+        private void ApplyResponsiveLayout(Transform card, RectTransform previousButton, RectTransform continueButton)
         {
             // Keep the two-column portrait layout on landscape displays. On a
             // portrait window, the artwork column would leave the story copy
@@ -294,16 +329,22 @@ namespace SpaceAndCrafts.UI
                 _bodyViewport.offsetMax = new Vector2(-28f, 0f);
             }
 
-            _body.resizeTextMinSize = 20;
+            RuntimeUiFactory.SetBestFit(_body, 20, 28);
 
             _hint.rectTransform.anchorMin = new Vector2(0f, 0.06f);
-            _hint.rectTransform.anchorMax = new Vector2(0.70f, 0.18f);
+            _hint.rectTransform.anchorMax = new Vector2(0.48f, 0.18f);
             _hint.rectTransform.offsetMin = new Vector2(24f, 12f);
             _hint.rectTransform.offsetMax = new Vector2(-8f, -4f);
 
+            if (previousButton != null)
+            {
+                previousButton.anchorMin = new Vector2(0.49f, 0.06f);
+                previousButton.anchorMax = new Vector2(0.72f, 0.18f);
+            }
+
             if (continueButton != null)
             {
-                continueButton.anchorMin = new Vector2(0.70f, 0.06f);
+                continueButton.anchorMin = new Vector2(0.73f, 0.06f);
                 continueButton.anchorMax = new Vector2(0.97f, 0.18f);
             }
         }
@@ -351,8 +392,8 @@ namespace SpaceAndCrafts.UI
 
         private void BuildDirectedBackdrop(Transform root, bool hasNordicPanorama)
         {
-            // Keep the old color washes as a fallback; on the panorama they become
-            // restrained tints so the Norwegian landscape remains visible.
+            // Keep gentle atmospheric color washes so the painted Rainbow Kingdom
+            // fjord panorama shines cleanly behind the rounded story card.
             RuntimeUiFactory.Panel(
                 root,
                 "SkyWash",
@@ -360,93 +401,39 @@ namespace SpaceAndCrafts.UI
                 new Vector2(1f, 1f),
                 Vector2.zero,
                 Vector2.zero,
-                new Color(0.25f, 0.45f, 0.85f, hasNordicPanorama ? 0.16f : 0.55f));
+                new Color(0.22f, 0.42f, 0.82f, hasNordicPanorama ? 0.14f : 0.55f));
             RuntimeUiFactory.Panel(
                 root,
                 "GroundWash",
                 new Vector2(0f, 0f),
-                new Vector2(1f, 0.32f),
+                new Vector2(1f, 0.34f),
                 Vector2.zero,
                 Vector2.zero,
-                new Color(0.55f, 0.32f, 0.62f, hasNordicPanorama ? 0.12f : 0.55f));
+                new Color(0.18f, 0.24f, 0.48f, hasNordicPanorama ? 0.18f : 0.55f));
 
-            // The block-built gateway is a landscape composition. On portrait
-            // displays it crops into oversized bars, so let the Nordic panorama
-            // carry the background without those decorative panels.
             if (Screen.height > 0 && Screen.width / (float)Screen.height < 1.2f)
             {
                 return;
             }
 
-            // Tall rainbow gateway — directed craft-platformer beat owning the backdrop.
-            for (var i = 0; i < 6; i++)
-            {
-                var u = i / 6f;
-                RuntimeUiFactory.Panel(
-                    root,
-                    $"GateBand_{i}",
-                    new Vector2(0.18f + u * 0.015f, 0.32f + i * 0.055f),
-                    new Vector2(0.82f - u * 0.015f, 0.38f + i * 0.055f),
-                    Vector2.zero,
-                    Vector2.zero,
-                    Color.HSVToRGB(u, 0.85f, 1f));
-            }
-
-            RuntimeUiFactory.Panel(
-                root,
-                "GatePillarL",
-                new Vector2(0.18f, 0.18f),
-                new Vector2(0.235f, 0.62f),
-                Vector2.zero,
-                Vector2.zero,
-                new Color(0.95f, 0.45f, 0.85f, 0.85f));
-            RuntimeUiFactory.Panel(
-                root,
-                "GatePillarR",
-                new Vector2(0.765f, 0.18f),
-                new Vector2(0.82f, 0.62f),
-                Vector2.zero,
-                Vector2.zero,
-                new Color(0.95f, 0.45f, 0.85f, 0.85f));
-
-            // Craft icons (spring / gear / star as colored panels) along the gate sill.
-            for (var i = 0; i < 3; i++)
-            {
-                RuntimeUiFactory.Panel(
-                    root,
-                    $"CraftIcon_{i}",
-                    new Vector2(0.32f + i * 0.14f, 0.2f),
-                    new Vector2(0.4f + i * 0.14f, 0.3f),
-                    Vector2.zero,
-                    Vector2.zero,
-                    Color.HSVToRGB(0.08f + i * 0.28f, 0.8f, 1f));
-            }
-
-            _beatStage = RuntimeUiFactory.Panel(
+            _beatStage = RuntimeUiFactory.RoundedCard(
                 root,
                 "BeatStage",
-                new Vector2(0.28f, 0.34f),
-                new Vector2(0.72f, 0.58f),
-                Vector2.zero,
-                Vector2.zero,
-                new Color(0.12f, 0.1f, 0.28f, 0.72f));
-            RuntimeUiFactory.Panel(
-                _beatStage,
-                "BeatAccent",
-                new Vector2(0f, 0.88f),
-                new Vector2(1f, 1f),
-                Vector2.zero,
-                Vector2.zero,
-                new Color(1f, 0.55f, 0.2f, 1f));
+                new Vector2(0.32f, 0.055f),
+                new Vector2(0.68f, 0.125f),
+                new Color(0.07f, 0.10f, 0.24f, 0.85f),
+                new Color(0.44f, 0.90f, 1f, 0.55f),
+                addShadow: true,
+                pill: true);
             _beatCaption = RuntimeUiFactory.Label(
                 _beatStage,
                 "BeatCaption",
                 "RAINBOW KINGDOM  •  WORLD 1",
-                22,
+                20,
                 FontStyle.Bold,
-                new Color(1f, 0.92f, 0.45f),
+                RuntimeUiFactory.SkyCyan,
                 TextAnchor.MiddleCenter);
-            RuntimeUiFactory.Stretch(_beatCaption.rectTransform, 12f, 16f, 12f, 12f);
+            RuntimeUiFactory.Stretch(_beatCaption.rectTransform, 14f, 4f, 14f, 4f);
         }
 
         /// <summary>UI Splat face so story cards show the hero, not only paragraphs.</summary>
@@ -583,7 +570,11 @@ namespace SpaceAndCrafts.UI
             var card = Cards[i];
             _title.text = card.title;
             _body.text = card.body;
-            _hint.text = $"Story {i + 1}/{Cards.Length}  ·  Enter / Space / South button to continue";
+            _hint.text = $"Story {i + 1}/{Cards.Length}  ·  Enter/A next  ·  Esc/B back";
+            if (_previousButton != null)
+            {
+                _previousButton.gameObject.SetActive(i > 0);
+            }
             if (_beatCaption != null)
             {
                 _beatCaption.text = i switch
@@ -663,6 +654,24 @@ namespace SpaceAndCrafts.UI
 
             var pad = Gamepad.current;
             return pad != null && pad.buttonSouth.wasPressedThisFrame;
+        }
+
+        private static bool WasBackPressed()
+        {
+            if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Backspace)
+                || Input.GetKeyDown(KeyCode.JoystickButton1))
+            {
+                return true;
+            }
+
+            var kb = Keyboard.current;
+            if (kb != null && (kb.escapeKey.wasPressedThisFrame || kb.backspaceKey.wasPressedThisFrame))
+            {
+                return true;
+            }
+
+            var pad = Gamepad.current;
+            return pad != null && pad.buttonEast.wasPressedThisFrame;
         }
     }
 }

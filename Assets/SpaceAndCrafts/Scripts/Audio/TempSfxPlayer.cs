@@ -1,15 +1,30 @@
-using SpaceAndCrafts.Core;
 using System.Collections.Generic;
+using SpaceAndCrafts.Core;
 using UnityEngine;
 
 namespace SpaceAndCrafts.Audio
 {
+    /// <summary>Sound identity for the handmade craft foes in Rainbow Kingdom.</summary>
+    public enum CraftEnemyAudioFamily
+    {
+        Mite,
+        Spitter,
+        Floater,
+        Roller,
+        DoomOrb,
+        ButtonBoltGuard
+    }
+
     /// <summary>
-    /// Gameplay SFX. Prefers baked Resources clips; falls back to procedural tones.
+    /// Gameplay & UI SFX player. Loads layered WAV clips from Resources/Audio/Sfx
+    /// with procedural fallback, subtle pitch variance, pickup streak chimes,
+    /// surface-aware footstep nuance, and persistent volume scaling.
     /// </summary>
     [RequireComponent(typeof(AudioSource))]
     public sealed class TempSfxPlayer : MonoBehaviour
     {
+        private const int MaximumPitchedVoiceSources = 8;
+
         public static TempSfxPlayer Instance { get; private set; }
 
         public int JumpCuePlayCountForDiagnostics { get; private set; }
@@ -17,11 +32,13 @@ namespace SpaceAndCrafts.Audio
         public int GroundPoundCuePlayCountForDiagnostics { get; private set; }
         public int FootstepCuePlayCountForDiagnostics { get; private set; }
         public int RelayHitCuePlayCountForDiagnostics { get; private set; }
+        public int WaterHitCuePlayCountForDiagnostics { get; private set; }
         public int OuchCuePlayCountForDiagnostics { get; private set; }
         public bool HasMovementCueClipsForDiagnostics => _jump != null && _land != null && _foot != null;
         public bool AudioSourceReadyForDiagnostics => _source != null;
 
         private AudioSource _source;
+        private readonly List<AudioSource> _pitchedVoiceSources = new();
         private AudioClip _collect;
         private AudioClip _collectSpring;
         private AudioClip _collectDish;
@@ -30,21 +47,54 @@ namespace SpaceAndCrafts.Audio
         private AudioClip _boing;
         private AudioClip _toast;
         private AudioClip _complete;
+        private AudioClip _spaceshipUnlock;
         private AudioClip _jump;
         private AudioClip _land;
         private AudioClip _splash;
         private AudioClip _pingline;
+        private AudioClip _magnet;
+        private AudioClip _bubble;
+        private AudioClip _clockwork;
+        private AudioClip _heatTape;
+        private AudioClip _boomDish;
+        private AudioClip _vacuum;
+        private AudioClip _starSeed;
+        private AudioClip _glassSail;
         private AudioClip _foot;
         private AudioClip _warn;
         private AudioClip _slam;
         private AudioClip _ouch;
         private AudioClip _expose;
         private AudioClip _relayHit;
+        private AudioClip _uiHover;
+        private AudioClip _uiClick;
+        private AudioClip _uiBack;
+        private AudioClip _enemyBonk;
+        private int _collectStreak;
+        private float _lastCollectTime = -99f;
         private readonly List<AudioClip> _generatedClips = new();
         // Craft pieces use a fixed eight-note palette. Cache these generated
         // clips so repeated builds reuse the same audio assets instead of
         // allocating an AudioClip on every weld event.
         private readonly AudioClip[] _weldSnaps = new AudioClip[8];
+
+        public static TempSfxPlayer Ensure()
+        {
+            if (Instance != null)
+            {
+                return Instance;
+            }
+
+            var existing = FindAnyObjectByType<TempSfxPlayer>();
+            if (existing != null)
+            {
+                Instance = existing;
+                return existing;
+            }
+
+            var go = new GameObject("SYS_SfxPlayer");
+            return go.AddComponent<TempSfxPlayer>();
+        }
 
         private void Awake()
         {
@@ -52,35 +102,56 @@ namespace SpaceAndCrafts.Audio
             _source = GetComponent<AudioSource>();
             _source.playOnAwake = false;
             _source.spatialBlend = 0f;
+
+            var firstPitchedVoice = gameObject.AddComponent<AudioSource>();
+            ConfigurePitchedVoiceSource(firstPitchedVoice);
+            _pitchedVoiceSources.Add(firstPitchedVoice);
+
             _collect = LoadOrTone("Audio/Sfx/SFX_Collect", "SFX_Collect", 880f, 0.08f, 0.25f);
             // The three Arrival components form a small rising C-major motif.
             // Separate harmonic profiles make the spring feel bouncy, the dish
             // metallic, and the crystal clear without adding more HUD noise.
-            _collectSpring = TrackGenerated(MakeCollectChime("SFX_Collect_Spring", 523.25f, 0.12f, 2.02f, 3.01f, 0.18f, 0.07f, 24f));
-            _collectDish = TrackGenerated(MakeCollectChime("SFX_Collect_Dish", 659.25f, 0.16f, 2.76f, 5.42f, 0.24f, 0.12f, 28f));
-            _collectCrystal = TrackGenerated(MakeCollectChime("SFX_Collect_Crystal", 783.99f, 0.23f, 2f, 3.01f, 0.28f, 0.14f, 14f));
+            _collectSpring = TrackGenerated(MakeCollectChime("SFX_Collect_Spring", 523.25f, 0.16f, 2.02f, 3.01f, 0.22f, 0.08f, 18f));
+            _collectDish = TrackGenerated(MakeCollectChime("SFX_Collect_Dish", 659.25f, 0.20f, 2.76f, 5.42f, 0.26f, 0.12f, 20f));
+            _collectCrystal = TrackGenerated(MakeCollectChime("SFX_Collect_Crystal", 783.99f, 0.28f, 2f, 3.01f, 0.30f, 0.15f, 11f));
             _craft = LoadOrTone("Audio/Sfx/SFX_Craft", "SFX_Craft", 523.25f, 0.18f, 0.3f);
             _boing = LoadOrTone("Audio/Sfx/SFX_Boing", "SFX_Boing", 220f, 0.16f, 0.45f, 440f);
             _toast = LoadOrTone("Audio/Sfx/SFX_Toast", "SFX_Toast", 660f, 0.05f, 0.15f);
             _complete = LoadOrTone("Audio/Sfx/SFX_Complete", "SFX_Complete", 392f, 0.28f, 0.35f, 784f);
+            _spaceshipUnlock = TrackGenerated(MakeCollectChime("SFX_SpaceshipUnlock", 659.25f,
+                0.42f, 2f, 3.01f, 0.34f, 0.14f, 12f));
             _jump = LoadOrTone("Audio/Sfx/SFX_Jump", "SFX_Jump", 320f, 0.07f, 0.22f, 520f);
             _land = LoadOrTone("Audio/Sfx/SFX_Land", "SFX_Land", 180f, 0.06f, 0.28f, 90f);
             _splash = Resources.Load<AudioClip>("Audio/Sfx/SFX_Splash");
             if (_splash == null) _splash = TrackGenerated(MakeSplash("SFX_Splash_Fallback"));
-            _pingline = TrackGenerated(MakePingline("SFX_Pingline_TwoNote"));
+            _pingline = Resources.Load<AudioClip>("Audio/Sfx/SFX_Pingline");
+            if (_pingline == null) _pingline = TrackGenerated(MakePingline("SFX_Pingline_TwoNote"));
+            _magnet = Resources.Load<AudioClip>("Audio/Sfx/SFX_Magnet");
+            _bubble = Resources.Load<AudioClip>("Audio/Sfx/SFX_Bubble");
+            _clockwork = Resources.Load<AudioClip>("Audio/Sfx/SFX_Clockwork");
+            _heatTape = Resources.Load<AudioClip>("Audio/Sfx/SFX_HeatTape");
+            _boomDish = Resources.Load<AudioClip>("Audio/Sfx/SFX_BoomDish");
+            _vacuum = Resources.Load<AudioClip>("Audio/Sfx/SFX_Vacuum");
+            _starSeed = Resources.Load<AudioClip>("Audio/Sfx/SFX_StarSeed");
+            _glassSail = Resources.Load<AudioClip>("Audio/Sfx/SFX_GlassSail");
             _foot = LoadOrTone("Audio/Sfx/SFX_Foot", "SFX_Foot", 140f, 0.035f, 0.18f);
             _warn = LoadOrTone("Audio/Sfx/SFX_Warn", "SFX_Warn", 240f, 0.12f, 0.28f, 180f);
             _slam = LoadOrTone("Audio/Sfx/SFX_Slam", "SFX_Slam", 90f, 0.14f, 0.4f, 60f);
             _ouch = LoadOrTone("Audio/Sfx/SFX_Ouch", "SFX_Ouch", 420f, 0.09f, 0.28f, 180f);
             _expose = LoadOrTone("Audio/Sfx/SFX_Expose", "SFX_Expose", 480f, 0.14f, 0.28f, 720f);
-            _relayHit = TrackGenerated(MakeCollectChime("SFX_RelayHit", 587.33f, 0.16f,
-                2f, 3.01f, 0.32f, 0.14f, 17f));
+            _relayHit = TrackGenerated(MakeCollectChime("SFX_RelayHit", 587.33f, 0.22f,
+                2f, 3.01f, 0.34f, 0.16f, 13f));
+            _uiHover = LoadOrTone("Audio/Sfx/SFX_UiHover", "SFX_UiHover", 880f, 0.035f, 0.16f);
+            _uiClick = LoadOrTone("Audio/Sfx/SFX_UiClick", "SFX_UiClick", 740f, 0.06f, 0.22f, 980f);
+            _uiBack = LoadOrTone("Audio/Sfx/SFX_UiBack", "SFX_UiBack", 680f, 0.06f, 0.20f, 460f);
+            _enemyBonk = LoadOrTone("Audio/Sfx/SFX_EnemyBonk", "SFX_EnemyBonk", 260f, 0.14f, 0.38f, 520f);
         }
 
         private void OnEnable()
         {
             GameEvents.CollectibleAcquired += HandleCollect;
             GameEvents.BuildCompleted += HandleBuild;
+            GameEvents.SpaceshipUnlocked += HandleSpaceshipUnlocked;
             GameEvents.LevelCompleted += HandleComplete;
         }
 
@@ -88,6 +159,7 @@ namespace SpaceAndCrafts.Audio
         {
             GameEvents.CollectibleAcquired -= HandleCollect;
             GameEvents.BuildCompleted -= HandleBuild;
+            GameEvents.SpaceshipUnlocked -= HandleSpaceshipUnlocked;
             GameEvents.LevelCompleted -= HandleComplete;
         }
 
@@ -105,11 +177,62 @@ namespace SpaceAndCrafts.Audio
             }
         }
 
+        public static void PlayUiHover()
+        {
+            var player = Ensure();
+            if (player != null)
+            {
+                player.PlayPitched(player._uiHover, 0.28f, Random.Range(0.97f, 1.05f));
+            }
+        }
+
+        public static void PlayUiClick()
+        {
+            var player = Ensure();
+            if (player != null)
+            {
+                player.PlayPitched(player._uiClick, 0.42f, Random.Range(0.98f, 1.04f));
+            }
+        }
+
+        public static void PlayUiBack()
+        {
+            var player = Ensure();
+            if (player != null)
+            {
+                player.PlayPitched(player._uiBack, 0.38f, Random.Range(0.96f, 1.02f));
+            }
+        }
+
+        public static void PlayEnemyBonk()
+        {
+            if (Instance != null)
+            {
+                GameEvents.RaisePlayerCaptionRequested("Craft enemy defeated", 1.1f);
+                Instance.PlayPitched(Instance._enemyBonk, 0.56f, Random.Range(0.94f, 1.10f));
+            }
+        }
+
+        /// <summary>Distinctive, quiet wind-up cue for an authored craft enemy family.</summary>
+        public static void PlayEnemyTell(CraftEnemyAudioFamily family)
+        {
+            if (Instance == null) return;
+            Instance.PlayEnemyFamilyCue(family, tell: true);
+        }
+
+        /// <summary>Family-specific defeat sound while retaining the shared player caption.</summary>
+        public static void PlayEnemyBonk(CraftEnemyAudioFamily family)
+        {
+            if (Instance == null) return;
+            GameEvents.RaisePlayerCaptionRequested("Craft enemy defeated", 1.1f);
+            Instance.PlayEnemyFamilyCue(family, tell: false);
+        }
+
         public static void PlayToastBlip()
         {
             if (Instance != null)
             {
-                Instance.Play(Instance._toast, 0.35f);
+                Instance.Play(Instance._toast, 0.36f);
             }
         }
 
@@ -117,7 +240,7 @@ namespace SpaceAndCrafts.Audio
         {
             if (Instance != null)
             {
-                Instance.Play(Instance._boing, 0.55f);
+                Instance.PlayPitched(Instance._boing, 0.62f, Random.Range(0.96f, 1.06f));
             }
         }
 
@@ -126,7 +249,7 @@ namespace SpaceAndCrafts.Audio
             if (Instance != null)
             {
                 Instance.JumpCuePlayCountForDiagnostics++;
-                Instance.Play(Instance._jump, 0.32f);
+                Instance.PlayPitched(Instance._jump, 0.36f, Random.Range(0.94f, 1.08f));
             }
         }
 
@@ -135,7 +258,7 @@ namespace SpaceAndCrafts.Audio
             if (Instance != null)
             {
                 Instance.LandCuePlayCountForDiagnostics++;
-                Instance.Play(Instance._land, 0.38f);
+                Instance.PlayPitched(Instance._land, 0.40f, Random.Range(0.92f, 1.06f));
             }
         }
 
@@ -143,14 +266,75 @@ namespace SpaceAndCrafts.Audio
         {
             if (Instance != null)
             {
-                Instance.Play(Instance._splash, 0.34f);
+                Instance.PlayPitched(Instance._splash, 0.42f, Random.Range(0.94f, 1.06f));
             }
+        }
+
+        /// <summary>Soft splash with a light confirmation tick when water staggers a craft enemy.</summary>
+        public static void PlayWaterHit()
+        {
+            var player = Instance;
+            if (player == null) return;
+
+            player.WaterHitCuePlayCountForDiagnostics++;
+            // Keep the impact clearly distinct from the brighter, repeating spray loop.
+            // Accepted hits are naturally rate-limited by enemy stagger immunity.
+            player.PlayPitched(player._splash, 0.24f, 0.82f);
+            player.PlayPitched(player._enemyBonk, 0.13f, 1.18f);
         }
 
         /// <summary>Short two-note cave signal used when the Pingline Spooler finds an anchor.</summary>
         public static void PlayPingline()
         {
-            if (Instance != null) Instance.Play(Instance._pingline, 0.42f);
+            if (Instance != null) Instance.Play(Instance._pingline, 0.44f);
+        }
+
+        /// <summary>Magnetic hum-snap cue used by World 3's Junk Magnet Gauntlet.</summary>
+        public static void PlayMagnet()
+        {
+            if (Instance != null && Instance._magnet != null) Instance.PlayPitched(Instance._magnet, 0.48f, Random.Range(0.96f, 1.04f));
+        }
+
+        /// <summary>Soap-bubble bloop + pop cue used by World 4's Paint Bubble Raft.</summary>
+        public static void PlayBubble()
+        {
+            if (Instance != null && Instance._bubble != null) Instance.PlayPitched(Instance._bubble, 0.46f, Random.Range(0.95f, 1.06f));
+        }
+
+        /// <summary>Brass ratchet tick + spring chime cue used by World 5's Wind-Up Bridge Bug.</summary>
+        public static void PlayClockwork()
+        {
+            if (Instance != null && Instance._clockwork != null) Instance.PlayPitched(Instance._clockwork, 0.46f, Random.Range(0.96f, 1.04f));
+        }
+
+        /// <summary>Warm whoosh-ignite cue used by World 6's Heat-Tape Torch.</summary>
+        public static void PlayHeatTape()
+        {
+            if (Instance != null && Instance._heatTape != null) Instance.PlayPitched(Instance._heatTape, 0.46f, Random.Range(0.95f, 1.05f));
+        }
+
+        /// <summary>Parabolic sonic-dish pulse cue used by World 7's Boom-Dish Redirector.</summary>
+        public static void PlayBoomDish()
+        {
+            if (Instance != null && Instance._boomDish != null) Instance.PlayPitched(Instance._boomDish, 0.48f, Random.Range(0.96f, 1.04f));
+        }
+
+        /// <summary>Breezy suction-swirl cue used by World 8's Vacuum Skimmer.</summary>
+        public static void PlayVacuum()
+        {
+            if (Instance != null && Instance._vacuum != null) Instance.PlayPitched(Instance._vacuum, 0.46f, Random.Range(0.96f, 1.04f));
+        }
+
+        /// <summary>Cosmic star-seed bloom arpeggio used by World 9's Star-Seed Planter.</summary>
+        public static void PlayStarSeed()
+        {
+            if (Instance != null && Instance._starSeed != null) Instance.PlayPitched(Instance._starSeed, 0.46f, Random.Range(0.96f, 1.04f));
+        }
+
+        /// <summary>Crystalline stained-glass shield parry ring used by World 10's Glass-Sail Shield.</summary>
+        public static void PlayGlassSail()
+        {
+            if (Instance != null && Instance._glassSail != null) Instance.PlayPitched(Instance._glassSail, 0.48f, Random.Range(0.96f, 1.04f));
         }
 
         /// <summary>Scale the landing cue to the measured impact without generating a new sound.</summary>
@@ -159,14 +343,15 @@ namespace SpaceAndCrafts.Audio
             if (Instance == null) return;
             Instance.LandCuePlayCountForDiagnostics++;
             var weight = Mathf.InverseLerp(2f, 14f, Mathf.Clamp(impactSpeed, 0f, 28f));
-            var volume = Mathf.Lerp(0.18f, 0.50f, weight) + (groundPound ? 0.08f : 0f);
-            Instance.Play(Instance._land, Mathf.Clamp(volume, 0.18f, 0.58f));
+            var volume = Mathf.Lerp(0.20f, 0.52f, weight) + (groundPound ? 0.08f : 0f);
+            var pitch = Mathf.Lerp(1.08f, 0.86f, weight) * Random.Range(0.96f, 1.04f);
+            Instance.PlayPitched(Instance._land, Mathf.Clamp(volume, 0.20f, 0.60f), pitch);
             if (groundPound)
             {
                 Instance.GroundPoundCuePlayCountForDiagnostics++;
                 // Layer the low slam beneath the ordinary contact transient so
                 // a ground-pound still reads as a landing, with extra weight.
-                Instance.Play(Instance._slam, Mathf.Lerp(0.24f, 0.48f, weight));
+                Instance.Play(Instance._slam, Mathf.Lerp(0.28f, 0.54f, weight));
             }
         }
 
@@ -175,23 +360,58 @@ namespace SpaceAndCrafts.Audio
             if (Instance != null)
             {
                 Instance.FootstepCuePlayCountForDiagnostics++;
-                Instance.Play(Instance._foot, 0.22f);
+                Instance.PlayPitched(Instance._foot, 0.24f, EstimateSurfaceFootstepPitch() * Random.Range(0.92f, 1.10f));
             }
         }
 
         public static void PlayWarn()
         {
+            PlayWarn("Craft enemy attack incoming");
+        }
+
+        public static void PlayWarn(string caption)
+        {
+            PlayWarn(caption, 1.1f);
+        }
+
+        public static void PlayWarn(string caption, float captionDuration)
+        {
             if (Instance != null)
             {
-                Instance.Play(Instance._warn, 0.45f);
+                if (!string.IsNullOrWhiteSpace(caption))
+                {
+                    GameEvents.RaisePlayerCaptionRequested(caption, captionDuration);
+                }
+
+                Instance.Play(Instance._warn, 0.48f);
             }
+        }
+
+        public static void PlayWarn(string caption, float captionDuration, CraftEnemyAudioFamily family)
+        {
+            if (Instance == null) return;
+            if (!string.IsNullOrWhiteSpace(caption))
+            {
+                GameEvents.RaisePlayerCaptionRequested(caption, captionDuration);
+            }
+            Instance.PlayEnemyFamilyCue(family, tell: true);
         }
 
         public static void PlaySlam()
         {
+            PlaySlam("Craft enemy slams the ground");
+        }
+
+        public static void PlaySlam(string caption)
+        {
             if (Instance != null)
             {
-                Instance.Play(Instance._slam, 0.55f);
+                if (!string.IsNullOrWhiteSpace(caption))
+                {
+                    GameEvents.RaisePlayerCaptionRequested(caption, 1.1f);
+                }
+
+                Instance.PlayPitched(Instance._slam, 0.60f, Random.Range(0.93f, 1.05f));
             }
         }
 
@@ -199,8 +419,9 @@ namespace SpaceAndCrafts.Audio
         {
             if (Instance != null)
             {
+                GameEvents.RaisePlayerCaptionRequested("Craft enemy hits Splat", 1.1f);
                 Instance.OuchCuePlayCountForDiagnostics++;
-                Instance.Play(Instance._ouch, 0.4f);
+                Instance.PlayPitched(Instance._ouch, 0.46f, Random.Range(0.95f, 1.07f));
             }
         }
 
@@ -208,7 +429,7 @@ namespace SpaceAndCrafts.Audio
         {
             if (Instance != null)
             {
-                Instance.Play(Instance._expose, 0.45f);
+                Instance.Play(Instance._expose, 0.52f);
             }
         }
 
@@ -216,13 +437,15 @@ namespace SpaceAndCrafts.Audio
         {
             if (Instance != null)
             {
+                GameEvents.RaisePlayerCaptionRequested("Boss relay hit", 1.2f);
                 Instance.RelayHitCuePlayCountForDiagnostics++;
-                Instance.Play(Instance._relayHit, 0.62f);
+                Instance.Play(Instance._relayHit, 0.66f);
+                Instance.PlayPitched(Instance._enemyBonk, 0.42f, 1.15f);
             }
         }
 
         /// <summary>
-        /// TEMP ascending weld chirp for craft piece snaps. Big craft stinger stays on BuildCompleted.
+        /// Ascending weld chirp for craft piece snaps. Big craft stinger stays on BuildCompleted.
         /// </summary>
         public static void PlayWeldSnap(int pieceIndex)
         {
@@ -236,14 +459,27 @@ namespace SpaceAndCrafts.Audio
             if (clip == null)
             {
                 var freq = 392f * Mathf.Pow(2f, step / 12f);
-                clip = Instance.TrackGenerated(MakeTone($"SFX_Weld_{step}", freq, 0.07f, 0.3f, freq * 1.22f));
+                clip = Instance.TrackGenerated(MakeCollectChime($"SFX_Weld_{step}", freq, 0.14f, 2f, 3.01f, 0.28f, 0.10f, 16f));
                 Instance._weldSnaps[step] = clip;
             }
-            Instance.Play(clip, 0.38f);
+            Instance.Play(clip, 0.44f);
         }
 
         private void HandleCollect(Gameplay.CollectibleDefinition definition)
         {
+            var now = Time.unscaledTime;
+            if (now - _lastCollectTime < 6f)
+            {
+                _collectStreak = Mathf.Min(_collectStreak + 1, 6);
+            }
+            else
+            {
+                _collectStreak = 0;
+            }
+
+            _lastCollectTime = now;
+            var streakPitch = Mathf.Pow(2f, _collectStreak / 12f);
+
             var clip = definition != null
                 ? (definition.Id switch
                 {
@@ -253,19 +489,42 @@ namespace SpaceAndCrafts.Audio
                     _ => null
                 })
                 : null;
-            Play(clip != null ? clip : _collect, 0.4f);
+            if (clip != null)
+            {
+                Play(clip, 0.48f);
+                PlayPitched(_collect, 0.28f, Mathf.Clamp(streakPitch, 1f, 1.35f));
+            }
+            else
+            {
+                PlayPitched(_collect, 0.48f, Mathf.Clamp(streakPitch, 1f, 1.5f));
+            }
         }
 
-        private void HandleBuild(string _) => Play(_craft, 0.5f);
+        private void HandleBuild(string _)
+        {
+            Play(_craft, 0.58f);
+            var music = FindAnyObjectByType<WorldMusicDirector>();
+            if (music != null)
+            {
+                music.PlayCraftStinger();
+            }
+        }
 
         private void HandleComplete()
         {
-            Play(_complete, 0.6f);
+            Play(_complete, 0.65f);
             var music = FindAnyObjectByType<WorldMusicDirector>();
             if (music != null)
             {
                 music.PlayCompleteStinger();
             }
+        }
+
+        private void HandleSpaceshipUnlocked(string _)
+        {
+            // Separate the King's ship reveal from the level-complete stinger
+            // that follows the short reveal hold in the ending sequence.
+            Play(_spaceshipUnlock, 0.58f);
         }
 
         private void Play(AudioClip clip, float volume)
@@ -275,7 +534,141 @@ namespace SpaceAndCrafts.Audio
                 return;
             }
 
-            _source.PlayOneShot(clip, volume);
+            var scaled = volume * AudioPreferences.EffectiveSfxGain;
+            if (scaled <= 0.0001f)
+            {
+                return;
+            }
+
+            _source.PlayOneShot(clip, scaled);
+        }
+
+        private void PlayPitched(AudioClip clip, float volume, float pitch)
+        {
+            if (clip == null)
+            {
+                return;
+            }
+
+            var target = AcquirePitchedVoiceSource();
+            if (target == null)
+            {
+                // Preserve the cue at neutral pitch if an unusual burst exhausts
+                // the small dedicated pool. The unpitched source is never retuned.
+                Play(clip, volume);
+                return;
+            }
+
+            var scaled = volume * AudioPreferences.EffectiveSfxGain;
+            if (scaled <= 0.0001f)
+            {
+                return;
+            }
+
+            target.pitch = Mathf.Clamp(pitch, 0.7f, 1.6f);
+            target.PlayOneShot(clip, scaled);
+        }
+
+        private void PlayEnemyFamilyCue(CraftEnemyAudioFamily family, bool tell)
+        {
+            AudioClip clip;
+            float volume;
+            float pitch;
+
+            // Reuse the game's own small SFX palette. Each family keeps a clear
+            // timbre even when several craft enemies share a combat encounter.
+            switch (family)
+            {
+                case CraftEnemyAudioFamily.Mite:
+                    clip = _boing;
+                    volume = tell ? 0.26f : 0.46f;
+                    pitch = tell ? 1.22f : 0.96f;
+                    break;
+                case CraftEnemyAudioFamily.Spitter:
+                    clip = tell ? _warn : _splash;
+                    volume = tell ? 0.30f : 0.46f;
+                    pitch = tell ? 1.12f : 1.02f;
+                    break;
+                case CraftEnemyAudioFamily.Floater:
+                    clip = _expose;
+                    volume = tell ? 0.28f : 0.44f;
+                    pitch = tell ? 1.18f : 0.94f;
+                    break;
+                case CraftEnemyAudioFamily.Roller:
+                    clip = _slam;
+                    volume = tell ? 0.24f : 0.50f;
+                    pitch = tell ? 1.20f : 0.90f;
+                    break;
+                case CraftEnemyAudioFamily.DoomOrb:
+                    clip = tell ? _warn : _slam;
+                    volume = tell ? 0.28f : 0.52f;
+                    pitch = tell ? 0.82f : 0.78f;
+                    break;
+                case CraftEnemyAudioFamily.ButtonBoltGuard:
+                    clip = _craft;
+                    volume = tell ? 0.26f : 0.48f;
+                    pitch = tell ? 0.92f : 0.84f;
+                    break;
+                default:
+                    clip = _enemyBonk;
+                    volume = tell ? 0.30f : 0.56f;
+                    pitch = 1f;
+                    break;
+            }
+
+            PlayPitched(clip, volume, pitch * Random.Range(0.98f, 1.02f));
+        }
+
+        private AudioSource AcquirePitchedVoiceSource()
+        {
+            for (var i = 0; i < _pitchedVoiceSources.Count; i++)
+            {
+                var source = _pitchedVoiceSources[i];
+                if (source != null && !source.isPlaying)
+                {
+                    return source;
+                }
+            }
+
+            if (_pitchedVoiceSources.Count >= MaximumPitchedVoiceSources)
+            {
+                return null;
+            }
+
+            var created = gameObject.AddComponent<AudioSource>();
+            ConfigurePitchedVoiceSource(created);
+            _pitchedVoiceSources.Add(created);
+            return created;
+        }
+
+        private static void ConfigurePitchedVoiceSource(AudioSource source)
+        {
+            if (source == null) return;
+            source.playOnAwake = false;
+            source.spatialBlend = 0f;
+            source.loop = false;
+            source.pitch = 1f;
+        }
+
+        private static float EstimateSurfaceFootstepPitch()
+        {
+            var motor = FindAnyObjectByType<Player.SplatMotor>();
+            if (motor == null)
+            {
+                return 1f;
+            }
+
+            if (Physics.Raycast(motor.transform.position + Vector3.up * 0.25f, Vector3.down, out var hit, 1.2f, ~0, QueryTriggerInteraction.Ignore)
+                && hit.collider != null)
+            {
+                var n = hit.collider.name.ToLowerInvariant();
+                if (n.Contains("wood") || n.Contains("bridge") || n.Contains("plank")) return 0.92f;
+                if (n.Contains("stone") || n.Contains("slate") || n.Contains("cliff") || n.Contains("courtyard") || n.Contains("gateway")) return 1.14f;
+                if (n.Contains("metal") || n.Contains("boing") || n.Contains("site")) return 1.26f;
+                if (n.Contains("grass") || n.Contains("meadow") || n.Contains("terrain") || n.Contains("glade")) return 0.98f;
+            }
+
+            return 1f;
         }
 
         private AudioClip LoadOrTone(
@@ -323,7 +716,6 @@ namespace SpaceAndCrafts.Audio
                 var t = i / (float)sampleRate;
                 randomState = randomState * 1664525u + 1013904223u;
                 var whiteNoise = ((randomState >> 8) / 8388607.5f) - 1f;
-                // A quick, soft low-pass splash avoids the harsh hiss of raw noise.
                 filteredNoise += (whiteNoise - filteredNoise) * 0.22f;
                 var fade = Mathf.Clamp01(1f - t / duration);
                 var envelope = fade * fade;
@@ -343,8 +735,8 @@ namespace SpaceAndCrafts.Audio
             const float duration = 0.34f;
             const float noteLength = 0.105f;
             const float gap = 0.035f;
-            const float first = 587.33f; // D5
-            const float second = 880f;   // A5
+            const float first = 587.33f;
+            const float second = 880f;
             var samples = Mathf.CeilToInt(sampleRate * duration);
             var data = new float[samples];
             for (var i = 0; i < samples; i++)
@@ -374,8 +766,9 @@ namespace SpaceAndCrafts.Audio
             for (var i = 0; i < samples; i++)
             {
                 var t = i / (float)sampleRate;
+                var attack = Mathf.Clamp01(t / 0.006f);
                 var fade = Mathf.Clamp01(1f - t / duration);
-                var envelope = fade * fade * Mathf.Exp(-decay * t);
+                var envelope = attack * fade * fade * Mathf.Exp(-decay * t);
                 var phase = 2f * Mathf.PI * fundamental * t;
                 var tone = Mathf.Sin(phase)
                     + Mathf.Sin(phase * secondPartial) * secondWeight

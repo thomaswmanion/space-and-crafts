@@ -1,0 +1,13 @@
+Iteration 2898 — WebGL objective-waypoint smoke
+Date: 2026-12-13 America/Chicago
+Build: `Builds/Iteration2898-WaypointHud-WebGL`
+Unity Editor build job: `build_a17fd54ff9d2`
+Result: succeeded; WebGL; 141,532,005 bytes; 159.664 s; 0 errors; 3 existing `PerformanceBudgetGate` CS0414 warnings.
+
+Run:
+- Served by `unity build run` at `http://localhost:8080/`.
+- Opened in a fresh Chrome Incognito window with empty save slots; selected New Game in slot 1, leaving normal Chrome storage untouched.
+- Clicked through story cards 1/4 to 4/4; final card states Level 1 is the Rainbow Kingdom hub and the Rainbow King rescue opens nine roads through space.
+- Entered Rainbow Kingdom Arrival. The landscape objective card displayed `0/3`, the main objective `Find the parts for Boing-O-Matic.`, and the newly visible third-line waypoint `Spring ahead W 11.9m`.
+- The browser smoke used a fresh incognito profile. It did not test movement, pickup traversal, controller input, portrait layout, or frame pacing.
+- Closed the incognito window and stopped the task-owned preview server; port 8080 was verified clear. Unity Editor service 7800 remained available.

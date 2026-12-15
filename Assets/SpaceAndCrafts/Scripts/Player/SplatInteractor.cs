@@ -15,16 +15,38 @@ namespace SpaceAndCrafts.Player
         private static readonly ProfilerMarker UpdateMarker = new("SplatInteractor.Update");
         [SerializeField] private SplatInputReader input;
         [SerializeField] private Transform overlapOrigin;
-        [SerializeField] private float radius = 1.4f;
+        [SerializeField] private float radius = 1.85f;
         [SerializeField] private LayerMask interactableMask = ~0;
 
-        private readonly Collider[] _hits = new Collider[32];
+        // Busy hubs can exceed 32 nearby colliders; keep the common path allocation-free
+        // with room for authored clutter, then use a complete query if the buffer fills.
+        private readonly Collider[] _hits = new Collider[64];
         private SplatSkeletonAnimator _skeleton;
         private SplatMeshyAnimatorDriver _meshyAnimator;
+#if UNITY_EDITOR
+        private int _interactConsumptionCountForDiagnostics;
+        private Interactable _lastInteractTargetForDiagnostics;
+        private string _lastInteractTargetNameForDiagnostics = string.Empty;
+        private string _lastInteractTargetTypeForDiagnostics = string.Empty;
+        private int _lastOverlapHitCountForDiagnostics;
+        private int _lastEligibleInteractableCountForDiagnostics;
+        private bool _lastOverlapUsedFullQueryForDiagnostics;
+#endif
 
         public Interactable CurrentFocus { get; private set; }
-        public float Radius => radius;
+        public float Radius => Mathf.Max(radius, 1.75f);
         public LayerMask InteractableMask => interactableMask;
+#if UNITY_EDITOR
+        public int InteractConsumptionCountForDiagnostics => _interactConsumptionCountForDiagnostics;
+        public Interactable LastInteractableForDiagnostics => _lastInteractTargetForDiagnostics;
+        public string LastInteractTargetForDiagnostics => string.IsNullOrEmpty(_lastInteractTargetNameForDiagnostics)
+            ? "none"
+            : $"{_lastInteractTargetTypeForDiagnostics}({_lastInteractTargetNameForDiagnostics})";
+        public int LastOverlapHitCountForDiagnostics => _lastOverlapHitCountForDiagnostics;
+        public int LastEligibleInteractableCountForDiagnostics => _lastEligibleInteractableCountForDiagnostics;
+        public int OverlapBufferCapacityForDiagnostics => _hits.Length;
+        public bool LastOverlapUsedFullQueryForDiagnostics => _lastOverlapUsedFullQueryForDiagnostics;
+#endif
 
         private void Awake()
         {
@@ -58,17 +80,29 @@ namespace SpaceAndCrafts.Player
                 return;
             }
 
-            if (_skeleton != null && _skeleton.enabled)
+#if UNITY_EDITOR
+            _interactConsumptionCountForDiagnostics++;
+            _lastInteractTargetForDiagnostics = CurrentFocus;
+            _lastInteractTargetNameForDiagnostics = CurrentFocus.name;
+            _lastInteractTargetTypeForDiagnostics = CurrentFocus.GetType().Name;
+#endif
+
+            // BuildSite and CollectiblePickup own specific expressive reactions
+            // (Oops/Craft, Discover/Pickup). Playing the generic reach first left
+            // Animator triggers queued that could overwrite those specific states.
+            var ownsDedicatedReaction = CurrentFocus is BuildSite || CurrentFocus is CollectiblePickup;
+            if (!ownsDedicatedReaction)
             {
-                _skeleton.PlayAction(SplatSkeletonAnimator.Action.Interact, 0.4f);
-            }
-            else
-            {
-                _meshyAnimator?.TriggerInteraction();
+                if (_skeleton != null && _skeleton.enabled)
+                {
+                    _skeleton.PlayAction(SplatSkeletonAnimator.Action.Interact, 0.4f);
+                }
+                else
+                {
+                    _meshyAnimator?.TriggerInteraction();
+                }
             }
 
-            // Start the generic reach first so a pickup, craft site, or other target
-            // can replace it with a more specific reaction during its interaction.
             CurrentFocus.Interact(gameObject);
         }
 
@@ -76,14 +110,36 @@ namespace SpaceAndCrafts.Player
         {
             CurrentFocus = null;
             var origin = overlapOrigin != null ? overlapOrigin.position : transform.position;
+            var effectiveRadius = Radius;
+            var hits = _hits;
             var count = Physics.OverlapSphereNonAlloc(
-                origin, radius, _hits, interactableMask, QueryTriggerInteraction.Collide);
+                origin, effectiveRadius, _hits, interactableMask, QueryTriggerInteraction.Collide);
+#if UNITY_EDITOR
+            var usedFullQuery = false;
+#endif
+            if (count == _hits.Length)
+            {
+                // NonAlloc results are silently truncated when the array fills. A
+                // missing nearby interactable is worse than an occasional fallback
+                // allocation, so retry with the complete result in this rare case.
+                hits = Physics.OverlapSphere(
+                    origin, effectiveRadius, interactableMask, QueryTriggerInteraction.Collide);
+                count = hits.Length;
+#if UNITY_EDITOR
+                usedFullQuery = true;
+#endif
+            }
+#if UNITY_EDITOR
+            _lastOverlapHitCountForDiagnostics = count;
+            _lastEligibleInteractableCountForDiagnostics = 0;
+            _lastOverlapUsedFullQueryForDiagnostics = usedFullQuery;
+#endif
             var bestDist = float.MaxValue;
             var bestCenterDist = float.MaxValue;
 
             for (var i = 0; i < count; i++)
             {
-                var hit = _hits[i];
+                var hit = hits[i];
                 if (hit == null)
                 {
                     continue;
@@ -96,6 +152,9 @@ namespace SpaceAndCrafts.Player
                 {
                     continue;
                 }
+#if UNITY_EDITOR
+                _lastEligibleInteractableCountForDiagnostics++;
+#endif
 
                 // Rank by the actual collider surface so a large nearby prop does not
                 // lose focus just because its pivot sits farther from Splat.

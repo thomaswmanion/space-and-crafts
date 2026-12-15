@@ -44,6 +44,37 @@ namespace SpaceAndCrafts.UI
         private Color _readyLabelColor = Color.white;
         private int _previousStickDirection;
 
+        public event System.Action SelectionChanged;
+        public int SelectedIndex => Mathf.Clamp(index, 0, Mathf.Max(0, SelectionCount - 1));
+        public string CurrentWorldName => SelectionCount > 0 ? GetWorldName(SelectedIndex) : "Rainbow Kingdom";
+        public string CurrentCampaignTitle => BuildCampaignTitle(SelectedIndex, SelectionCount, CurrentWorldName);
+        public bool CurrentWorldIsPlayable => SelectionCount > 0 && IsPlayable(SelectedIndex);
+        public bool CurrentWorldRouteUnlocked => SelectionCount > 0
+            && (SelectedIndex == 0 || HasLevel1Completion());
+
+        private static string BuildCampaignTitle(int selectedIndex, int worldCount, string worldName)
+        {
+            var shortName = worldName ?? string.Empty;
+            if (shortName.Length >= 3 && char.IsDigit(shortName[0]) && char.IsDigit(shortName[1]))
+            {
+                shortName = shortName.Substring(2).TrimStart(' ', '-', '\u2013', '\u2014');
+            }
+
+            return $"{selectedIndex + 1:00} / {worldCount:00} \u00b7 {shortName}";
+        }
+
+        public void Nudge(int direction)
+        {
+            var count = SelectionCount;
+            if (count == 0 || direction == 0)
+            {
+                return;
+            }
+
+            index = (Mathf.Clamp(index, 0, count - 1) + (direction < 0 ? -1 : 1) + count) % count;
+            Refresh();
+        }
+
         private void Awake()
         {
             if (label == null)
@@ -105,7 +136,13 @@ namespace SpaceAndCrafts.UI
             var i = Mathf.Clamp(index, 0, sceneNames.Length - 1);
             if (!IsPlayable(i))
             {
-                GameplayFeedback.Toast("That kingdom is still being built. Rainbow Kingdom is ready now.");
+                if (i > 0 && !HasLevel1Completion())
+                {
+                    GameplayFeedback.Toast("Complete Rainbow Kingdom to unlock the other kingdom routes.");
+                    return;
+                }
+
+                GameplayFeedback.Toast($"{GetWorldName(i)} route is open from the hub, but it is not playable yet.");
                 return;
             }
 
@@ -139,21 +176,40 @@ namespace SpaceAndCrafts.UI
         private void Refresh()
         {
             var count = SelectionCount;
-            if (label == null || count == 0)
+            if (count == 0)
             {
                 return;
             }
 
             var i = Mathf.Clamp(index, 0, count - 1);
             var playable = IsPlayable(i);
-            label.text = $"World  <  {GetWorldLabel(i)}  >";
-            label.color = playable ? _readyLabelColor : Color.Lerp(_readyLabelColor, Color.gray, 0.48f);
+            if (label != null)
+            {
+                // Make the campaign size visible wherever this carousel is used:
+                // Rainbow Kingdom is the first of ten kingdoms, not the whole game.
+                label.text = $"KINGDOM {i + 1:00} / {count:00}  <  {GetWorldLabel(i)}  >";
+                label.color = playable ? _readyLabelColor : Color.Lerp(_readyLabelColor, Color.gray, 0.48f);
+            }
+
+            SelectionChanged?.Invoke();
         }
 
         private string GetWorldLabel(int worldIndex)
         {
             var name = GetWorldName(worldIndex);
-            return IsPlayable(worldIndex) ? name : $"{name} · SOON";
+            if (worldIndex > 0 && !HasLevel1Completion())
+            {
+                return $"{name} - LOCKED UNTIL LEVEL 1 CLEAR";
+            }
+
+            if (IsContentPlayable(worldIndex))
+            {
+                return name;
+            }
+
+            return HasLevel1Completion()
+                ? $"{name} - ROUTE OPEN - IN DEVELOPMENT"
+                : $"{name} - IN DEVELOPMENT";
         }
 
         private string GetWorldName(int worldIndex)
@@ -179,6 +235,16 @@ namespace SpaceAndCrafts.UI
 
         private bool IsPlayable(int worldIndex)
         {
+            if (worldIndex > 0 && !HasLevel1Completion())
+            {
+                return false;
+            }
+
+            return IsContentPlayable(worldIndex);
+        }
+
+        private bool IsContentPlayable(int worldIndex)
+        {
             // The catalog is the source of truth for world readiness. If an
             // older menu has no catalog reference, keep World 01 as a safe
             // fallback and never unlock an unverified scaffold destination.
@@ -189,6 +255,11 @@ namespace SpaceAndCrafts.UI
 
             var definition = worldCatalog.GetByIndex(worldIndex + 1);
             return definition != null ? definition.systemsPlayable : worldIndex == 0;
+        }
+
+        private static bool HasLevel1Completion()
+        {
+            return PlayerProgressSave.HasCompletedWorld("RainbowWorld_Arrival");
         }
     }
 }

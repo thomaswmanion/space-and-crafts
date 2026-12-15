@@ -1,0 +1,10 @@
+# Iteration 2902 — Doom Orb production water hit
+Date: 2026-12-13 (project-local)
+
+- Reordered the isolated probe so the camera-center target check runs after the live-fuse wait, immediately before the shot. The original check went stale while waiting for the fuse.
+- Unity recompile passed with `errors=[]`, `compilationFailed=false`; no WebGL build was made.
+- Exact isolated Editor result: pre-shot center ray selected `Craft_DoomOrbMesh`; viewport `(0.533, 0.562, 7.93)`; fuse progress `0.46`; aim reacquired in `0.29 s`.
+- Production mouse `WaterGun` InputAction fired one shot. It selected `Craft_DoomOrbMesh`, resolved `ScrapDoomOrb`, called and passed `ReceiveWaterShot`, and changed the orb shot count 0→1. At 2.50 m the orb entered stagger, fuse progress reached 0, ground tell cleared, flame turned cyan, seven new sparks emitted, and the `Doom Orb fuse cooled!` toast appeared once. A follow-up direct hit was rejected. `[ArrivalDoomOrbWaterProbe] PASSED`.
+- Scope: isolated controlled Editor probe, not ordinary player aim feel, human audio audibility, WebGL, or a full encounter. The accepted hit invokes `TempSfxPlayer.PlayWaterHit()` in the production controller, but this run did not record or assert audible output.
+- Editor Play Mode stopped; run-in-background and auto-tick restored off. Ports 49435/8080 clear; only the project Unity service on 7800 remains. Isolated save root: `Temp/ArrivalFreshSaveAcceptance/20261214-030523-110-b9f62cf4fad047c0a905d32972bdc84d`.
+- Logs: `Logs/Editor.log`; captures: `Logs/score-comparison/doom-orb-live-fuse-iter2682.png`, `Logs/score-comparison/doom-orb-water-cancel-iter2682.png`.

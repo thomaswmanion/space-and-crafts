@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using System.Text;
 using SpaceAndCrafts.AI;
 using SpaceAndCrafts.Audio;
+using SpaceAndCrafts.Art;
 using SpaceAndCrafts.Crafting;
 using SpaceAndCrafts.Cameras;
+using SpaceAndCrafts.Core;
 using SpaceAndCrafts.Gameplay;
 using SpaceAndCrafts.Player;
 using Unity.Profiling;
@@ -24,6 +26,40 @@ namespace SpaceAndCrafts.DebugTools
 
         public static bool LastRunPassed { get; private set; }
         public static string LastReport { get; private set; } = string.Empty;
+
+#if UNITY_EDITOR
+        private bool _splatAnimationCaptureOnly;
+
+        /// <summary>
+        /// Captures the live Splat animation path in the currently loaded scene.
+        /// Requires Editor Play Mode and an isolated-save session started before
+        /// entering Play Mode. The capture never writes player progress.
+        /// Invoke with script eval after ArrivalPlayModeSmokeMenu has entered its
+        /// isolated session and RainbowWorld_Arrival is loaded.
+        /// </summary>
+        public static void StartSplatAnimationCaptureForTesting()
+        {
+            if (!Application.isEditor || !UnityEditor.EditorApplication.isPlaying
+                || !PersistentStoragePaths.IsEditorIsolatedSessionActive)
+            {
+                Debug.LogError("[SplatAnimationCapture] Requires Editor Play Mode with an active isolated save session started before Play Mode.");
+                return;
+            }
+
+            var existing = FindAnyObjectByType<WorldsPlayModeSmokeRunner>();
+            if (existing != null)
+            {
+                Debug.LogError("[SplatAnimationCapture] A WorldsPlayModeSmokeRunner is already active.");
+                return;
+            }
+
+            var host = new GameObject("~SplatAnimationCapture");
+            DontDestroyOnLoad(host);
+            var runner = host.AddComponent<WorldsPlayModeSmokeRunner>();
+            runner.WorldIndex = 1;
+            runner._splatAnimationCaptureOnly = true;
+        }
+#endif
 
         private bool _groundPoundChainPassed;
         private string _groundPoundChainReport;
@@ -51,10 +87,206 @@ namespace SpaceAndCrafts.DebugTools
 
         private void Start()
         {
+#if UNITY_EDITOR
+            if (_splatAnimationCaptureOnly)
+            {
+                StartCoroutine(CaptureSplatJumpAnimation());
+                return;
+            }
+#endif
+
             Time.maximumDeltaTime = 0.033f;
             Application.targetFrameRate = 60;
             StartCoroutine(RunSmoke());
         }
+
+#if UNITY_EDITOR
+        private IEnumerator CaptureSplatJumpAnimation()
+        {
+            LastRunPassed = false;
+            LastReport = string.Empty;
+            var motor = FindAnyObjectByType<SplatMotor>();
+            var input = motor != null ? motor.GetComponent<SplatInputReader>() : null;
+            var driver = motor != null ? SplatMeshyAnimatorDriver.FindForPlayer(motor.transform) : null;
+            var camera = UnityEngine.Camera.main;
+            if (motor == null || input == null || driver == null || camera == null)
+            {
+                FinishAnimationCapture(false, "Animation capture needs SplatMotor, SplatInputReader, active Splat animator, and main camera.");
+                yield break;
+            }
+
+            var controller = motor.GetComponent<CharacterController>();
+            var visualRepair = motor.GetComponent<SplatVisualRepair>();
+            var originalPosition = motor.transform.position;
+            var originalRotation = motor.transform.rotation;
+            var landed = false;
+            var landingTime = -1f;
+            var elapsed = 0f;
+            var sampleCount = 0;
+            var report = new StringBuilder(24000);
+            report.AppendLine("time,event,pos,grounded,vy,planar,groundSupport,aggregateBoundsGap,viewport,renderBoundsY,visualLocalY,leftSoleWorld,rightSoleWorld,soleContactDiagnostics,state,nextState,normalizedTime,transition,clip,moveSpeed,descentWeight,driverActive,controller");
+
+            void OnLanded()
+            {
+                if (landed) return;
+                landed = true;
+                landingTime = elapsed;
+            }
+
+            void Sample(string eventName)
+            {
+                // This capture calls Sample only after WaitForEndOfFrame, so the
+                // read-only vertex bake observes the final animation pose.
+                if (motor.IsGrounded)
+                    visualRepair?.SampleMeshyGroundedSolesForDiagnostics();
+                var visual = SplatMeshyVisualMode.ResolveVisual(motor.transform);
+                var renderers = visual != null
+                    ? visual.GetComponentsInChildren<SkinnedMeshRenderer>()
+                    : System.Array.Empty<SkinnedMeshRenderer>();
+                var hasBounds = false;
+                var bounds = new Bounds();
+                for (var i = 0; i < renderers.Length; i++)
+                {
+                    var renderer = renderers[i];
+                    if (renderer == null || !renderer.enabled || !renderer.gameObject.activeInHierarchy) continue;
+                    if (!hasBounds)
+                    {
+                        bounds = renderer.bounds;
+                        hasBounds = true;
+                    }
+                    else
+                    {
+                        bounds.Encapsulate(renderer.bounds);
+                    }
+                }
+
+                var support = motor.GroundSupportPoint;
+                var soleGap = motor.IsGrounded && hasBounds
+                    ? bounds.min.y - support.y
+                    : float.NaN;
+                var viewport = camera.WorldToViewportPoint(motor.transform.position + Vector3.up * 0.65f);
+                var visualLocalY = visual != null ? visual.localPosition.y.ToString("F3") : "n/a";
+                var soleContactDiagnostics = visualRepair != null
+                    ? visualRepair.SoleContactDiagnostics
+                    : "no SplatVisualRepair";
+                var hasGroundedSoleSample = motor.IsGrounded
+                    && visualRepair != null
+                    && !string.IsNullOrWhiteSpace(soleContactDiagnostics)
+                    && (soleContactDiagnostics.StartsWith("method=", System.StringComparison.OrdinalIgnoreCase)
+                        || soleContactDiagnostics.StartsWith("renderers=", System.StringComparison.OrdinalIgnoreCase));
+                var leftSole = hasGroundedSoleSample
+                    ? FormatSolePoint(visualRepair.LeftSoleWorldPointForDiagnostics)
+                    : "n/a";
+                var rightSole = hasGroundedSoleSample
+                    ? FormatSolePoint(visualRepair.RightSoleWorldPointForDiagnostics)
+                    : "n/a";
+                report.Append(elapsed.ToString("F3"));
+                report.Append(',').Append(eventName);
+                report.Append(',').Append(motor.transform.position.ToString("F3"));
+                report.Append(',').Append(motor.IsGrounded);
+                report.Append(',').Append(motor.VerticalVelocity.ToString("F3"));
+                report.Append(',').Append(motor.LastAppliedPlanarVelocity.ToString("F3"));
+                report.Append(',').Append(support.ToString("F3"));
+                report.Append(',').Append(soleGap.ToString("F3"));
+                report.Append(',').Append(viewport.ToString("F3"));
+                report.Append(',').Append(hasBounds ? $"{bounds.min.y:F3}..{bounds.max.y:F3}" : "no-active-skinned-bounds");
+                report.Append(',').Append(visualLocalY);
+                report.Append(',').Append(leftSole);
+                report.Append(',').Append(rightSole);
+                report.Append(',').Append(soleContactDiagnostics.Replace(',', ';').Replace('\r', ' ').Replace('\n', ' '));
+                report.Append(',').Append(driver.RuntimeStateFullPathHashForDiagnostics);
+                report.Append(',').Append(driver.RuntimeNextStateFullPathHashForDiagnostics);
+                report.Append(',').Append(driver.RuntimeStateNormalizedTimeForDiagnostics.ToString("F3"));
+                report.Append(',').Append(driver.RuntimeAnimatorIsTransitioningForDiagnostics);
+                report.Append(',').Append(driver.RuntimeClipNameForDiagnostics.Replace(',', ';'));
+                report.Append(',').Append(driver.RuntimeMoveSpeedForDiagnostics.ToString("F3"));
+                report.Append(',').Append(driver.DescentPoseWeightForDiagnostics.ToString("F3"));
+                report.Append(',').Append(driver.RuntimeAnimatorActiveForDiagnostics);
+                report.Append(',').Append(controller != null && controller.enabled);
+                report.AppendLine();
+                sampleCount++;
+            }
+
+            string FormatSolePoint(Vector3 point) =>
+                $"({point.x:F3};{point.y:F3};{point.z:F3})";
+
+            input.DebugClear();
+            var settleWait = 0f;
+            while (!motor.IsGrounded && settleWait < 1.5f)
+            {
+                settleWait += Time.deltaTime;
+                yield return null;
+            }
+
+            if (!motor.IsGrounded)
+            {
+                FinishAnimationCapture(false, "Animation capture skipped: Splat did not begin grounded on a walkable surface.");
+                yield break;
+            }
+
+            yield return new WaitForEndOfFrame();
+            Sample("grounded-start");
+            motor.Landed += OnLanded;
+            // Keep Jump held through the full ascent. DebugPulseJump clears its
+            // one-frame pressed edge on the next input update; leave the debug
+            // override intact so JumpHeld remains true until the arc lands.
+            input.DebugPulseJump(held: true);
+            yield return null;
+            var jumpTimeout = 2.25f;
+            while (!landed && elapsed < jumpTimeout)
+            {
+                yield return null;
+                elapsed += Time.deltaTime;
+                yield return new WaitForEndOfFrame();
+                Sample("frame");
+            }
+            input.DebugClear();
+            motor.Landed -= OnLanded;
+
+            var landedWithSupport = landed && motor.IsGrounded;
+            Sample(landedWithSupport ? "landed" : "timeout");
+            if (landedWithSupport)
+            {
+                // Observe the landing transition and release of the descent pose
+                // after contact; the exact impact frame alone cannot show whether
+                // Splat recovers into the authored Land/Locomotion state.
+                var postLandElapsed = 0f;
+                while (postLandElapsed < 0.25f)
+                {
+                    yield return null;
+                    var deltaTime = Time.deltaTime;
+                    elapsed += deltaTime;
+                    postLandElapsed += deltaTime;
+                    yield return new WaitForEndOfFrame();
+                    Sample("post-land");
+                }
+            }
+
+            // Restore the player's position and motor state in the isolated preview.
+            if (controller != null)
+            {
+                controller.enabled = false;
+                motor.transform.SetPositionAndRotation(originalPosition, originalRotation);
+                controller.enabled = true;
+            }
+            motor.HardResetState();
+            Physics.SyncTransforms();
+
+            var finalReport = $"jumpCapture landed={landed}, landingTime={landingTime:F3}s, groundedAtEnd={landedWithSupport}, samples={sampleCount}, animatorActive={driver.RuntimeAnimatorActiveForDiagnostics}, controller={driver.RuntimeControllerNameForDiagnostics}\n" + report;
+            FinishAnimationCapture(landedWithSupport && sampleCount >= 10, finalReport);
+        }
+
+        private void FinishAnimationCapture(bool pass, string report)
+        {
+            LastRunPassed = pass;
+            LastReport = report;
+            var prefix = pass ? "[SplatAnimationCapture] PASS" : "[SplatAnimationCapture] FAIL";
+            Debug.Log($"{prefix}\n{report}");
+            // This diagnostic is not a Worlds 02-10 smoke run. Keep its result
+            // out of that batch's shared Editor bridge and aggregate status.
+            Destroy(gameObject);
+        }
+#endif
 
         private IEnumerator RunSmoke()
         {
@@ -1373,7 +1605,7 @@ namespace SpaceAndCrafts.DebugTools
                 input.DebugSetMove(desiredMove);
                 if (!releasedJump && !motor.IsGrounded && motor.VerticalVelocity <= 0f)
                 {
-                    input.DebugPulseJump(held: false);
+                    input.DebugSetJumpHeld(false);
                     releasedJump = true;
                 }
 

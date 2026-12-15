@@ -1,5 +1,9 @@
 #if UNITY_EDITOR
+using System;
+using System.IO;
+using SpaceAndCrafts.Core;
 using SpaceAndCrafts.DebugTools;
+using SpaceAndCrafts.Debugging;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -16,9 +20,103 @@ namespace SpaceAndCrafts.EditorTools
         private const string PassKey = "SpaceAndCrafts.ArrivalPlayModeSmoke.Pass";
         private const string DoneKey = "SpaceAndCrafts.ArrivalPlayModeSmoke.Done";
         private const string ReportKey = "SpaceAndCrafts.ArrivalPlayModeSmoke.Report";
+        private const string RootKey = "SpaceAndCrafts.ArrivalPlayModeSmoke.Root";
+        private const string RunSmokeKey = "SpaceAndCrafts.ArrivalPlayModeSmoke.RunSmoke";
+        private const string StrictTraversalKey = "SpaceAndCrafts.ArrivalPlayModeSmoke.StrictTraversal";
+        private const string PhaseGateProbeKey = "SpaceAndCrafts.ArrivalPlayModeSmoke.PhaseGateProbe";
+        private const string BossImpactProbeKey = "SpaceAndCrafts.ArrivalBossImpactProbe";
+        private const string BossImpactNeutralRecoveryKey = "SpaceAndCrafts.ArrivalBossImpactProbe.NeutralRecovery";
+        private const string BossImpactBackstepRecoveryKey = "SpaceAndCrafts.ArrivalBossImpactProbe.BackstepRecovery";
+        private const string GroundPoundProbeKey = "SpaceAndCrafts.ArrivalGroundPoundProbe";
+        private const string GulchBoingRelayProbeKey = "SpaceAndCrafts.ArrivalGulchBoingRelayProbe";
+        private const string BossEndingProbeKey = "SpaceAndCrafts.ArrivalBossEndingAcceptanceProbe";
+        private const string SafeApproachProbeKey = "SpaceAndCrafts.ArrivalSafeApproachProbe";
+        private const string RattleCameraApproachProbeKey = "SpaceAndCrafts.ArrivalRattleCameraApproachProbe";
+        private const string ButtonBoltProbeKey = "SpaceAndCrafts.ArrivalButtonBoltGuardProbe";
+        private const string DoomOrbWaterProbeKey = "SpaceAndCrafts.ArrivalDoomOrbWaterProbe";
+        private const string MiteFairnessProbeKey = "SpaceAndCrafts.ArrivalScrapMiteFairnessProbe";
+        private const string MiteFairnessModeKey = "SpaceAndCrafts.ArrivalScrapMiteFairnessProbe.Mode";
+        private const string GulchLandRouteProbeKey = "SpaceAndCrafts.ArrivalGulchLandRouteProbe";
+        private const string PriorBoundSlotKey = "SpaceAndCrafts.ArrivalPlayModeSmoke.PriorBoundSlot";
+        private const string PriorRestoreSessionKey = "SpaceAndCrafts.ArrivalPlayModeSmoke.PriorRestoreSession";
+        private const string PriorProgressCacheKey = "SpaceAndCrafts.ArrivalPlayModeSmoke.PriorProgressCache";
+        private const string PriorIndexCacheKey = "SpaceAndCrafts.ArrivalPlayModeSmoke.PriorIndexCache";
+        private const string PriorStateCapturedKey = "SpaceAndCrafts.ArrivalPlayModeSmoke.PriorStateCaptured";
 
-        [MenuItem("Space & Crafts/Run Arrival PlayMode Smoke")]
-        public static void Run()
+        [MenuItem("Space & Crafts/Run Arrival PlayMode Smoke %&#m")]
+        public static void Run() => StartIsolatedArrival(runSmoke: true);
+
+        [MenuItem("Space & Crafts/Run Arrival Unassisted Course Gate")]
+        public static void RunStrictManualCourseGate() => StartIsolatedArrival(runSmoke: true, strictManualTraversal: true);
+
+        [MenuItem("Space & Crafts/Run Secret Nook Phase Gate Probe (Isolated Save)")]
+        public static void RunSecretNookPhaseGateProbe() => StartIsolatedArrival(
+            runSmoke: false, runPhaseGateProbe: true);
+
+        [MenuItem("Space & Crafts/Preview Arrival (Isolated Save)")]
+        public static void PreviewArrival() => StartIsolatedArrival(runSmoke: false);
+
+        [MenuItem("Space & Crafts/Run Arrival Boss Impact Probe (Isolated Save)")]
+        public static void RunBossImpactProbe() => StartIsolatedArrival(runSmoke: false, runBossImpactProbe: true);
+
+        [MenuItem("Space & Crafts/Run Arrival Boss Impact Probe (Neutral Recovery)")]
+        public static void RunBossImpactNeutralRecoveryProbe() => StartIsolatedArrival(
+            runSmoke: false, runBossImpactProbe: true, neutralRecoveryProbe: true);
+
+        [MenuItem("Space & Crafts/Run Arrival Boss Impact Probe (Neutral + Backstep)")]
+        public static void RunBossImpactNeutralBackstepProbe() => StartIsolatedArrival(
+            runSmoke: false, runBossImpactProbe: true, neutralRecoveryProbe: true,
+            backstepAfterNeutral: true);
+
+        [MenuItem("Space & Crafts/Run Arrival Ground Pound Relay Probe (Isolated Save)")]
+        public static void RunGroundPoundRelayProbe() => StartIsolatedArrival(runSmoke: false, runGroundPoundProbe: true);
+
+        [MenuItem("Space & Crafts/Run Gulch Boing Relay Probe (Isolated Save)")]
+        public static void RunGulchBoingRelayProbe() => StartIsolatedArrival(runSmoke: false, runGulchBoingRelayProbe: true);
+
+        [MenuItem("Space & Crafts/Run Arrival Rattle to Hub Acceptance (Isolated Save)")]
+        public static void RunBossEndingAcceptanceProbe() => StartIsolatedArrival(
+            runSmoke: false, runBossEndingAcceptanceProbe: true);
+
+        [MenuItem("Space & Crafts/Run Arrival Safe Boss Approach Probe (Isolated Save)")]
+        public static void RunSafeApproachProbe() => StartIsolatedArrival(runSmoke: false, runSafeApproachProbe: true);
+
+        [MenuItem("Space & Crafts/Run Arrival Rattle Camera Approach Probe (Isolated Save)")]
+        public static void RunRattleCameraApproachProbe() =>
+            StartIsolatedArrival(runSmoke: false, runRattleCameraApproachProbe: true);
+
+        [MenuItem("Space & Crafts/Run Button-Bolt Guard Acceptance (Isolated Save)")]
+        public static void RunButtonBoltGuardProbe() => StartIsolatedArrival(runSmoke: false, runButtonBoltProbe: true);
+
+        [MenuItem("Space & Crafts/Run Doom Orb Water Aim Acceptance (Isolated Save)")]
+        public static void RunDoomOrbWaterProbe() => StartIsolatedArrival(runSmoke: false, runDoomOrbWaterProbe: true);
+
+        [MenuItem("Space & Crafts/Run Mite Baseline Fairness Probe (Isolated Save)")]
+        public static void RunMiteBaselineFairnessProbe() => StartIsolatedArrival(runSmoke: false, miteFairnessMode: 0);
+
+        [MenuItem("Space & Crafts/Run Mite Jump-in-Place Fairness Probe (Isolated Save)")]
+        public static void RunMiteJumpInPlaceFairnessProbe() => StartIsolatedArrival(runSmoke: false, miteFairnessMode: 1);
+
+        [MenuItem("Space & Crafts/Run Mite Jump-Over Fairness Probe (Isolated Save)")]
+        public static void RunMiteJumpOverFairnessProbe() => StartIsolatedArrival(runSmoke: false, miteFairnessMode: 2);
+
+        [MenuItem("Space & Crafts/Run Mite Sidestep Fairness Probe (Isolated Save)")]
+        public static void RunMiteSidestepFairnessProbe() => StartIsolatedArrival(runSmoke: false, miteFairnessMode: 3);
+
+        [MenuItem("Space & Crafts/Run Gulch Land Route Probe (Isolated Save)")]
+        public static void RunGulchLandRouteProbe() => StartIsolatedArrival(
+            runSmoke: false, runGulchLandRouteProbe: true);
+
+        private static void StartIsolatedArrival(bool runSmoke, bool strictManualTraversal = false,
+            bool runBossImpactProbe = false, bool runGroundPoundProbe = false,
+            bool runGulchBoingRelayProbe = false,
+            bool runSafeApproachProbe = false, bool runRattleCameraApproachProbe = false,
+            bool neutralRecoveryProbe = false,
+            bool backstepAfterNeutral = false, bool runButtonBoltProbe = false,
+            bool runDoomOrbWaterProbe = false, bool runBossEndingAcceptanceProbe = false,
+            bool runGulchLandRouteProbe = false,
+            bool runPhaseGateProbe = false,
+            int miteFairnessMode = -1)
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode)
             {
@@ -26,10 +124,80 @@ namespace SpaceAndCrafts.EditorTools
                 return;
             }
 
-            SessionState.SetBool(SessionKey, true);
-            SessionState.SetBool(DoneKey, false);
-            EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
-            EditorApplication.EnterPlaymode();
+            if (SessionState.GetBool(SessionKey, false)
+                || PersistentStoragePaths.IsEditorIsolatedSessionActive)
+            {
+                CleanupIsolatedSession();
+            }
+
+            try
+            {
+                // A unique project Temp root isolates this smoke from the legacy
+                // save and all user slots. Keep it as an artifact after the run.
+                var projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+                var runId = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff") + "-" + Guid.NewGuid().ToString("N");
+                var isolatedRoot = Path.Combine(projectRoot, "Temp", "ArrivalFreshSaveAcceptance", runId);
+
+                SessionState.SetInt(PriorBoundSlotKey, PlayerProgressSave.BoundSlotForEditorTesting);
+                SessionState.SetBool(PriorRestoreSessionKey, PlayerProgressSave.ShouldRestoreSessionProgress);
+                SessionState.SetString(PriorProgressCacheKey,
+                    PlayerProgressSave.CaptureEditorCacheJsonForTesting());
+                SessionState.SetString(PriorIndexCacheKey,
+                    GameSlotStore.CaptureEditorIndexCacheJsonForTesting());
+                SessionState.SetBool(PriorStateCapturedKey, true);
+                SessionState.SetString(RootKey, isolatedRoot);
+                SessionState.SetBool(SessionKey, true);
+                SessionState.SetBool(RunSmokeKey, runSmoke);
+                SessionState.SetBool(StrictTraversalKey, strictManualTraversal);
+                SessionState.SetBool(PhaseGateProbeKey, runPhaseGateProbe);
+                SessionState.SetBool(BossImpactProbeKey, runBossImpactProbe);
+                SessionState.SetBool(BossImpactNeutralRecoveryKey, neutralRecoveryProbe);
+                SessionState.SetBool(BossImpactBackstepRecoveryKey,
+                    neutralRecoveryProbe && backstepAfterNeutral);
+                SessionState.SetBool(GroundPoundProbeKey, runGroundPoundProbe);
+                SessionState.SetBool(GulchBoingRelayProbeKey, runGulchBoingRelayProbe);
+                SessionState.SetBool(BossEndingProbeKey, runBossEndingAcceptanceProbe);
+                SessionState.SetBool(SafeApproachProbeKey, runSafeApproachProbe);
+                SessionState.SetBool(RattleCameraApproachProbeKey, runRattleCameraApproachProbe);
+                SessionState.SetBool(ButtonBoltProbeKey, runButtonBoltProbe);
+                SessionState.SetBool(DoomOrbWaterProbeKey, runDoomOrbWaterProbe);
+                SessionState.SetBool(MiteFairnessProbeKey, miteFairnessMode >= 0);
+                SessionState.SetInt(MiteFairnessModeKey, Mathf.Max(0, miteFairnessMode));
+                SessionState.SetBool(GulchLandRouteProbeKey, runGulchLandRouteProbe);
+                SessionState.SetBool(DoneKey, false);
+                SessionState.SetBool(PassKey, false);
+                SessionState.SetString(ReportKey, string.Empty);
+
+                PersistentStoragePaths.BeginEditorIsolatedSession(isolatedRoot);
+                if (Directory.GetFiles(isolatedRoot, "*", SearchOption.AllDirectories).Length != 0)
+                {
+                    throw new IOException("The unique isolated save root was not empty before smoke startup.");
+                }
+
+                PlayerProgressSave.BindSlot(-1);
+                PlayerProgressSave.BeginFreshSession();
+                PlayerProgressSave.Load();
+                GameSlotStore.LoadIndex();
+                ValidateIsolatedPaths();
+
+                EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+                EditorApplication.EnterPlaymode();
+                EditorApplication.delayCall += CheckCancelledPlayModeEntry;
+            }
+            catch (Exception exception)
+            {
+                if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isPlaying)
+                {
+                    PersistentStoragePaths.DisableEditorIsolatedRoot();
+                    EditorApplication.ExitPlaymode();
+                }
+                else
+                {
+                    CleanupIsolatedSession();
+                }
+
+                Debug.LogError("[ArrivalSmoke] Could not start isolated fresh-save smoke; user saves were not used. " + exception);
+            }
         }
 
         [InitializeOnLoadMethod]
@@ -39,33 +207,174 @@ namespace SpaceAndCrafts.EditorTools
             EditorApplication.playModeStateChanged += OnPlayModeChanged;
             ArrivalPlayModeSmokeBridge.Finished -= OnSmokeFinished;
             ArrivalPlayModeSmokeBridge.Finished += OnSmokeFinished;
+            AssemblyReloadEvents.beforeAssemblyReload -= OnBeforeAssemblyReload;
+            AssemblyReloadEvents.beforeAssemblyReload += OnBeforeAssemblyReload;
+
+            if (!SessionState.GetBool(SessionKey, false)
+                && PersistentStoragePaths.IsEditorIsolatedSessionActive)
+            {
+                CleanupIsolatedSession();
+            }
         }
 
         private static void OnPlayModeChanged(PlayModeStateChange state)
         {
             if (state == PlayModeStateChange.EnteredPlayMode && SessionState.GetBool(SessionKey, false))
             {
-                var host = new GameObject("~ArrivalPlayModeSmoke");
-                Object.DontDestroyOnLoad(host);
-                host.AddComponent<ArrivalPlayModeSmokeRunner>();
+                try
+                {
+                    ValidateIsolatedPaths();
+                    PlayerProgressSave.BindSlot(-1);
+                    PlayerProgressSave.BeginFreshSession();
+                    PlayerProgressSave.Load();
+                    GameSlotStore.LoadIndex();
+
+                    if (SessionState.GetBool(BossEndingProbeKey, false))
+                    {
+                        var host = new GameObject("~ArrivalBossEndingAcceptanceProbe");
+                        UnityEngine.Object.DontDestroyOnLoad(host);
+                        host.AddComponent<ArrivalBossEndingAcceptanceProbe>();
+                    }
+                    else if (SessionState.GetBool(PhaseGateProbeKey, false))
+                    {
+                        ArrivalPlayModeSmokeRunner.StartPhaseGateProbeForTesting();
+                    }
+                    else if (SessionState.GetBool(RunSmokeKey, false))
+                    {
+                        ArrivalPlayModeSmokeBridge.StrictManualTraversal =
+                            SessionState.GetBool(StrictTraversalKey, false);
+                        var host = new GameObject("~ArrivalPlayModeSmoke");
+                        UnityEngine.Object.DontDestroyOnLoad(host);
+                        host.AddComponent<ArrivalPlayModeSmokeRunner>();
+                    }
+                    else if (SessionState.GetBool(BossImpactProbeKey, false))
+                    {
+                        var host = new GameObject("~ArrivalBossImpactProbe");
+                        UnityEngine.Object.DontDestroyOnLoad(host);
+                        var probe = host.AddComponent<ArrivalBossImpactProbe>();
+                        probe.ConfigureRecoveryObservation(
+                            SessionState.GetBool(BossImpactNeutralRecoveryKey, false),
+                            SessionState.GetBool(BossImpactBackstepRecoveryKey, false));
+                    }
+                    else if (SessionState.GetBool(GroundPoundProbeKey, false))
+                    {
+                        var host = new GameObject("~ArrivalGroundPoundProbe");
+                        UnityEngine.Object.DontDestroyOnLoad(host);
+                        host.AddComponent<ArrivalGroundPoundProbe>();
+                    }
+                    else if (SessionState.GetBool(GulchBoingRelayProbeKey, false))
+                    {
+                        var host = new GameObject("~ArrivalGulchBoingRelayProbe");
+                        UnityEngine.Object.DontDestroyOnLoad(host);
+                        host.AddComponent<ArrivalGulchBoingRelayProbe>();
+                    }
+                    else if (SessionState.GetBool(SafeApproachProbeKey, false))
+                    {
+                        var host = new GameObject("~ArrivalSafeApproachProbe");
+                        UnityEngine.Object.DontDestroyOnLoad(host);
+                        host.AddComponent<ArrivalSafeApproachProbe>();
+                    }
+                    else if (SessionState.GetBool(RattleCameraApproachProbeKey, false))
+                    {
+                        var host = new GameObject("~ArrivalRattleCameraApproachProbe");
+                        UnityEngine.Object.DontDestroyOnLoad(host);
+                        host.AddComponent<ArrivalRattleCameraApproachProbe>();
+                    }
+                    else if (SessionState.GetBool(ButtonBoltProbeKey, false))
+                    {
+                        var host = new GameObject("~ArrivalButtonBoltGuardProbe");
+                        UnityEngine.Object.DontDestroyOnLoad(host);
+                        host.AddComponent<ArrivalButtonBoltGuardProbe>();
+                    }
+                    else if (SessionState.GetBool(DoomOrbWaterProbeKey, false))
+                    {
+                        var host = new GameObject("~ArrivalDoomOrbWaterProbe");
+                        UnityEngine.Object.DontDestroyOnLoad(host);
+                        host.AddComponent<ArrivalDoomOrbWaterProbe>();
+                    }
+                    else if (SessionState.GetBool(MiteFairnessProbeKey, false))
+                    {
+                        var host = new GameObject("~ArrivalScrapMiteFairnessProbe");
+                        UnityEngine.Object.DontDestroyOnLoad(host);
+                        host.AddComponent<ArrivalScrapMiteFairnessProbe>()
+                            .ConfigureResponseMode(SessionState.GetInt(MiteFairnessModeKey, 0));
+                    }
+                    else if (SessionState.GetBool(GulchLandRouteProbeKey, false))
+                    {
+                        var host = new GameObject("~ArrivalGulchLandRouteProbe");
+                        UnityEngine.Object.DontDestroyOnLoad(host);
+                        host.AddComponent<ArrivalGulchLandRouteProbe>();
+                    }
+                }
+                catch (Exception exception)
+                {
+                    Debug.LogError("[ArrivalSmoke] Isolated save preflight failed closed. " + exception);
+                    PersistentStoragePaths.DisableEditorIsolatedRoot();
+                    EditorApplication.ExitPlaymode();
+                }
+
                 return;
             }
 
-            if (state == PlayModeStateChange.EnteredEditMode && SessionState.GetBool(DoneKey, false))
+            if (state == PlayModeStateChange.EnteredEditMode && SessionState.GetBool(SessionKey, false))
             {
+                var done = SessionState.GetBool(DoneKey, false);
                 var pass = SessionState.GetBool(PassKey, false);
+                var wasSmokeRun = SessionState.GetBool(RunSmokeKey, false);
+                var wasPhaseGateProbe = SessionState.GetBool(PhaseGateProbeKey, false);
+                var wasBossImpactProbe = SessionState.GetBool(BossImpactProbeKey, false);
+                var wasGroundPoundProbe = SessionState.GetBool(GroundPoundProbeKey, false);
+                var wasGulchBoingRelayProbe = SessionState.GetBool(GulchBoingRelayProbeKey, false);
+                var wasBossEndingProbe = SessionState.GetBool(BossEndingProbeKey, false);
+                var wasSafeApproachProbe = SessionState.GetBool(SafeApproachProbeKey, false);
+                var wasRattleCameraApproachProbe = SessionState.GetBool(RattleCameraApproachProbeKey, false);
+                var wasButtonBoltProbe = SessionState.GetBool(ButtonBoltProbeKey, false);
+                var wasDoomOrbWaterProbe = SessionState.GetBool(DoomOrbWaterProbeKey, false);
+                var wasMiteFairnessProbe = SessionState.GetBool(MiteFairnessProbeKey, false);
+                var wasGulchLandRouteProbe = SessionState.GetBool(GulchLandRouteProbeKey, false);
                 var report = SessionState.GetString(ReportKey, string.Empty);
+                var isolatedRoot = SessionState.GetString(RootKey, string.Empty);
+                CleanupIsolatedSession();
+
+                if (!done)
+                {
+                    var label = wasBossEndingProbe ? "Rattle-to-hub acceptance probe was cancelled"
+                        : wasPhaseGateProbe ? "Secret Nook Phase gate probe was cancelled"
+                        : wasGroundPoundProbe ? "Isolated ground-pound relay probe was cancelled"
+                        : wasGulchBoingRelayProbe ? "Gulch Boing relay probe was cancelled"
+                        : wasBossImpactProbe ? "Isolated boss impact probe was cancelled"
+                        : wasButtonBoltProbe ? "Button-Bolt Guard acceptance was cancelled"
+                        : wasDoomOrbWaterProbe ? "Doom Orb water aim acceptance was cancelled"
+                        : wasMiteFairnessProbe ? "Scrap Mite fairness probe was cancelled"
+                        : wasGulchLandRouteProbe ? "Gulch land route probe was cancelled"
+                        : wasRattleCameraApproachProbe ? "Rattle camera approach probe was cancelled"
+                        : wasSafeApproachProbe ? "Isolated safe approach probe was cancelled"
+                        : wasSmokeRun ? "Isolated smoke was cancelled" : "Isolated Arrival preview ended";
+                    Debug.Log("[ArrivalSmoke] " + label + ". User progress remains unchanged. Test data: " + isolatedRoot);
+                    return;
+                }
+
                 SessionState.SetBool(DoneKey, false);
-                SessionState.SetBool(SessionKey, false);
                 if (!Application.isBatchMode)
                 {
+                    var runLabel = wasBossEndingProbe ? "Rattle-to-hub acceptance probe"
+                        : wasPhaseGateProbe ? "Secret Nook Phase gate probe"
+                        : wasGroundPoundProbe ? "Ground-pound relay probe"
+                        : wasGulchBoingRelayProbe ? "Gulch Boing relay probe"
+                        : wasBossImpactProbe ? "Boss impact probe"
+                        : wasButtonBoltProbe ? "Button-Bolt Guard acceptance"
+                        : wasDoomOrbWaterProbe ? "Doom Orb water aim acceptance"
+                        : wasMiteFairnessProbe ? "Scrap Mite fairness probe"
+                        : wasGulchLandRouteProbe ? "Gulch land route probe"
+                        : wasRattleCameraApproachProbe ? "Rattle camera approach probe"
+                        : wasSafeApproachProbe ? "Safe approach probe" : "Isolated smoke";
                     if (pass)
                     {
-                        Debug.Log("[ArrivalSmoke] Interactive run finished; Unity remains open.\n" + report);
+                        Debug.Log("[ArrivalSmoke] " + runLabel + " finished; Unity remains open. Isolated save artifacts: " + isolatedRoot + "\n" + report);
                     }
                     else
                     {
-                        Debug.LogError("[ArrivalSmoke] Interactive run failed; Unity remains open.\n" + report);
+                        Debug.LogError("[ArrivalSmoke] " + runLabel + " failed; Unity remains open. Isolated save artifacts: " + isolatedRoot + "\n" + report);
                     }
                 }
                 else if (pass)
@@ -86,10 +395,137 @@ namespace SpaceAndCrafts.EditorTools
             SessionState.SetBool(PassKey, pass);
             SessionState.SetString(ReportKey, report ?? string.Empty);
             SessionState.SetBool(DoneKey, true);
-            SessionState.SetBool(SessionKey, false);
             if (EditorApplication.isPlaying)
             {
                 EditorApplication.ExitPlaymode();
+            }
+        }
+
+        private static void CheckCancelledPlayModeEntry()
+        {
+            if (!SessionState.GetBool(SessionKey, false)
+                || EditorApplication.isPlaying
+                || EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                return;
+            }
+
+            var isolatedRoot = SessionState.GetString(RootKey, string.Empty);
+            var wasSmokeRun = SessionState.GetBool(RunSmokeKey, false);
+            var wasBossImpactProbe = SessionState.GetBool(BossImpactProbeKey, false);
+            var wasGroundPoundProbe = SessionState.GetBool(GroundPoundProbeKey, false);
+            var wasGulchBoingRelayProbe = SessionState.GetBool(GulchBoingRelayProbeKey, false);
+            var wasBossEndingProbe = SessionState.GetBool(BossEndingProbeKey, false);
+            var wasSafeApproachProbe = SessionState.GetBool(SafeApproachProbeKey, false);
+            var wasRattleCameraApproachProbe = SessionState.GetBool(RattleCameraApproachProbeKey, false);
+            var wasButtonBoltProbe = SessionState.GetBool(ButtonBoltProbeKey, false);
+            var wasDoomOrbWaterProbe = SessionState.GetBool(DoomOrbWaterProbeKey, false);
+            var wasMiteFairnessProbe = SessionState.GetBool(MiteFairnessProbeKey, false);
+            var wasGulchLandRouteProbe = SessionState.GetBool(GulchLandRouteProbeKey, false);
+            CleanupIsolatedSession();
+            var label = wasBossEndingProbe ? "Rattle-to-hub acceptance probe entry was cancelled"
+                : wasGroundPoundProbe ? "Ground-pound relay probe entry was cancelled"
+                : wasGulchBoingRelayProbe ? "Gulch Boing relay probe entry was cancelled"
+                : wasBossImpactProbe ? "Boss impact probe entry was cancelled"
+                : wasButtonBoltProbe ? "Button-Bolt Guard acceptance entry was cancelled"
+                : wasDoomOrbWaterProbe ? "Doom Orb water aim acceptance entry was cancelled"
+                : wasMiteFairnessProbe ? "Scrap Mite fairness probe entry was cancelled"
+                : wasGulchLandRouteProbe ? "Gulch land route probe entry was cancelled"
+                : wasRattleCameraApproachProbe ? "Rattle camera approach probe entry was cancelled"
+                : wasSafeApproachProbe ? "Safe approach probe entry was cancelled"
+                : wasSmokeRun ? "Play Mode smoke entry was cancelled" : "Isolated preview entry was cancelled";
+            Debug.LogWarning("[ArrivalSmoke] " + label + ". User progress remains unchanged. Isolated data: " + isolatedRoot);
+        }
+
+        private static void OnBeforeAssemblyReload()
+        {
+            if (!PersistentStoragePaths.IsEditorIsolatedSessionActive)
+            {
+                return;
+            }
+
+            // Entering Play Mode performs a normal domain reload. Preserve the
+            // isolated root only for that transition; all other reloads fail closed.
+            var enteringPlayMode = EditorApplication.isPlayingOrWillChangePlaymode
+                && !EditorApplication.isPlaying;
+            if (!enteringPlayMode)
+            {
+                if (EditorApplication.isPlaying)
+                {
+                    PersistentStoragePaths.DisableEditorIsolatedRoot();
+                }
+                else
+                {
+                    CleanupIsolatedSession();
+                }
+            }
+        }
+
+        private static void ValidateIsolatedPaths()
+        {
+            if (!PersistentStoragePaths.IsEditorIsolatedSessionActive)
+            {
+                throw new InvalidOperationException("The isolated save sentinel is not active.");
+            }
+
+            if (!PersistentStoragePaths.IsWithinRoot(PlayerProgressSave.SavePath)
+                || !PersistentStoragePaths.IsWithinRoot(GameSlotStore.IndexPath)
+                || !PersistentStoragePaths.IsWithinRoot(GameSlotStore.SlotProgressPath(0)))
+            {
+                throw new InvalidOperationException("Legacy, slot-index, or slot-progress path escaped the isolated Temp root.");
+            }
+        }
+
+        private static void CleanupIsolatedSession()
+        {
+            var restoreStateCaptured = SessionState.GetBool(PriorStateCapturedKey, false);
+            var priorBoundSlot = SessionState.GetInt(PriorBoundSlotKey, -1);
+            var priorRestoreSession = SessionState.GetBool(PriorRestoreSessionKey, false);
+
+            // Clear the test root before restoring the user's saved slot context.
+            PersistentStoragePaths.EndEditorIsolatedSession();
+            SessionState.SetBool(SessionKey, false);
+            SessionState.SetBool(RunSmokeKey, false);
+            SessionState.SetBool(StrictTraversalKey, false);
+            SessionState.SetBool(PhaseGateProbeKey, false);
+            SessionState.SetBool(BossImpactProbeKey, false);
+            SessionState.SetBool(GroundPoundProbeKey, false);
+            SessionState.SetBool(GulchBoingRelayProbeKey, false);
+            SessionState.SetBool(BossEndingProbeKey, false);
+            SessionState.SetBool(SafeApproachProbeKey, false);
+            SessionState.SetBool(RattleCameraApproachProbeKey, false);
+            SessionState.SetBool(ButtonBoltProbeKey, false);
+            SessionState.SetBool(DoomOrbWaterProbeKey, false);
+            SessionState.SetBool(MiteFairnessProbeKey, false);
+            SessionState.SetBool(GulchLandRouteProbeKey, false);
+            SessionState.EraseInt(MiteFairnessModeKey);
+            ArrivalPlayModeSmokeBridge.StrictManualTraversal = false;
+            SessionState.SetBool(DoneKey, false);
+            SessionState.EraseBool(PassKey);
+            SessionState.EraseString(ReportKey);
+
+            try
+            {
+                if (restoreStateCaptured)
+                {
+                    PlayerProgressSave.RestoreEditorSessionStateForTesting(priorBoundSlot,
+                        priorRestoreSession, SessionState.GetString(PriorProgressCacheKey, string.Empty));
+                    GameSlotStore.RestoreEditorIndexCacheForTesting(
+                        SessionState.GetString(PriorIndexCacheKey, string.Empty));
+                }
+            }
+            catch (Exception exception)
+            {
+                Debug.LogError("[ArrivalSmoke] Test root was cleared, but cached user save context could not be restored: " + exception);
+            }
+            finally
+            {
+                SessionState.SetBool(PriorStateCapturedKey, false);
+                SessionState.EraseString(RootKey);
+                SessionState.EraseString(PriorProgressCacheKey);
+                SessionState.EraseString(PriorIndexCacheKey);
+                SessionState.EraseInt(PriorBoundSlotKey);
+                SessionState.EraseBool(PriorRestoreSessionKey);
             }
         }
     }

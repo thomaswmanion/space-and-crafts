@@ -54,8 +54,8 @@ namespace SpaceAndCrafts.UI
             rimGo.transform.SetParent(transform, false);
             _rim = rimGo.AddComponent<Light>();
             _rim.type = LightType.Point;
-            _rim.color = new Color(1f, 0.85f, 1f);
-            _rim.intensity = 1.35f;
+            _rim.color = new Color(1f, 0.96f, 0.90f);
+            _rim.intensity = 0.45f;
             _rim.range = 5f;
         }
 
