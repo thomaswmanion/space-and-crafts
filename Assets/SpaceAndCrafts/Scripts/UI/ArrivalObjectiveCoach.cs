@@ -828,19 +828,31 @@ namespace SpaceAndCrafts.UI
             };
         }
 
-        private static string KeysForSector(int sector)
+        private string KeysForSector(int sector)
         {
+            string Key(string part, string fallback)
+            {
+                var hint = _inputReader != null
+                    ? _inputReader.GetCompositePartBindingHint("Move", "Keyboard&Mouse", part)
+                    : string.Empty;
+                return string.IsNullOrWhiteSpace(hint) ? fallback : hint;
+            }
+
+            var up = Key("up", "W");
+            var down = Key("down", "S");
+            var left = Key("left", "A");
+            var right = Key("right", "D");
             return sector switch
             {
-                -4 or 4 => "S",
-                -3 => "S+A",
-                -2 => "A",
-                -1 => "W+A",
-                0 => "W",
-                1 => "W+D",
-                2 => "D",
-                3 => "S+D",
-                _ => "S"
+                -4 or 4 => down,
+                -3 => $"{down}+{left}",
+                -2 => left,
+                -1 => $"{up}+{left}",
+                0 => up,
+                1 => $"{up}+{right}",
+                2 => right,
+                3 => $"{down}+{right}",
+                _ => down
             };
         }
 

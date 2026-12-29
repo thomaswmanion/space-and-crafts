@@ -42,6 +42,8 @@ namespace SpaceAndCrafts.EditorTools
             "Assets/SpaceAndCrafts/Scenes/Worlds/World08_TideTinkerYard.unity",
             "Assets/SpaceAndCrafts/Scenes/Worlds/World09_NebulaNursery.unity",
             "Assets/SpaceAndCrafts/Scenes/Worlds/World10_ScrapCathedral.unity",
+            "Assets/SpaceAndCrafts/Scenes/Worlds/World11_PaperSkiesObservatory.unity",
+            "Assets/SpaceAndCrafts/Scenes/Worlds/World12_RibbonRidgeCanyon.unity",
         };
 
         // Local Y offset aligning flat soles (Y=0) to CharacterController bottom (center.y=0.55 - height/2=0.575 - skin=0.03 ≈ -0.055)
@@ -68,7 +70,7 @@ namespace SpaceAndCrafts.EditorTools
 
                 AssetDatabase.SaveAssets();
                 AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-                Debug.Log($"[InstallSplatHeroOdyssey] SUCCESS: Installed Splat_Hero_Odyssey, materials, controller, Splat_TEMP.prefab, RainbowWorld_Arrival, HomeMenu, and {updatedWorlds} campaign worlds (Worlds 02-10).");
+                Debug.Log($"[InstallSplatHeroOdyssey] SUCCESS: Installed Splat_Hero_Odyssey, materials, controller, Splat_TEMP.prefab, RainbowWorld_Arrival, HomeMenu, and {updatedWorlds} campaign worlds (Worlds 02-12).");
                 if (Application.isBatchMode) EditorApplication.Exit(0);
             }
             catch (Exception ex)
@@ -79,7 +81,19 @@ namespace SpaceAndCrafts.EditorTools
             }
         }
 
-        [MenuItem("Space & Crafts/Install Splat Hero Odyssey (Worlds 02-10 Only)")]
+        [MenuItem("Space & Crafts/Install Splat Hero Odyssey (Arrival Only)")]
+        public static void InstallArrivalOnly()
+        {
+            var avatar = AssetDatabase.LoadAllAssetsAtPath(FbxPath).OfType<Avatar>().FirstOrDefault(a => a != null && a.isValid);
+            var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(ControllerPath);
+            if (avatar == null || controller == null)
+                throw new InvalidOperationException("The authored Splat avatar and controller must be available.");
+
+            InstallInArrivalScene(avatar, controller, null);
+            AssetDatabase.SaveAssets();
+        }
+
+        [MenuItem("Space & Crafts/Install Splat Hero Odyssey (Worlds 02-12 Only)")]
         public static void InstallCampaignWorldsOnly()
         {
             try
@@ -94,7 +108,7 @@ namespace SpaceAndCrafts.EditorTools
 
                 var updatedWorlds = InstallInCampaignWorlds(avatar, controller);
                 AssetDatabase.SaveAssets();
-                Debug.Log($"[InstallSplatHeroOdyssey] SUCCESS: Installed Splat_Hero_Odyssey in {updatedWorlds} campaign worlds (Worlds 02-10).");
+                Debug.Log($"[InstallSplatHeroOdyssey] SUCCESS: Installed Splat_Hero_Odyssey in {updatedWorlds} campaign worlds (Worlds 02-12).");
                 if (Application.isBatchMode) EditorApplication.Exit(0);
             }
             catch (Exception ex)

@@ -1,3 +1,36 @@
+# Iteration 2910 — authored Splat in Arrival (2026-12-28)
+
+- Installed the existing Odyssey rig in Arrival and the Splat prefab. Scene validation and Release WebGL build passed. Fresh browser startup showed the clean silhouette. [Capture](docs/evidence/Iteration2910-AuthoredSplat-WebGL-Arrival.png).
+- Movement and full animation feel remain unaccepted. Scores unchanged at 457/12 = 38.08; Game Length 10/100. No playable minutes added. Preview stopped.
+
+# Iteration 2907 — movement hints follow rebound keys (2026-12-28)
+
+- Arrival’s craft-part waypoint now reads the movement composite bindings through `SplatInputReader`, including diagonal directions. It falls back to WASD when bindings are unavailable.
+- The WebGL build succeeded with 0 errors and 0 warnings in 237 s. A fresh browser reached Arrival and displayed `Spring ahead W 11.9m`. [Capture](docs/evidence/Iteration2907-ReboundWaypoint-WebGL-Arrival.png). Actual rebinding was not exercised in the browser, so that acceptance remains open.
+- Scores remain 457/12 = 38.08 (38 rounded), with Game Length 10/100. No playable minutes added. Preview stopped and port 49435 cleared.
+
+# Wave 10 — Breadth (Worlds 11 & 12) + Developer Experience (2026-12-28)
+
+- **Delivered & compiled cleanly (0 errors, 0 release warnings after `PerformanceBudgetGate.cs` `#if UNITY_EDITOR || DEVELOPMENT_BUILD` fix):**
+  - `World11_PaperSkiesObservatory.unity` (`World11OpenLandBuilder.cs`, `World11_OpenPaperLandscape.fbx`, `World11_PaperTerrainSplat.mat`, `World11_PaperSkies_VolumeProfile.asset`) + Blender-sculpted **Origami Astrolabe Owl** boss (`CraftPaperObservatoryBoss.fbx`, 7.7k tris, `World11CraftEnemiesInstaller.cs`).
+  - `World12_RibbonRidgeCanyon.unity` (`World12OpenLandBuilder.cs`, `World12_OpenCanyonLandscape.fbx`, `World12_CanyonTerrainSplat.mat`, `World12_RibbonRidge_VolumeProfile.asset`) + Blender-sculpted **Spool-Weaver Titan** boss (`CraftRibbonCanyonBoss.fbx`, 11.3k tris, `World12CraftEnemiesInstaller.cs`).
+  - `InstallSplatHeroOdyssey.cs` updated to cover Worlds 02–12 (`InstallCampaignWorldsOnly` passed, `RainbowWorld_Arrival` Splat untouched).
+  - `Assets/SpaceAndCrafts/Scripts/Editor/SpaceAndCraftsControlCenterWindow.cs` (`Space & Crafts/Dev Control Center` tabbed EditorWindow: Scenes, Validate & Smoke, Saves, Builds) + bonus `WorldDefinition` assets in `Assets/SpaceAndCrafts/ScriptableObjects/Worlds/BonusRealms/` (kept outside `WorldCatalog.asset` so 10-world invariants stay intact).
+  - `Assets/SpaceAndCrafts/Scripts/Debug/SpaceAndCraftsDevConsole.cs` (auto-bootstrapped `#if UNITY_EDITOR || DEVELOPMENT_BUILD`, `F1`/`` ` `` toggle, telemetry, Actions, Time Scale, Checkpoints, World Switcher) + `PerformanceBudgetGate.cs` `CS0414` warning cleanup.
+  - `Assets/SpaceAndCrafts/Scripts/Editor/Wave10CaptureCli.cs` (PlayMode visual capture runner for W11, W12, and Dev Console).
+- **Verified on live Unity Editor (port 7800, 2026-12-28):**
+  - `unity recompile` passed with 0 errors and 0 warnings (`Wave10CaptureCli.cs` fixed to use `SplatMotor` and `UnityEditor.Editor`).
+  - All 7 live-Editor steps exited 0: `World11OpenLandBuilder.ApplyToSavedWorld11`, `World11CraftEnemiesInstaller.InstallAll`, `World12OpenLandBuilder.ApplyToSavedWorld12`, `World12CraftEnemiesInstaller.InstallAll`, `InstallSplatHeroOdyssey.InstallCampaignWorldsOnly`, `TenWorldsReadinessValidator.ValidateMenu`, `ArrivalSceneValidator.ValidateOrThrow`.
+  - Captured and inspected 5 PlayMode screenshots (`Wave10CaptureCli.RunCaptureSuite`, exit 0).
+- **Wave 11 visual polish verified (2026-12-28):**
+  - `unity recompile` passed with **0 errors / 0 warnings** (including `SpaceAndCraftsDevConsole.cs:490` `CS0618` removal).
+  - Re-ran `World11OpenLandBuilder`, `World11CraftEnemiesInstaller`, `World12OpenLandBuilder`, `World12CraftEnemiesInstaller`, `InstallSplatHeroOdyssey.InstallCampaignWorldsOnly` (all exited 0).
+  - Re-captured & inspected 5 full-res PlayMode screenshots (`wave11_*`):
+    - **World 11 (`wave11_w11_paper_skies_boss.png`):** *Origami Astrolabe Owl* is now 100% unobstructed (overlapping W09 cloud puff removed) and both side bridges now show timber/gold rails and woodgrain textures.
+    - **World 12 (`wave11_w12_ribbon_ridge_boss.png`):** *Spool-Weaver Titan* is now 100% unobstructed (blocking W10 golden arch removed) and both coral/teal side bridges show textured wood/gold rails.
+    - **Dev Console (`wave11_arrival_dev_console.png`):** Full-res 1600×900 panel renders with zero horizontal scrollbar or clipping, clear active highlights (`1x`, `RainbowWorld_Arrival`), all 6 checkpoints, and 17 world-switcher entries (plus responsive narrow-viewport wrapping verified in code).
+- **Remaining follow-up:** W11/W12 gameplay PlayMode smokes, fresh Windows/WebGL builds, and human play. Overall scorecard remains **457/12 = 38.08 (38/100 rounded)**; **Game Length 10/100**.
+
 # Process update — efficiency retro (2026-12-13)
 
 - Tightened the working goal in [AGENTS.md](AGENTS.md): each block targets one measurable, player-facing Rainbow Kingdom improvement; one inconclusive test gets at most one setup correction and one retest before switching gates. Parallel work is capped at three bounded implementation tasks, with one coordinator for Unity, integration, build/smoke, and shared documentation. Keep one Editor service and clean up the isolated preview at block end.

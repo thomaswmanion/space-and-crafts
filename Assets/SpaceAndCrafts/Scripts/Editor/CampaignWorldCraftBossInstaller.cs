@@ -230,8 +230,15 @@ namespace SpaceAndCrafts.EditorTools
                 var rootMr = bossExam.GetComponent<MeshRenderer>();
                 if (rootMr != null) rootMr.enabled = false;
 
-                var existingVisual = bossExam.transform.Find(cfg.VisualObjectName);
-                if (existingVisual != null) UnityEngine.Object.DestroyImmediate(existingVisual.gameObject);
+                for (var c = bossExam.transform.childCount - 1; c >= 0; c--)
+                {
+                    var ch = bossExam.transform.GetChild(c);
+                    if (ch != null && (ch.name == cfg.VisualObjectName
+                        || (ch.name.StartsWith("ART_", StringComparison.Ordinal) && ch.name.EndsWith("BossVisual", StringComparison.Ordinal))))
+                    {
+                        UnityEngine.Object.DestroyImmediate(ch.gameObject);
+                    }
+                }
 
                 var visual = (GameObject)PrefabUtility.InstantiatePrefab(bossPrefab, bossExam.transform);
                 visual.name = cfg.VisualObjectName;

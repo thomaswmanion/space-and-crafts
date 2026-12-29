@@ -10,6 +10,7 @@ namespace SpaceAndCrafts.Core
     /// </summary>
     public sealed class PerformanceBudgetGate : MonoBehaviour
     {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
         [SerializeField] private float warnFrameMs = 22f;
         [SerializeField] private int sampleEvery = 30;
         [SerializeField] private int densityEvery = 180;
@@ -20,7 +21,6 @@ namespace SpaceAndCrafts.Core
         private int _lastTriEstimate;
         private int _lastRendererCount;
 
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void EnsureRuntimeInstance()
         {

@@ -20,6 +20,8 @@ namespace SpaceAndCrafts.AI
         TideTinkerBoss = 12,
         NebulaNurseryBoss = 13,
         ScrapCathedralBoss = 14,
+        PaperObservatoryBoss = 15,
+        RibbonCanyonBoss = 16,
     }
 
     /// <summary>
@@ -164,7 +166,9 @@ namespace SpaceAndCrafts.AI
                 || k == CraftEnemyVisualKind.EchoAtelierBoss
                 || k == CraftEnemyVisualKind.TideTinkerBoss
                 || k == CraftEnemyVisualKind.NebulaNurseryBoss
-                || k == CraftEnemyVisualKind.ScrapCathedralBoss;
+                || k == CraftEnemyVisualKind.ScrapCathedralBoss
+                || k == CraftEnemyVisualKind.PaperObservatoryBoss
+                || k == CraftEnemyVisualKind.RibbonCanyonBoss;
         }
 
         private void CacheParentAI()
@@ -420,6 +424,8 @@ namespace SpaceAndCrafts.AI
                 case CraftEnemyVisualKind.TideTinkerBoss:
                 case CraftEnemyVisualKind.NebulaNurseryBoss:
                 case CraftEnemyVisualKind.ScrapCathedralBoss:
+                case CraftEnemyVisualKind.PaperObservatoryBoss:
+                case CraftEnemyVisualKind.RibbonCanyonBoss:
                     AnimatePerforationWarden();
                     break;
             }
@@ -896,6 +902,8 @@ namespace SpaceAndCrafts.AI
                         : kind == CraftEnemyVisualKind.TideTinkerBoss ? new Color(1f, 0.42f, 0.32f)
                         : kind == CraftEnemyVisualKind.NebulaNurseryBoss ? new Color(1f, 0.88f, 0.32f)
                         : kind == CraftEnemyVisualKind.ScrapCathedralBoss ? new Color(1f, 0.78f, 0.24f)
+                        : kind == CraftEnemyVisualKind.PaperObservatoryBoss ? new Color(1f, 0.82f, 0.28f)
+                        : kind == CraftEnemyVisualKind.RibbonCanyonBoss ? new Color(1f, 0.66f, 0.24f)
                         : new Color(1f, 0.82f, 0.22f))
                     : new Color(0.16f, 0.18f, 0.26f);
                 ApplyColorAndEmission(_wardenPipRenderers[i], pipColor, lit ? pipColor * 1.65f : Color.black);
@@ -910,6 +918,8 @@ namespace SpaceAndCrafts.AI
                 : kind == CraftEnemyVisualKind.TideTinkerBoss ? new Color(0.28f, 0.98f, 0.88f)
                 : kind == CraftEnemyVisualKind.NebulaNurseryBoss ? new Color(1f, 0.90f, 0.34f)
                 : kind == CraftEnemyVisualKind.ScrapCathedralBoss ? new Color(0.42f, 0.98f, 1f)
+                : kind == CraftEnemyVisualKind.PaperObservatoryBoss ? new Color(1f, 0.86f, 0.34f)
+                : kind == CraftEnemyVisualKind.RibbonCanyonBoss ? new Color(1f, 0.68f, 0.22f)
                 : new Color(0.24f, 0.96f, 1f);
             var baseEyeCol = kind == CraftEnemyVisualKind.BubbleBazaarBoss ? new Color(1f, 0.88f, 0.32f)
                 : kind == CraftEnemyVisualKind.ClockworkCraterBoss ? new Color(1f, 0.76f, 0.18f)
@@ -919,6 +929,8 @@ namespace SpaceAndCrafts.AI
                 : kind == CraftEnemyVisualKind.TideTinkerBoss ? new Color(1f, 0.84f, 0.24f)
                 : kind == CraftEnemyVisualKind.NebulaNurseryBoss ? new Color(0.42f, 0.96f, 1f)
                 : kind == CraftEnemyVisualKind.ScrapCathedralBoss ? new Color(1f, 0.88f, 0.28f)
+                : kind == CraftEnemyVisualKind.PaperObservatoryBoss ? new Color(0.36f, 0.92f, 1f)
+                : kind == CraftEnemyVisualKind.RibbonCanyonBoss ? new Color(0.34f, 0.96f, 0.92f)
                 : new Color(0.30f, 0.96f, 1f);
 
             if (_wardenCoreRenderers.Length > 0)
