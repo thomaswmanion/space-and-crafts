@@ -163,3 +163,19 @@ Arrival craft-part waypoints now display the active keyboard movement composite 
 ## Iteration 2910 — authored Splat in Arrival (2026-12-28)
 
 Replaced Arrival's Meshy visual with the existing Odyssey authored Splat rig and playable controller. Updated `InstallSplatHeroOdyssey.cs`, `Splat_TEMP.prefab` and `RainbowWorld_Arrival.unity`. Scene validation passed and Release WebGL built with 0 errors and 0 warnings. Fresh browser startup reached Arrival with the clean silhouette. Movement feel and full animation acceptance remain open. [Capture](evidence/Iteration2910-AuthoredSplat-WebGL-Arrival.png).
+
+## Iteration 2911 - hub road preview and relay guidance (2026-12-28)
+
+The hub board highlights the selected rainbow road while focused and restores the roads on exit. Arrival now shows the exposed relay bearing, distance and a landing instruction after the Gulch. Files: `GatewayRevealPresenter.cs`, `RainbowHubRouteBoard.cs`, `ArrivalObjectiveCoach.cs`. Unity compiled cleanly. Controlled Play Mode confirmed 63 rails, selected width and spacing 1.0725, other width 0.468 and reset width 0.65. A staged Play Mode relay check showed the bearing and 45 m distance, then restored optional copy on closure. The lookup includes inactive relay objects and displays the cue only while active and exposed. Release WebGL 2911c built with 0 errors and warnings; fresh browser reached the menu. Natural board focus, visual legibility and player-led relay timing remain unverified.
+
+## Iteration 2912 - Boing direction and takeoff (2026-12-28)
+
+Directional Boing pads show three nearby ground-projected chevrons aligned with launch direction and relay assist. Vertical pads retain the ring. The Odyssey Splat rig adds a short fading upward reach on crafted takeoff. Files: `BoingOMatic.cs`, `SplatMeshyAnimatorDriver.cs`. Unity compiled cleanly. Staged Play Mode showed three supported markers and a 13.4-degree arm change; this does not establish natural launch or landing feel. Release WebGL succeeded with 0 errors and warnings. [Evidence](evidence/Iteration2912-BoingDirection-PlayMode.txt).
+
+## Iteration 2913 - Rainbow Ribbon Bridge (2026-12-28)
+
+Added a non-colliding full-span blueprint, ribbon bindings and wood grain to the field bridge. Field-craft prompts now name the material and result. Files: `CraftBridgeContraption.cs`, `CraftBridgeDress.cs`, `FieldCraftStation.cs`. Controlled Play Mode deployed seven decorated planks and found bridge support at 21/21 samples. Release WebGL built with 0 errors and warnings. Natural crafting, visual unfolding and crossing feel remain unaccepted. [Evidence](evidence/Iteration2913-RibbonBridge-PlayMode.txt).
+
+## 2026-12-28 — Rattle ground slam (implementation pending acceptance)
+
+- Changed Rattle's slam to check the player's grounded footprint, corrected the danger ring scale, and added an expanding ground ripple. Files: `Assets/SpaceAndCrafts/Scripts/AI/ScrapStormSentinel.cs` and `Assets/SpaceAndCrafts/VFX/CraftVfxDirector.cs`. Grounded hit, airborne dodge, and live encounter verification remain pending.

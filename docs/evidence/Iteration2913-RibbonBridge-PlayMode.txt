@@ -1,0 +1,7 @@
+Iteration 2913 - controlled Unity Play Mode
+The Arrival trail director created the field bridge with 9 blueprint lines.
+A direct Deploy(immediate=true) produced 7 ribbon-bound deck trim meshes.
+Physics raycasts found bridge support at 21/21 positions along the span.
+This staged check bypassed crafting and unfolding; natural interaction,
+visual legibility and player-led crossing remain unverified.
+Release WebGL 2913: 124281411 bytes, 193.8 s, 0 errors, 0 warnings.

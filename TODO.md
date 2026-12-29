@@ -1,3 +1,25 @@
+# Rattle ground slam — 2026-12-28
+
+- Implemented a ground-footprint hit check, corrected danger ring scaling, and added an expanding ripple. Verify grounded hits, airborne dodges and live encounter behavior before acceptance. No score change.
+
+# Iteration 2913 - Rainbow Ribbon Bridge (2026-12-28)
+
+- The field bridge now previews its full span with non-colliding blueprint rails and ties. Deployed planks have ribbon bindings and wood grain. Field-craft prompts name the material and result.
+- Staged Play Mode deployed seven decorated planks with support at 21/21 samples. Release WebGL built with 0 errors/warnings. Natural crafting, unfolding appearance and crossing feel remain open. [Evidence](docs/evidence/Iteration2913-RibbonBridge-PlayMode.txt).
+- Scores remain 457/12 = 38.08 (38 rounded); Game Length 10/100. No playable minutes added.
+
+# Iteration 2912 - Boing direction and takeoff (2026-12-28)
+
+- Directional Boing pads now show three ground-projected chevrons near Splat. Vertical pads keep their launch ring. Authored Splat reaches upward briefly during crafted takeoff.
+- Unity compiled cleanly. Staged Play Mode showed three supported markers and a 13.4-degree arm change on the Odyssey rig. Release WebGL built with 0 errors/warnings. Natural pad use, camera readability and landing feel remain open. [Evidence](docs/evidence/Iteration2912-BoingDirection-PlayMode.txt).
+- Scores remain 457/12 = 38.08 (38 rounded); Game Length 10/100. No playable minutes added.
+
+# Iteration 2911 - hub road preview and relay guidance (2026-12-28)
+
+- The Star Roads board now highlights the selected rainbow in space and restores all roads when focus leaves. The Arrival field HUD shows the exposed relay bearing, distance and landing instruction after the Gulch.
+- Unity compile passed with 0 warnings/errors. Controlled Play Mode verified 9 roads / 63 rails, selected width and spacing 1.0725, other width 0.468, reset 0.65. A staged Play Mode check showed the relay cue and restored optional copy after closure. The relay lookup now includes inactive objects and displays only when active and exposed. Release WebGL 2911c built with 0 errors/warnings; fresh browser reached the menu. Natural board focus and relay play remain unaccepted.
+- Scores unchanged at 457/12 = 38.08 (38 rounded); Game Length 10/100. No playable minutes added. Preview closed.
+
 # Iteration 2910 — authored Splat in Arrival (2026-12-28)
 
 - Installed the existing Odyssey rig in Arrival and the Splat prefab. Scene validation and Release WebGL build passed. Fresh browser startup showed the clean silhouette. [Capture](docs/evidence/Iteration2910-AuthoredSplat-WebGL-Arrival.png).

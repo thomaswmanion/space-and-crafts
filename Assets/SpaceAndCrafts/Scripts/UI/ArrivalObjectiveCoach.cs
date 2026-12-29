@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using SpaceAndCrafts.Core;
+using SpaceAndCrafts.AI;
 using SpaceAndCrafts.Crafting;
 using SpaceAndCrafts.Gameplay;
 using SpaceAndCrafts.Player;
@@ -63,6 +64,9 @@ namespace SpaceAndCrafts.UI
         private float _tipDismissDelay;
         private float _routeHintRefreshAt;
         private Transform _gulchCheckpoint;
+        private BossWeakPoint _arrivalRelay;
+        private bool _relayHintVisible;
+        private float _relayHintRefreshAt;
         private Transform _arrivalBuildSite;
         private string _lastPartWaypointTargetId;
         private int _partWaypointSector = int.MinValue;
@@ -612,6 +616,7 @@ namespace SpaceAndCrafts.UI
             RefreshPartWayfinder();
             RefreshWorkshopWayfinder();
             RefreshGulchWayfinder();
+            RefreshRelayWayfinder();
 
             if (_ribbonBridgeCompletionCueUntil > 0f
                 && Time.unscaledTime >= _ribbonBridgeCompletionCueUntil)
@@ -1023,6 +1028,46 @@ namespace SpaceAndCrafts.UI
                 _sideQuestLine.text = hint;
                 _sideQuestLine.gameObject.SetActive(true);
             }
+        }
+
+        private void RefreshRelayWayfinder()
+        {
+            if (!_crafted || _sideQuestLine == null || _questDirector == null
+                || !_questDirector.HasReachedCheckpoint("Checkpoint_GulchFar")
+                || Time.unscaledTime < _relayHintRefreshAt)
+            {
+                return;
+            }
+
+            _relayHintRefreshAt = Time.unscaledTime + 0.25f;
+            if (_arrivalRelay == null)
+            {
+                _arrivalRelay = Object.FindAnyObjectByType<BossWeakPoint>(FindObjectsInactive.Include);
+            }
+
+            if (_splatMotor == null) _splatMotor = Object.FindAnyObjectByType<SplatMotor>();
+            if (_arrivalRelay == null || !_arrivalRelay.gameObject.activeInHierarchy || !_arrivalRelay.IsExposed || _splatMotor == null)
+            {
+                if (_relayHintVisible)
+                {
+                    _relayHintVisible = false;
+                    RefreshSideQuestCopy();
+                }
+                return;
+            }
+
+            var delta = _arrivalRelay.transform.position - _splatMotor.transform.position;
+            delta.y = 0f;
+            var camera = Camera.main;
+            var forward = camera != null ? camera.transform.forward : _splatMotor.transform.forward;
+            forward.y = 0f;
+            if (forward.sqrMagnitude < 0.01f) forward = Vector3.forward;
+            var angle = Vector3.SignedAngle(forward, delta, Vector3.up);
+            var bearing = Mathf.Abs(angle) > 135f ? "back"
+                : angle > 45f ? "right" : angle < -45f ? "left" : "ahead";
+            _sideQuestLine.text = $"Relay exposed {bearing} {Mathf.CeilToInt(delta.magnitude)}m · Land on it";
+            _sideQuestLine.gameObject.SetActive(true);
+            _relayHintVisible = true;
         }
 
         private string NextGoal()

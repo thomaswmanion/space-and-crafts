@@ -44,6 +44,7 @@ namespace SpaceAndCrafts.AI
         private bool _defeated;
         private bool _combatStarted;
         private SplatMotor _playerMotor;
+        private readonly RaycastHit[] _slamGroundHits = new RaycastHit[16];
         private Coroutine _combatLoop;
         private Vector3 _bodyBase;
         private Quaternion _bodyBaseRotation;
@@ -748,6 +749,7 @@ namespace SpaceAndCrafts.AI
             ResetClawPose();
             TempSfxPlayer.PlaySlam("Rattle slams!");
             CraftVfxDirector.PlayBossSlam(transform.position + Vector3.up * 0.1f, radius);
+            BossSlamGroundRipple.Spawn(transform.position + Vector3.up * 0.1f, radius);
             TempLandDustBurst.Spawn(transform.position + Vector3.up * 0.1f);
             var cam = FindAnyObjectByType<PlatformingCameraRig>();
             if (cam != null)
@@ -794,10 +796,14 @@ namespace SpaceAndCrafts.AI
                 return;
             }
 
-            dangerRing.localPosition = new Vector3(0f, 0.05f, 0f);
+            dangerRing.position = transform.position + Vector3.up * 0.05f;
             var maxR = PhaseSlamRadius();
             var thickness = Mathf.Lerp(0.08f, 0.18f, Mathf.Clamp01(radius / maxR));
-            dangerRing.localScale = new Vector3(radius * 2f, thickness, radius * 2f);
+            var parentScale = dangerRing.parent != null ? dangerRing.parent.lossyScale : Vector3.one;
+            dangerRing.localScale = new Vector3(
+                radius * 2f / Mathf.Max(0.001f, Mathf.Abs(parentScale.x)),
+                thickness / Mathf.Max(0.001f, Mathf.Abs(parentScale.y)),
+                radius * 2f / Mathf.Max(0.001f, Mathf.Abs(parentScale.z)));
         }
 
         private void PoseClawsWindUp(float t)
@@ -845,24 +851,41 @@ namespace SpaceAndCrafts.AI
 
         private void ApplySlamKnockback(float radius, float force)
         {
-            var hits = Physics.OverlapSphere(transform.position, radius, ~0, QueryTriggerInteraction.Ignore);
-            for (var i = 0; i < hits.Length; i++)
+            if (_playerMotor == null) _playerMotor = FindAnyObjectByType<SplatMotor>();
+            if (_playerMotor == null) return;
+
+            var respawn = _playerMotor.GetComponentInParent<Player.PlayerRespawn>();
+            var controller = _playerMotor.GetComponent<CharacterController>();
+            if (respawn == null || respawn.IsInvulnerable || controller == null) return;
+
+            var offset = _playerMotor.transform.position - transform.position;
+            offset.y = 0f;
+            if (offset.sqrMagnitude > radius * radius) return;
+
+            // The slam travels along the ground. A jump clears it once the
+            // player's feet rise above the shallow shockwave, even inside the
+            // painted radius. Check the actual supporting surface so a nearby
+            // raised platform is safe as well.
+            var feetY = controller.bounds.min.y;
+            var origin = new Vector3(_playerMotor.transform.position.x, feetY + 0.1f,
+                _playerMotor.transform.position.z);
+            var count = Physics.RaycastNonAlloc(origin, Vector3.down, _slamGroundHits, 0.5f,
+                _playerMotor.GroundSupportMask, QueryTriggerInteraction.Ignore);
+            var hasGround = false;
+            for (var i = 0; i < count; i++)
             {
-                var respawn = hits[i].GetComponentInParent<Player.PlayerRespawn>();
-                if (respawn == null || respawn.IsInvulnerable)
-                {
-                    continue;
-                }
-
-                var push = hits[i].transform.position - transform.position;
-                push.y = 0.55f;
-                if (push.sqrMagnitude < 0.01f)
-                {
-                    push = Vector3.forward + Vector3.up;
-                }
-
-                respawn.ApplyKnockback(push, force);
+                var hit = _slamGroundHits[i];
+                if (hit.collider == null || hit.collider.transform.IsChildOf(_playerMotor.transform)
+                    || hit.collider.transform.IsChildOf(transform) || hit.normal.y < 0.65f
+                    || Mathf.Abs(hit.point.y - transform.position.y) > 1.25f) continue;
+                hasGround = true;
+                break;
             }
+            if (!hasGround) return;
+
+            var push = offset.sqrMagnitude > 0.01f ? offset.normalized : -transform.forward;
+            push.y = 0.55f;
+            respawn.ApplyKnockback(push, force);
         }
 
         private IEnumerator DefeatRoutine()

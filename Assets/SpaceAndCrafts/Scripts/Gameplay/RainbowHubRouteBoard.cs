@@ -25,6 +25,7 @@ namespace SpaceAndCrafts.Gameplay
         private SplatInteractor _splatInteractor;
         private SplatInputReader _splatInputReader;
         private ScrapStormSentinel _boss;
+        private GatewayRevealPresenter _gatewayPresenter;
         private string _lastBindingGroup;
         private bool _wasFocused;
         private bool _wasBossCombatLocked;
@@ -64,6 +65,7 @@ namespace SpaceAndCrafts.Gameplay
         private void OnDisable()
         {
             GameEvents.LevelCompleted -= RefreshLabel;
+            if (_gatewayPresenter != null) _gatewayPresenter.SetPreviewWorld(-1);
         }
 
         private void Update()
@@ -226,6 +228,10 @@ namespace SpaceAndCrafts.Gameplay
             var isFocused = !bossCombatLocked
                 && _splatInteractor != null && _splatInteractor.CurrentFocus == this;
             _wasBossCombatLocked = bossCombatLocked;
+            if (isFocused && unlocked && _gatewayPresenter == null)
+                _gatewayPresenter = FindAnyObjectByType<GatewayRevealPresenter>();
+            if (_gatewayPresenter != null)
+                _gatewayPresenter.SetPreviewWorld(isFocused && unlocked ? SelectedWorldIndex : -1);
             // The selection plaque is useful when Splat reaches the board; at a
             // distance its world-space text reads as an overlay across the hub.
             // The normal Interactable prompt already advertises the board.

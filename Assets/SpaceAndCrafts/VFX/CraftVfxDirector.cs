@@ -351,4 +351,65 @@ namespace SpaceAndCrafts.VFX
             }
         }
     }
+    // A world-space ground ring makes the impact radius readable from the
+    // gameplay camera. It is visual only and owns its temporary material.
+    internal sealed class BossSlamGroundRipple : MonoBehaviour
+    {
+        private LineRenderer _line;
+        private Material _material;
+        private float _radius;
+        private float _age;
+        private Vector3 _origin;
+        private const float Duration = 0.42f;
+        private const int Segments = 64;
+
+        public static void Spawn(Vector3 origin, float radius)
+        {
+            if (radius <= 0f) return;
+            var shader = Shader.Find("Sprites/Default");
+            if (shader == null) return;
+            var go = new GameObject("FX_BossSlamGroundRipple");
+            var ripple = go.AddComponent<BossSlamGroundRipple>();
+            ripple._origin = origin + Vector3.up * 0.045f;
+            ripple._radius = radius;
+            ripple._material = new Material(shader) { name = "BossSlamGroundRipple" };
+            ripple._line = go.AddComponent<LineRenderer>();
+            ripple._line.useWorldSpace = true;
+            ripple._line.loop = true;
+            ripple._line.positionCount = Segments;
+            ripple._line.numCornerVertices = 2;
+            ripple._line.sharedMaterial = ripple._material;
+            ripple._line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            ripple._line.receiveShadows = false;
+            ripple.Draw(0f);
+        }
+
+        private void Update()
+        {
+            _age += Time.deltaTime;
+            var t = Mathf.Clamp01(_age / Duration);
+            Draw(t);
+            if (t >= 1f) Destroy(gameObject);
+        }
+
+        private void Draw(float t)
+        {
+            // Reach the supplied danger radius quickly, then fade in place.
+            var expansion = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 0.65f));
+            var r = Mathf.Lerp(_radius * 0.12f, _radius, expansion);
+            for (var i = 0; i < Segments; i++)
+            {
+                var a = i * Mathf.PI * 2f / Segments;
+                _line.SetPosition(i, _origin + new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r));
+            }
+            _line.startWidth = _line.endWidth = Mathf.Lerp(0.16f, 0.035f, t);
+            var color = new Color(1f, 0.56f, 0.25f, 0.9f * (1f - t));
+            _line.startColor = _line.endColor = color;
+        }
+
+        private void OnDestroy()
+        {
+            if (_material != null) Destroy(_material);
+        }
+    }
 }

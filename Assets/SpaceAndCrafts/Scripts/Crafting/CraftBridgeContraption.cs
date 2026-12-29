@@ -6,6 +6,7 @@ using SpaceAndCrafts.Cameras;
 using SpaceAndCrafts.Core;
 using SpaceAndCrafts.Gameplay;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace SpaceAndCrafts.Crafting
 {
@@ -33,6 +34,7 @@ namespace SpaceAndCrafts.Crafting
         private GameObject _ghostRoot;
         private Material _ghostMaterial;
         private readonly List<Material> _plankMaterials = new List<Material>();
+        private readonly CraftBridgeDress _dress = new CraftBridgeDress();
         private Transform[] _planks;
         private Vector3[] _plankTargets;
         private Quaternion[] _plankTargetRotations;
@@ -101,6 +103,7 @@ namespace SpaceAndCrafts.Crafting
 
         private void OnDestroy()
         {
+            _dress.Dispose();
             // These materials are created at runtime and assigned as shared materials,
             // so destroying the generated plank GameObjects does not release them.
             for (var i = 0; i < _plankMaterials.Count; i++)
@@ -188,17 +191,54 @@ namespace SpaceAndCrafts.Crafting
                 mat.renderQueue = 3000;
             }
 
-            for (var i = 0; i < 3; i++)
+            // Trace the full walkable span before crafting. These lines have no
+            // colliders and follow the same crown as the finished deck.
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", new Color(0.42f, 0.9f, 1f, 0.68f));
+            else mat.color = new Color(0.42f, 0.9f, 1f, 0.68f);
+            if (mat.HasProperty("_SrcBlend")) mat.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
+            if (mat.HasProperty("_DstBlend")) mat.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
+
+            for (var side = -1; side <= 1; side += 2)
             {
-                var t = (i + 1f) / 4f;
-                var marker = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                marker.name = $"BlueprintStrip_{i}";
-                Destroy(marker.GetComponent<Collider>());
-                marker.transform.SetParent(_ghostRoot.transform, false);
-                marker.transform.localPosition = new Vector3(0f, Mathf.Sin(t * Mathf.PI) * _effectiveArchHeight, (t - 0.5f) * bridgeLength);
-                marker.transform.localScale = new Vector3(bridgeWidth * 0.8f, 0.06f, 0.45f);
-                marker.GetComponent<Renderer>().sharedMaterial = mat;
+                var rail = CreateBlueprintLine("Edge_" + side, 17, 0.065f);
+                for (var sample = 0; sample < rail.positionCount; sample++)
+                {
+                    var t = sample / (float)(rail.positionCount - 1);
+                    rail.SetPosition(sample, BlueprintPoint(t, side * bridgeWidth * 0.42f));
+                }
             }
+
+            for (var i = 0; i <= 6; i++)
+            {
+                var t = i / 6f;
+                var tie = CreateBlueprintLine("Tie_" + i, 2, 0.035f);
+                tie.SetPosition(0, BlueprintPoint(t, -bridgeWidth * 0.42f));
+                tie.SetPosition(1, BlueprintPoint(t, bridgeWidth * 0.42f));
+            }
+        }
+
+        private Vector3 BlueprintPoint(float t, float x)
+        {
+            return new Vector3(x, 0.06f + plankThickness * 0.5f
+                + Mathf.Sin(t * Mathf.PI) * _effectiveArchHeight, (t - 0.5f) * bridgeLength);
+        }
+
+        private LineRenderer CreateBlueprintLine(string name, int points, float width)
+        {
+            var lineObject = new GameObject(name);
+            lineObject.transform.SetParent(_ghostRoot.transform, false);
+            var line = lineObject.AddComponent<LineRenderer>();
+            line.useWorldSpace = false;
+            line.positionCount = points;
+            line.startWidth = width;
+            line.endWidth = width;
+            line.numCapVertices = 3;
+            line.numCornerVertices = 3;
+            line.sharedMaterial = _ghostMaterial;
+            line.shadowCastingMode = ShadowCastingMode.Off;
+            line.receiveShadows = false;
+            line.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
+            return line;
         }
 
         private void CreatePlanks()
@@ -245,6 +285,8 @@ namespace SpaceAndCrafts.Crafting
                     else mat.color = col;
                     box.GetComponent<Renderer>().sharedMaterial = mat;
                 }
+
+                _dress.Attach(box.transform, i);
 
                 // Keep walkable top deck flush with span endpoints and tangent-aligned
                 // along any gentle arch so consecutive BoxColliders form a seamless ramp.

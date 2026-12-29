@@ -37,6 +37,14 @@ namespace SpaceAndCrafts.Crafting
         private Transform _beaconRing;
         private Mesh _beaconRingMesh;
         private Material _beaconRingMaterial;
+        private GameObject _directionPreview;
+        private Mesh _directionChevronMesh;
+        private readonly Transform[] _directionChevrons = new Transform[3];
+        private readonly RaycastHit[] _previewGroundHits = new RaycastHit[16];
+        private SplatMotor _previewMotor;
+        private float _nextPreviewPlayerSearch;
+        private BossWeakPoint _launchRelay;
+        private float _nextRelaySearch;
 
         public override bool CanInteract => requiresInteraction && base.CanInteract
             && Time.time >= _nextReadyTime;
@@ -83,8 +91,15 @@ namespace SpaceAndCrafts.Crafting
             CreateLaunchBeaconRing();
         }
 
+        private void OnDisable()
+        {
+            if (_directionPreview != null) _directionPreview.SetActive(false);
+        }
+
         private void OnDestroy()
         {
+            if (_directionPreview != null) Destroy(_directionPreview);
+            if (_directionChevronMesh != null) Destroy(_directionChevronMesh);
             if (_beaconRingMesh != null) Destroy(_beaconRingMesh);
             if (_beaconRingMaterial != null) Destroy(_beaconRingMaterial);
         }
@@ -99,6 +114,98 @@ namespace SpaceAndCrafts.Crafting
             var pulse = 1f + Mathf.Sin(Time.time * 4.2f) * 0.08f;
             _beaconRing.localScale = Vector3.one * pulse;
             _beaconRing.Rotate(0f, 55f * Time.deltaTime, 0f, Space.Self);
+            UpdateDirectionPreview();
+        }
+
+        // Show the authored launch direction on nearby walkable ground before
+        // committing to a launch. The player can still steer in the air.
+        private void UpdateDirectionPreview()
+        {
+            if (_previewMotor == null && Time.unscaledTime >= _nextPreviewPlayerSearch)
+            {
+                _nextPreviewPlayerSearch = Time.unscaledTime + 1f;
+                _previewMotor = FindAnyObjectByType<SplatMotor>();
+            }
+
+            if (_previewMotor == null
+                || (_previewMotor.transform.position - transform.position).sqrMagnitude > 36f)
+            {
+                if (_directionPreview != null) _directionPreview.SetActive(false);
+                return;
+            }
+
+            var direction = transform.TransformDirection(launchDirection.normalized);
+            direction = ApplyBossRelayLaunchAssist(_previewMotor.transform.position, direction);
+            direction.y = 0f;
+            if (direction.sqrMagnitude < 0.0225f)
+            {
+                if (_directionPreview != null) _directionPreview.SetActive(false);
+                return;
+            }
+
+            direction.Normalize();
+            if (_directionPreview == null) CreateDirectionPreview();
+            if (_directionPreview == null) return;
+            _directionPreview.SetActive(true);
+
+            for (var i = 0; i < _directionChevrons.Length; i++)
+            {
+                var chevron = _directionChevrons[i];
+                var sample = transform.position + direction * (1.3f + i * 0.72f);
+                var count = Physics.RaycastNonAlloc(sample + Vector3.up * 2f, Vector3.down,
+                    _previewGroundHits, 5f, _previewMotor.GroundSupportMask, QueryTriggerInteraction.Ignore);
+                var nearest = float.PositiveInfinity;
+                var ground = default(RaycastHit);
+                for (var hitIndex = 0; hitIndex < count; hitIndex++)
+                {
+                    var hit = _previewGroundHits[hitIndex];
+                    if (hit.collider == null || hit.collider.transform.IsChildOf(transform)
+                        || hit.collider.transform.IsChildOf(_previewMotor.transform)
+                        || hit.normal.y < 0.65f || hit.distance >= nearest) continue;
+                    nearest = hit.distance;
+                    ground = hit;
+                }
+
+                var supported = !float.IsPositiveInfinity(nearest);
+                chevron.gameObject.SetActive(supported);
+                if (!supported) continue;
+                var tangent = Vector3.ProjectOnPlane(direction, ground.normal).normalized;
+                chevron.SetPositionAndRotation(ground.point + ground.normal * 0.035f,
+                    Quaternion.LookRotation(tangent, ground.normal));
+                var pulse = 0.9f + 0.1f * Mathf.Sin(Time.time * 5f - i * 0.9f);
+                chevron.localScale = Vector3.one * pulse;
+            }
+        }
+
+        private void CreateDirectionPreview()
+        {
+            if (_beaconRingMaterial == null) return;
+            _directionPreview = new GameObject("~BoingLaunchDirection");
+            // World-space placement keeps the markers at a consistent size
+            // under differently scaled authored pads.
+            _directionPreview.transform.SetParent(null, true);
+            _directionChevronMesh = new Mesh { name = "~BoingDirectionChevron" };
+            _directionChevronMesh.vertices = new[]
+            {
+                new Vector3(-0.32f, 0f, -0.18f), new Vector3(0f, 0f, 0.17f),
+                new Vector3(0f, 0f, 0.04f), new Vector3(-0.32f, 0f, -0.31f),
+                new Vector3(0f, 0f, 0.17f), new Vector3(0.32f, 0f, -0.18f),
+                new Vector3(0.32f, 0f, -0.31f), new Vector3(0f, 0f, 0.04f)
+            };
+            _directionChevronMesh.triangles = new[] { 0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7 };
+            _directionChevronMesh.RecalculateNormals();
+            _directionChevronMesh.RecalculateBounds();
+            for (var i = 0; i < _directionChevrons.Length; i++)
+            {
+                var marker = new GameObject("Chevron_" + i);
+                marker.transform.SetParent(_directionPreview.transform, false);
+                marker.AddComponent<MeshFilter>().sharedMesh = _directionChevronMesh;
+                var renderer = marker.AddComponent<MeshRenderer>();
+                renderer.sharedMaterial = _beaconRingMaterial;
+                renderer.shadowCastingMode = ShadowCastingMode.Off;
+                renderer.receiveShadows = false;
+                _directionChevrons[i] = marker.transform;
+            }
         }
 
         private void CreateLaunchBeaconRing()
@@ -291,8 +398,14 @@ namespace SpaceAndCrafts.Crafting
 
         private Vector3 ApplyBossRelayLaunchAssist(Vector3 playerPos, Vector3 baseDirection)
         {
-            var weakPoint = FindAnyObjectByType<BossWeakPoint>();
-            if (weakPoint == null || !weakPoint.IsExposed)
+            if (_launchRelay == null && Time.unscaledTime >= _nextRelaySearch)
+            {
+                _nextRelaySearch = Time.unscaledTime + 1f;
+                _launchRelay = FindAnyObjectByType<BossWeakPoint>(FindObjectsInactive.Include);
+            }
+
+            var weakPoint = _launchRelay;
+            if (weakPoint == null || !weakPoint.gameObject.activeInHierarchy || !weakPoint.IsExposed)
             {
                 return baseDirection;
             }

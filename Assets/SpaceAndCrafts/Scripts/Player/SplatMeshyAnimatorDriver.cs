@@ -64,6 +64,7 @@ namespace SpaceAndCrafts.Player
         private Vector3 _hitLeanDirectionLocal;
         private bool _preferInventionActionOnNextLaunch;
         private bool _inventionLaunchActive;
+        private float _craftedTakeoffAt = -1f;
         private bool _isOdysseyRig;
         private float _restLocalY;
         private bool _hasRestLocalY;
@@ -210,6 +211,7 @@ namespace SpaceAndCrafts.Player
             ApplyDirectionalHitLean();
             ApplySlopeAndSkidPolish();
             ApplyDescentBrace();
+            ApplyCraftedTakeoffPose();
             SeatVisualOnGround();
         }
 
@@ -572,6 +574,26 @@ namespace SpaceAndCrafts.Player
             }
         }
 
+        private void ApplyCraftedTakeoffPose()
+        {
+            // The authored invention clip can finish well before the Boing arc.
+            // Add a brief upward reach at takeoff, fading before the descent brace.
+            if (!_isOdysseyRig || !_inventionLaunchActive || motor == null
+                || motor.IsGrounded || _craftedTakeoffAt < 0f || motor.VerticalVelocity <= 0f
+                || Time.time < _hitReactionUntil || motor.IsGroundPounding)
+                return;
+
+            var t = Mathf.Clamp01((Time.time - _craftedTakeoffAt) / 0.24f);
+            var weight = 1f - Mathf.SmoothStep(0f, 1f, t);
+            if (weight <= 0f) return;
+            if (_odysseyBody != null)
+                _odysseyBody.localRotation *= Quaternion.Euler(-6f * weight, 0f, 0f);
+            if (_idleLeftArm != null)
+                _idleLeftArm.localRotation *= Quaternion.Euler(-10f * weight, 0f, 9f * weight);
+            if (_idleRightArm != null)
+                _idleRightArm.localRotation *= Quaternion.Euler(-10f * weight, 0f, -9f * weight);
+        }
+
         private void ApplyDescentBrace()
         {
             if (!_isOdysseyRig || motor == null)
@@ -837,6 +859,7 @@ namespace SpaceAndCrafts.Player
             {
                 _preferInventionActionOnNextLaunch = false;
                 _inventionLaunchActive = true;
+                _craftedTakeoffAt = Time.time;
                 _hasGroundedState = true;
                 _wasGrounded = false;
                 return;

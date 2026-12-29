@@ -1,3 +1,19 @@
+# Rattle ground slam update — 2026-12-28
+
+Grounded hit checks and a visual ripple are implemented. Runtime acceptance remains pending. Scores remain 457/12 = 38.08 (38 rounded), including Game Length 10/100.
+
+# Iteration 2913 update (2026-12-28)
+
+The field bridge now previews its span and uses ribbon-bound wood planks. Staged Play Mode found support at 21/21 samples. Release WebGL built with 0 errors/warnings. Natural crafting and crossing remain unaccepted. Scores remain **457/12 = 38.08 (38 rounded)**, including **Game Length 10/100**. No playable minutes added.
+
+# Iteration 2912 update (2026-12-28)
+
+Directional Boing markers and crafted takeoff reach passed staged Play Mode checks. Release WebGL built with 0 errors/warnings. Natural launch and landing feel remain unaccepted. Scores remain **457/12 = 38.08 (38 rounded)**, including **Game Length 10/100**. No playable minutes added.
+
+# Iteration 2911 update (2026-12-28)
+
+Selected hub roads now widen and restore in Play Mode. A staged relay check showed the cue and restored optional copy. Release WebGL 2911c succeeded with 0 warnings/errors; browser startup reached the menu. Natural board selection and relay timing remain unaccepted. Scores remain **457/12 = 38.08 (38 rounded)**, including **Game Length 10/100**. No playable minutes added.
+
 # Iteration 2910 update (2026-12-28)
 
 The authored Splat rig is now visible in Arrival in a fresh Release WebGL browser. [Capture](evidence/Iteration2910-AuthoredSplat-WebGL-Arrival.png). Full movement and animation feel remain unaccepted. Scores unchanged at **457/12 = 38.08 (38 rounded)**, including **Game Length 10/100**. No playable minutes added.
@@ -105,17 +121,17 @@ Iteration 2759 fresh-origin menu acceptance used `Builds/Iteration2758-MenuFoote
 | Game quality area | Score / 100 | Current evidence and main gap |
 |---|---:|---|
 | Movement and abilities | 40 | Iteration 2901 measured production W input at Move.y=1.00 and 6.07 m in 0.77 s in isolated Editor smoke. Iteration 2903 focused 1.0 s WebGL W did not change the visible 0/3 or 11.9 m waypoint and exposed no position; this is inconclusive. Human feel and full route remain open. |
-| Splat and animation | 36 | Iteration 2905 exact Release WebGL build samples show Splat changing from a forward-facing pose to side-leaning/crouched after ~52 s without movement input, despite delayed gestures and a faster Personality exit. Exact clip and trigger time were not exposed; neutral idle readability remains unaccepted. Score unchanged. |
+| Splat and animation | 36 | Iteration 2905 exact Release WebGL build samples show Splat changing from a forward-facing pose to side-leaning/crouched after ~52 s without movement input, despite delayed gestures and a faster Personality exit. Exact clip and trigger time were not exposed; neutral idle readability remains unaccepted. Score unchanged. Iteration 2910 showed the authored rig in Arrival; full motion feel remains unaccepted. 2912 staged the Odyssey takeoff reach at 13.4 degrees; natural motion feel remains open. |
 | Camera and framing | 39 | Iteration 2900 bounded W input eased from the front menu-exit view to the expected rear-follow view. This did not measure comfort, recenter behavior, landing readability, or occlusion recovery. Score unchanged. |
 | World and level design | 51 | Iteration 2903 Development WebGL capture confirms the broad paved Arrival road, open grassy sides, landmarks, tabletop craft platforms, and star-rich sky. One W sample did not change the visible 0/3 or 11.9 m waypoint; route traversal remains unaccepted. No score change. |
-| Crafting and progression | 49 | Iteration 2899 remained at 0/3 and did not reach the Boing build. Prior staged pad-to-Rattle evidence remains the latest production interaction proof; gathering, crafting, route progression, rescue, and return hub remain incomplete. Score unchanged. |
+| Crafting and progression | 49 | Iteration 2899 remained at 0/3 and did not reach the Boing build. Prior staged pad-to-Rattle evidence remains the latest production interaction proof; gathering, crafting, route progression, rescue, and return hub remain incomplete. Score unchanged. 2912 staged three grounded direction markers; natural pad use remains unaccepted. 2913 staged seven decorated bridge planks with support at 21/21 samples; natural crafting remains open. |
 | Enemies and combat | 42 | Iteration 2902 isolated Editor probe used one production WaterGun mouse InputAction to hit the Doom Orb at 2.50 m. Fuse cancellation, stagger, tell clear, cyan flame, seven sparks, once-only toast and rejected follow-up hit passed. Human aim feel, WebGL and full encounter remain open. |
-| Boss, story, and rewards | 33 | Iteration 2899 adds no boss or finale evidence. The complete Rattle encounter, Rainbow King rescue, ship unlock, and nine-road hub reveal still lack natural-route acceptance. Score unchanged. |
-| Visual direction | 36 | Iteration 2899 build and Arrival screenshot confirm the current starfield, open path, and existing craft art render together. The enemy emission change was not shown in its wind-up condition; authored-art breadth and player review remain open. Score unchanged. |
+| Boss, story, and rewards | 33 | Iteration 2899 adds no boss or finale evidence. The complete Rattle encounter, Rainbow King rescue, ship unlock, and nine-road hub reveal still lack natural-route acceptance. Score unchanged. 2911 controlled Play Mode confirmed nine mapped roads and selection/reset widths. Natural rescue and visual selection remain unaccepted. |
+| Visual direction | 36 | Iteration 2899 build and Arrival screenshot confirm the current starfield, open path, and existing craft art render together. The enemy emission change was not shown in its wind-up condition; authored-art breadth and player review remain open. Score unchanged. 2913 added ribbon bindings, grain and a bridge blueprint; visual acceptance remains open. |
 | Audio and feedback | 30 | Iteration 2902 production accepted-hit code path ran, including `TempSfxPlayer.PlayWaterHit()`, but output was not captured or asserted. Audibility, mix and repeat behavior remain unverified; score unchanged. |
-| UI, accessibility, and saves | 46 | Iteration 2903 fresh Development WebGL reached Arrival through all four story cards and showed the 0/3 objective, Spring waypoint, and field-kit HUD. One focused W hold left the 11.9 m hint unchanged; portrait/controller accessibility and human save/continue acceptance remain open. Score unchanged. Iteration 2907 WebGL displayed the default movement hint; rebound keys remain unverified. |
+| UI, accessibility, and saves | 46 | Iteration 2903 fresh Development WebGL reached Arrival through all four story cards and showed the 0/3 objective, Spring waypoint, and field-kit HUD. One focused W hold left the 11.9 m hint unchanged; portrait/controller accessibility and human save/continue acceptance remain open. Score unchanged. Iteration 2907 WebGL displayed the default movement hint; rebound keys remain unverified. 2911 added exposed-relay bearing, distance and landing guidance; staged exposure and restoration passed. Natural timing remains unverified. |
 | Performance and stability | 45 | Iteration 2903 Development WebGL build succeeded at 141,532,105 bytes in 197.3 s, 0 errors and 3 existing `PerformanceBudgetGate.cs` warnings. Fresh isolated browser reached Arrival. Development builds do not establish release frame pacing or reference-hardware performance; score unchanged. |
-| Game length / campaign content volume | 10 | Through Iteration 2905 only part of Level 1 is accepted; the idle timing/return change added no content minutes. Full-level and campaign duration remain unmeasured. Target remains 10 kingdoms, 8–12 h main story, and 12–18 h with optional content. Iteration 2907 added no playable minutes. |
+| Game length / campaign content volume | 10 | Through Iteration 2905 only part of Level 1 is accepted; the idle timing/return change added no content minutes. Full-level and campaign duration remain unmeasured. Target remains 10 kingdoms, 8–12 h main story, and 12–18 h with optional content. Iteration 2907 added no playable minutes. Iteration 2911 added no playable minutes; campaign duration remains unmeasured. 2912 added no playable minutes. 2913 added no measured playable minutes. |
 **Iteration 2850 update:** story-card Back navigation and isolated Popper tell/fire verified; overall remains **37/100 (442/12)** and Game Length **10/100**. The Popper check is automated, the full synthetic route still stops at the bridge, and campaign duration is unmeasured. See TODO.md for evidence limits.
 ## Iteration 2750 - feature-history process and optional bridge gate diagnosis
 

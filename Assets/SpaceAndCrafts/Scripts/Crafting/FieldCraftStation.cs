@@ -45,9 +45,19 @@ namespace SpaceAndCrafts.Crafting
             get
             {
                 if (_built) return $"{displayName} built";
-                if (HasRequiredParts()) return $"Craft {displayName} · Ready";
+                var result = targetPinwheel != null ? "Updraft"
+                    : targetBridge != null ? "Walkable crossing" : string.Empty;
+                var suffix = string.IsNullOrEmpty(result) ? string.Empty : $" · {result}";
+                if (HasRequiredParts())
+                {
+                    var parts = requiredCollectibleIds != null && requiredCollectibleIds.Count > 0
+                        ? CollectibleNaming.PrettyId(requiredCollectibleIds[0]) : "Ready";
+                    if (requiredCollectibleIds != null && requiredCollectibleIds.Count > 1)
+                        parts += $" +{requiredCollectibleIds.Count - 1}";
+                    return $"Craft {displayName} · {parts}{suffix}";
+                }
                 var missing = CollectibleNaming.BuildMissingMessage(requiredCollectibleIds, HasId);
-                return $"Craft {displayName} — {missing}";
+                return $"Craft {displayName} — {missing}{suffix}";
             }
         }
 

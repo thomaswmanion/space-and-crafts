@@ -1,0 +1,11 @@
+Iteration 2912 - controlled Unity Play Mode
+Staged a directional launch on the active SpringTeachPad and moved Splat near it.
+Three ground-supported chevrons were active at (1.62,0.29,12.64),
+(1.62,0.29,13.36), (1.62,0.29,14.08). The original vertical direction
+and player position were restored.
+Triggered the authored Odyssey driver and crafted motor launch in a staged
+check. Odyssey=True, invention launch=True, left arm delta=13.44585 degrees,
+vertical velocity=20. Motor and driver reset after the check.
+This does not verify a natural crafted-pad launch, animation appearance over
+multiple frames, landing, or human control feel.
+Release WebGL 2912: 124277924 bytes, 185.3 s, 0 errors, 0 warnings.

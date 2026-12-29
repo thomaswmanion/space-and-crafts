@@ -185,6 +185,44 @@ namespace SpaceAndCrafts.Gameplay
             new System.Collections.Generic.List<LineRenderer>(63);
         private readonly System.Collections.Generic.List<string> _awakenedRouteWorldIds =
             new System.Collections.Generic.List<string>(9);
+        private readonly System.Collections.Generic.List<int> _routeWorldIndices =
+            new System.Collections.Generic.List<int>(9);
+        private readonly System.Collections.Generic.List<Vector3> _routeRights =
+            new System.Collections.Generic.List<Vector3>(9);
+        private int _previewWorldIndex = -1;
+
+        /// <summary>Highlights the road selected at the hub board. A negative index clears the preview.</summary>
+        public void SetPreviewWorld(int worldIndex)
+        {
+            if (_previewWorldIndex == worldIndex) return;
+            _previewWorldIndex = worldIndex;
+            ApplyRoutePreview();
+        }
+
+        private void ApplyRoutePreview()
+        {
+            for (var route = 0; route < _routeWorldIndices.Count; route++)
+            {
+                var scale = _previewWorldIndex < 0 ? 1f
+                    : _routeWorldIndices[route] == _previewWorldIndex ? 1.65f : 0.72f;
+                var centerIndex = route * RainbowRouteColors.Length + RainbowRouteColors.Length / 2;
+                if (centerIndex >= _rainbowRouteRails.Count || route >= _routeRights.Count) continue;
+                var center = _rainbowRouteRails[centerIndex];
+                if (center == null) continue;
+                for (var band = 0; band < RainbowRouteColors.Length; band++)
+                {
+                    var index = route * RainbowRouteColors.Length + band;
+                    if (index >= _rainbowRouteRails.Count || _rainbowRouteRails[index] == null) continue;
+                    var rail = _rainbowRouteRails[index];
+                    rail.startWidth = 0.65f * scale;
+                    rail.endWidth = 0.58f * scale;
+                    var offset = _routeRights[route] * ((band - RainbowRouteColors.Length / 2) * 0.65f * scale);
+                    for (var sample = 0; sample < center.positionCount; sample++)
+                        rail.SetPosition(sample, center.GetPosition(sample) + offset);
+                }
+            }
+        }
+
         private Material[] _rainbowRouteRailMaterials;
         private Transform _rainbowRouteRoot;
         private Mesh _rainbowRouteStarMesh;
@@ -238,6 +276,8 @@ namespace SpaceAndCrafts.Gameplay
 
             var destinations = new System.Collections.Generic.List<WorldDefinition>();
             _awakenedRouteWorldIds.Clear();
+            _routeWorldIndices.Clear();
+            _routeRights.Clear();
             for (var worldIndex = 2; worldIndex <= worldCatalog.worlds.Count + 1; worldIndex++)
             {
                 var destination = worldCatalog.GetByIndex(worldIndex);
@@ -363,12 +403,15 @@ namespace SpaceAndCrafts.Gameplay
                 }
 
                 madeRoutes++;
+                _routeWorldIndices.Add(destination.worldIndex);
+                _routeRights.Add(right);
                 if (!string.IsNullOrWhiteSpace(destination.worldId))
                 {
                     _awakenedRouteWorldIds.Add(destination.worldId);
                 }
             }
 
+            ApplyRoutePreview();
             BuildRouteStars();
             SetRainbowRouteAlpha(instant ? 0.9f : 0f);
             var playableDestinations = 0;

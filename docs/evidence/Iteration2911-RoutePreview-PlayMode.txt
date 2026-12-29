@@ -1,0 +1,13 @@
+Iteration 2911 - controlled Unity Play Mode evidence
+Hub presenter: invoked route creation, 63 rails active across 9 destinations.
+Selected world 2: rail width 1.0725, adjacent spacing 1.072502.
+Other road width 0.468. Clear preview: width 0.65.
+Relay: staged crafted state, GulchFar checkpoint and real BossWeakPoint exposure.
+HUD: Relay exposed ahead 45m - Land on it
+After closure: Optional: Ribbon Bridge -> Nook
+The relay was initially missed by active-only lookup. Changed lookup to include
+inactive objects and require active hierarchy and exposure before showing.
+These checks invoke runtime methods with staged state. They do not verify
+natural board focus, rescue, boss timing, or visual readability.
+Release WebGL 2911c: 124276376 bytes, 178.9 s, 0 errors, 0 warnings.
+Fresh browser reached the menu. Preview stopped.
