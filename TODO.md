@@ -1,5 +1,9 @@
 # Current vision and acceptance
 
+**Iteration 3109:** Fixed direct approaches to off-trail deposits near spur junctions. Three steering simulations passed and WebGL built with zero errors or warnings. Browser play gathered Fiber and Petal and assembled Windcloth Lift, then the runner timed out returning to the hub. The runner now rejoins the nearest onward trail point. Overall **551/12 = 45.92 (46 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3109-OffTrailApproach.md).
+
+- [ ] Verify the corrected onward route and natural summit survey completion.
+
 **Iteration 3106:** Added the optional Starloom Summit Wind Survey. Real lift launches or grounded span crossings power three vanes, with saved results and journal tracking. Overall **551/12 = 45.92 (46 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3106-SummitWindSurvey.md).
 
 - [ ] Verify a natural player-led summit survey route and review instrument readability in play.

@@ -129,6 +129,14 @@ namespace SpaceAndCrafts.Gameplay
         {
             point = goal;
             Vector2 p = new Vector2(from.x, from.z), g = new Vector2(goal.x, goal.z);
+            // Open outer land allows a direct final approach to nearby deposits.
+            // Check this before spur-return logic so a player beside a junction
+            // can leave the trail toward a landmark beyond that spur.
+            if (p.x < -65f && g.x < -65f && (p-g).sqrMagnitude <= 200f*200f
+                && (g-RainbowSummitTrail.TrailPoint(1f)).sqrMagnitude >= 55f*55f
+                && (g-RainbowPulleyTrail.TrailPoint(1f)).sqrMagnitude >= 35f*35f
+                && (g-RainbowCreekTrail.TrailPoint(1f)).sqrMagnitude >= 35f*35f)
+                return true;
             // Starloom branches north from the last regional hub. Follow its
             // marked land approach before joining the regional trail graph.
             Vector2 summitStart = RainbowSummitTrail.TrailPoint(0f);

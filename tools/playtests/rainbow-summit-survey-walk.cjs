@@ -162,10 +162,10 @@ async function main() {
       const sy=i=>1-(.10+.80*(.57-Math.floor(i/3)*.18+.07));
       await canvasClick(sx(0),sy(0));await sleep(400);
       await canvasClick(sx(3),sy(3));await sleep(400);
-      await canvasClick(.13+.74*.72,1-(.10+.80*.125));await sleep(1200);
+      // Test the pair first. Place craft is available after assembly.
+      await canvasClick(.13+.74*.125,1-(.10+.80*.125));await sleep(1200);
       state=await snapshot();
-      if(state.isPlacing){await press('Escape');await sleep(800);}
-      if(!(state.crafted||[]).includes(recipe) && state.selectedId!==recipe)throw Error('Lift assembly failed');
+      if(!(state.crafted||[]).includes(recipe))throw Error('Lift assembly failed');
     }
     // Follow the painted regional trails, including their bends, then the
     // summit spur. These points mirror the published trail geometry.
@@ -187,12 +187,20 @@ async function main() {
     for(let i=1;i<=5;i++){
       const t=i/5;waypoints.push([-1020+Math.sin(t*Math.PI)*8,160+64*t]);
     }
-    for(const [x,z] of waypoints) await walk({x,z},8,120000);
+    // Gathering may leave Splat deep in the outer land. Rejoin the closest
+    // point on the onward trail instead of returning to the hub.
+    state=await snapshot();
+    let join=0, nearest=Infinity;
+    for(let i=0;i<waypoints.length;i++){
+      const [x,z]=waypoints[i], d=Math.hypot(x-state.position.x,z-state.position.z);
+      if(d<nearest){nearest=d;join=i;}
+    }
+    for(const [x,z] of waypoints.slice(join)) await walk({x,z},8,360000);
     state=await snapshot();
     for(let index=0;index<3;index++){
       state=await snapshot();
       const station=s=>s.summitStations?.[index]?.position;
-      await walk(station,3);
+      await walk(station,.75);
       // Reopen the table and select the assembled result for placement.
       await press('b');await sleep(1200);
       if(!(await snapshot()).fieldTableOpen)throw Error('Field table unavailable for placement');
