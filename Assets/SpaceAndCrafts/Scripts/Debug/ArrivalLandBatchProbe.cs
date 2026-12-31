@@ -368,6 +368,17 @@ namespace SpaceAndCrafts.Debugging
                 Finish(passed, report ?? "Portable craft probe did not finish.");
                 yield break;
             }
+            if (UnityEditor.SessionState.GetBool("SpaceAndCrafts.RainbowSummitCoach", false))
+            {
+                UnityEditor.SessionState.EraseBool("SpaceAndCrafts.RainbowSummitCoach");
+                bool selector = false, live = false, near = false;
+                string a = "", b = "", c = "";
+                yield return RainbowSummitCoachProbe.Run((ok, msg) => { selector = ok; a = msg; });
+                yield return RainbowSummitCoachProbe.RunLive((ok, msg) => { live = ok; b = msg; });
+                yield return RainbowSummitCoachProbe.RunNear((ok, msg) => { near = ok; c = msg; });
+                Finish(selector && live && near, a + " " + b + " " + c);
+                yield break;
+            }
             if (UnityEditor.SessionState.GetBool("SpaceAndCrafts.RainbowSummitWindSurvey", false))
             {
                 UnityEditor.SessionState.EraseBool("SpaceAndCrafts.RainbowSummitWindSurvey");

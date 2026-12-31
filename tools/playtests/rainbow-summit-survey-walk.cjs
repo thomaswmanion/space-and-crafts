@@ -115,14 +115,15 @@ async function main() {
     const event={stage,seconds:Math.round((Date.now()-started)/1000),...details};
     trail.push(event);console.log(JSON.stringify(event));
   };
-  const walk=async(target,radius=3,timeout=240000,steering=null)=>{
-    const end=Date.now()+timeout; let last=null, check=Date.now(), detour=0, side=1;
+  const walk=async(target,radius=3,timeout=240000,steering=null,options={})=>{
+    const end=Date.now()+timeout; let last=null, check=Date.now(), detour=0, side=1, coast=false;
     try {
       while(Date.now()<end){
         const s=await snapshot(), p=s.position, goal=typeof target==='function'?target(s):target;
         if(!goal)throw Error('Missing navigation target');
         const dist=Math.hypot(goal.x-p.x,goal.z-p.z);
-        if(dist<radius){await steer([]);return s;}
+        if(options.until?.(s)){await steer([]);return s;}
+        if(dist<radius && !options.until){coast=!!options.coast;return s;}
         const q=steering ? steering(s) || goal : goal;
         const dx=q.x-p.x,dz=q.z-p.z;
         if(Date.now()-check>4000){
@@ -137,8 +138,10 @@ async function main() {
         if(r>t)keys.push('d');else if(r < -t)keys.push('a');
         await steer(keys);await sleep(350);
       }
-      throw Error('Navigation timeout: '+JSON.stringify({goal:typeof target==='function'?target(await snapshot()):target}));
-    } finally {await steer([]);}
+      const final=await snapshot();
+      throw Error('Navigation timeout: '+JSON.stringify({goal:typeof target==='function'?target(final):target,
+        position:final.position,recentUse:final.summitRecentUse,waitingForUse:!!options.until}));
+    } finally {if(!coast)await steer([]);}
   };
   let result={complete:false};
   try{
@@ -206,7 +209,10 @@ async function main() {
       if(d<nearest){nearest=d;join=i;}
     }
     mark('trail-rejoin',{join,nearest});
-    for(const [x,z] of waypoints.slice(join)) await walk({x,z},8,360000);
+    for(let i=join;i<waypoints.length;i++){
+      const [x,z]=waypoints[i];
+      await walk({x,z},8,360000,null,{coast:i<waypoints.length-1});
+    }
     mark('summit-arrival');
     state=await snapshot();
     for(let index=0;index<3;index++){
@@ -229,11 +235,7 @@ async function main() {
       await press('e');await sleep(1000);
       mark('lift-placed',{index,placement});
       // Enter the launch trigger rather than stopping at its edge.
-      await walk(placement,.45,30000);
-      for(let n=0;n<12;n++){
-        state=await snapshot();if(state.summitRecentUse?.[index])break;
-        await sleep(500);
-      }
+      state=await walk(placement,0,30000,null,{until:s=>s.summitRecentUse?.[index]});
       if(!state.summitRecentUse?.[index])throw Error('Lift did not register at station '+index);
       mark('lift-used',{index});
       await walk(station,2);

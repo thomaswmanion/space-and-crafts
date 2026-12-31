@@ -1,5 +1,14 @@
 # Current vision and acceptance
 
+**Iteration 3118:** The HUD now shows Summit Survey progress and craft instructions near the vanes, then restores the story objective on exit or completion. Staged HUD and WebGL checks passed. Overall **553/12 = 46.08 (46 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3118-SummitCoach.md).
+
+- [ ] Review summit HUD layout visually during natural play and on a physical controller.
+
+**Iteration 3116:** Browser keyboard play gathered both materials, built Windcloth Lift, reached Starloom Summit and recorded all three vanes using real launches. World design and crafting are now 84/100. Overall **553/12 = 46.08 (46 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3116-SummitCompletion.md).
+
+- [ ] Review summit readability on a physical controller and verify summit save/reload.
+- [ ] Continue the next unblocked Rainbow slice gate.
+
 **Iteration 3114:** Summit navigation converged in simulation and browser input reached the first vane. Craft placement now uses a compatible surface, portable crafting keeps the camera with Splat, and feedback shows the recipe name. WebGL and focused craft placement passed. Full summit completion remains unverified. Overall **551/12 = 45.92 (46 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3114-CraftFeedback.md).
 
 - [ ] Verify the corrected summit placement and all three vane readings through player input.

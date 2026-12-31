@@ -33,8 +33,11 @@ namespace SpaceAndCrafts.UI
             SceneManager.GetActiveScene().name == "RainbowWorld_Arrival"
             && PlayerProgressSave.HasCompletedWorld("RainbowWorld_Arrival");
         private Text _partCounter;
+        private Text _header;
         private CanvasGroup _tipCanvasGroup;
         private SplatMotor _splatMotor;
+        private RainbowSummitWindSurvey _summitSurvey;
+        private float _nextSummitRefresh;
         private SplatInputReader _inputReader;
         private string _lastControlHintGroup;
         private RectTransform _uiRoot;
@@ -266,7 +269,7 @@ namespace SpaceAndCrafts.UI
             RuntimeUiFactory.ApplyNordicHudFrame(card.GetComponent<Image>(), 0.88f, 0.44f);
             AddSideAccent(card, RuntimeUiFactory.WarmGold);
 
-            var header = RuntimeUiFactory.Label(
+            var header = _header = RuntimeUiFactory.Label(
                 card,
                 "Header",
                 "RAINBOW KINGDOM",
@@ -471,6 +474,7 @@ namespace SpaceAndCrafts.UI
                 }
             }
 
+            ApplySummitCard(_goal != null && _goal.text.StartsWith("Summit Wind Survey"));
             ApplyResponsiveLayout();
         }
 
@@ -482,6 +486,7 @@ namespace SpaceAndCrafts.UI
             }
 
             var nextGoal = NextGoal();
+            ApplySummitCard(nextGoal != null && nextGoal.StartsWith("Summit Wind Survey"));
             if (_goal.text == nextGoal)
             {
                 return;
@@ -489,6 +494,23 @@ namespace SpaceAndCrafts.UI
 
             _goal.text = nextGoal;
             ApplyResponsiveLayout();
+        }
+
+        private void ApplySummitCard(bool active)
+        {
+            if (_header != null) _header.text = active ? "SUMMIT SURVEY" : "RAINBOW KINGDOM";
+            if (_partCounter != null && active)
+            {
+                _partCounter.text = $"{_summitSurvey.Progress}/3";
+                _partCounter.color = RuntimeUiFactory.SkyCyan;
+            }
+            else if (_partCounter != null)
+            {
+                _partCounter.text = _crafted ? "BUILT!" : $"{_parts}/3";
+                _partCounter.color = _crafted || _parts >= 3 ? RuntimeUiFactory.WarmGold : RuntimeUiFactory.SkyCyan;
+            }
+            foreach (var ring in _partRings)
+                if (ring != null && ring.gameObject.activeSelf == active) ring.gameObject.SetActive(!active);
         }
 
         private void RefreshSideQuestCopy()
@@ -644,6 +666,12 @@ namespace SpaceAndCrafts.UI
 
         private void UpdateCore()
         {
+            if (Time.unscaledTime >= _nextSummitRefresh)
+            {
+                _nextSummitRefresh = Time.unscaledTime + .5f;
+                if (_summitSurvey == null) _summitSurvey = Object.FindAnyObjectByType<RainbowSummitWindSurvey>();
+                RefreshGoalCopy();
+            }
             RefreshGulchWayfinder();
             RefreshRelayWayfinder();
             RefreshCraftedLandingCue();
@@ -1274,8 +1302,22 @@ namespace SpaceAndCrafts.UI
             _relayHintVisible = true;
         }
 
+        public static string SummitGoalCopy(Vector3 player, Vector3 target, int progress)
+        {
+            var delta = player - target;
+            delta.y = 0f;
+            if (progress >= RainbowSummitWindSurvey.StationCount || delta.sqrMagnitude > 65f * 65f)
+                return null;
+            return $"Summit Wind Survey {Mathf.Max(0, progress)}/3\nUse a Lift or Span, then record.";
+        }
+
         private string NextGoal()
         {
+            if (_summitSurvey != null && _splatMotor != null)
+            {
+                var summitGoal = SummitGoalCopy(_splatMotor.transform.position, _summitSurvey.Target, _summitSurvey.Progress);
+                if (summitGoal != null) return summitGoal;
+            }
             if (_questDirector == null)
             {
                 _questDirector = Object.FindAnyObjectByType<WorldQuestDirector>();

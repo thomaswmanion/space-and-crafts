@@ -497,6 +497,14 @@ namespace SpaceAndCrafts.EditorTools
                 SessionState.SetBool("SpaceAndCrafts.RainbowWaystoneOnly", true);
         }
 
+        [MenuItem("Space & Crafts/Run Summit Coach (Isolated Save)")]
+        public static void RunSummitCoach()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.RainbowSummitCoach", true);
+        }
+
         [MenuItem("Space & Crafts/Run Continuous Rainbow Route (Isolated Save)")]
         public static void RunContinuousRouteProbe() => StartIsolatedArrival(
             runSmoke: false, runContinuousRouteProbe: true);
