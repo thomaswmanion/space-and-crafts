@@ -212,6 +212,7 @@ async function main() {
     if (!state.isPlacing || state.selectedId !== 'rainbow_pressure_jet')
       throw Error('Expected pressure jet placement: ' + JSON.stringify(state));
     if (!state.previewValid) throw Error('Placement preview invalid on collected ground');
+    await shot('FieldPreview');
     const before = state.placementCount;
     await press('e'); await sleep(1500); state = await snapshot();
     if (state.isPlacing || state.placementCount !== before+1) throw Error('Placement not confirmed');

@@ -170,8 +170,11 @@ namespace SpaceAndCrafts.Gameplay
                 if (measured[i]) continue;
                 Vector3 delta = position - StationPosition(i);
                 if (Mathf.Abs(delta.y) > 3f || Vector3.ProjectOnPlane(delta, Vector3.up).sqrMagnitude > 36f) continue;
+                bool newlyReady = !HasRecentUse(i);
                 useTime[i] = Time.time;
                 usedLift[i] = lift;
+                if (newlyReady)
+                    GameplayFeedback.Toast(Names[i] + " is ready! Return to the vane and record your reading.");
             }
         }
 

@@ -40,7 +40,10 @@ namespace SpaceAndCrafts.Crafting
                 yield return new WaitForSeconds(delay);
             }
 
-            var focus = FindInventionFocus();
+            // Portable inventions are packed until placed. Looking at an
+            // unrelated fixed exhibit would pull the camera away from Splat.
+            bool portable = RainbowPortableCraftKit.Supports(inventionId);
+            var focus = portable ? null : FindInventionFocus();
             if (focus != null)
             {
                 TempCraftSparkBurst.Spawn(focus.position + Vector3.up * 0.6f, 8, 0.35f);
@@ -64,7 +67,14 @@ namespace SpaceAndCrafts.Crafting
             GameplayFeedback.Toast(
                 InventionCompatibility.Satisfies("boing_o_matic", inventionId)
                     ? admireToast
-                    : $"Ooh — {inventionId} looks ready!");
+                    : $"Ooh — {InventionTitle(inventionId)} looks ready!");
+        }
+
+        private static string InventionTitle(string id)
+        {
+            foreach (var pad in FindObjectsByType<RainbowMaterialRecipePad>())
+                if (pad.RecipeId == id && !string.IsNullOrWhiteSpace(pad.Title)) return pad.Title;
+            return "your invention";
         }
 
         private static Transform FindInventionFocus()

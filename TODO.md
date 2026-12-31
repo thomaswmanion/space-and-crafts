@@ -1,5 +1,9 @@
 # Current vision and acceptance
 
+**Iteration 3114:** Summit navigation converged in simulation and browser input reached the first vane. Craft placement now uses a compatible surface, portable crafting keeps the camera with Splat, and feedback shows the recipe name. WebGL and focused craft placement passed. Full summit completion remains unverified. Overall **551/12 = 45.92 (46 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3114-CraftFeedback.md).
+
+- [ ] Verify the corrected summit placement and all three vane readings through player input.
+
 **Iteration 3109:** Fixed direct approaches to off-trail deposits near spur junctions. Three steering simulations passed and WebGL built with zero errors or warnings. Browser play gathered Fiber and Petal and assembled Windcloth Lift, then the runner timed out returning to the hub. The runner now rejoins the nearest onward trail point. Overall **551/12 = 45.92 (46 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3109-OffTrailApproach.md).
 
 - [ ] Verify the corrected onward route and natural summit survey completion.

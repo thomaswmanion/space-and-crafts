@@ -111,6 +111,10 @@ async function main() {
   const canvas=()=>evaljs("(()=>{let r=document.querySelector('#unity-canvas').getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}})()");
   const canvasClick=async(x,y)=>{const r=await canvas();await click(Math.round(r.x+x*r.w),Math.round(r.y+y*r.h));};
   const trail=[], started=Date.now();
+  const mark=(stage,details={})=>{
+    const event={stage,seconds:Math.round((Date.now()-started)/1000),...details};
+    trail.push(event);console.log(JSON.stringify(event));
+  };
   const walk=async(target,radius=3,timeout=240000,steering=null)=>{
     const end=Date.now()+timeout; let last=null, check=Date.now(), detour=0, side=1;
     try {
@@ -133,7 +137,7 @@ async function main() {
         if(r>t)keys.push('d');else if(r < -t)keys.push('a');
         await steer(keys);await sleep(350);
       }
-      throw Error('Navigation timeout');
+      throw Error('Navigation timeout: '+JSON.stringify({goal:typeof target==='function'?target(await snapshot()):target}));
     } finally {await steer([]);}
   };
   let result={complete:false};
@@ -166,6 +170,12 @@ async function main() {
       await canvasClick(.13+.74*.125,1-(.10+.80*.125));await sleep(1200);
       state=await snapshot();
       if(!(state.crafted||[]).includes(recipe))throw Error('Lift assembly failed');
+      // Test pair immediately enters placement. Carry the assembled lift
+      // to the summit before placing it at the first vane.
+      if(state.isPlacing){await press('Escape');await sleep(800);}
+      state=await snapshot();
+      if(state.isPlacing || state.fieldTableOpen)throw Error('Could not leave assembly');
+
     }
     // Follow the painted regional trails, including their bends, then the
     // summit spur. These points mirror the published trail geometry.
@@ -195,11 +205,14 @@ async function main() {
       const [x,z]=waypoints[i], d=Math.hypot(x-state.position.x,z-state.position.z);
       if(d<nearest){nearest=d;join=i;}
     }
+    mark('trail-rejoin',{join,nearest});
     for(const [x,z] of waypoints.slice(join)) await walk({x,z},8,360000);
+    mark('summit-arrival');
     state=await snapshot();
     for(let index=0;index<3;index++){
       state=await snapshot();
       const station=s=>s.summitStations?.[index]?.position;
+      mark('vane-start',{index});
       await walk(station,.75);
       // Reopen the table and select the assembled result for placement.
       await press('b');await sleep(1200);
@@ -210,21 +223,26 @@ async function main() {
       await canvasClick(sx(3),sy(3));await sleep(400);
       await canvasClick(.13+.74*.72,1-(.10+.80*.125));await sleep(1200);
       state=await snapshot();
-      if(!state.isPlacing || state.selectedId!==recipe || !state.previewValid)throw Error('Lift preview invalid');
+      if(!state.isPlacing || state.selectedId!==recipe || !state.previewValid)
+        throw Error('Lift preview invalid: '+JSON.stringify({placing:state.isPlacing,id:state.selectedId,valid:state.previewValid}));
       const placement=state.previewPosition;
       await press('e');await sleep(1000);
-      await walk(placement,1.1,30000);
+      mark('lift-placed',{index,placement});
+      // Enter the launch trigger rather than stopping at its edge.
+      await walk(placement,.45,30000);
       for(let n=0;n<12;n++){
         state=await snapshot();if(state.summitRecentUse?.[index])break;
         await sleep(500);
       }
       if(!state.summitRecentUse?.[index])throw Error('Lift did not register at station '+index);
+      mark('lift-used',{index});
       await walk(station,2);
       for(let n=0;n<6;n++){
         await press('e');await sleep(700);state=await snapshot();
         if(state.summitMeasured?.[index])break;
       }
       if(!state.summitMeasured?.[index])throw Error('Vane interaction failed '+index);
+      mark('vane-recorded',{index});
       await shot('SummitVane'+index);
     }
     result={complete:state.summitSurveyProgress===3,progress:state.summitSurveyProgress};

@@ -39,6 +39,29 @@ namespace SpaceAndCrafts.Debugging
                 passed &= reached;
                 report += $" start ({start.x:F0},{start.z:F0}) reached={reached}, steps={steps}, best={best:F1}m;";
             }
+            // Continue from the gathered Petal to the first summit vane.
+            Vector3 onward = Ground(-486f, 38f);
+            Vector3 summit = Ground(-1058f, 207f);
+            int onwardSteps = 0;
+            float closest = float.PositiveInfinity;
+            for (; onwardSteps < 1500; onwardSteps++)
+            {
+                Vector3 delta = summit - onward;
+                delta.y = 0;
+                float distance = delta.magnitude;
+                closest = Mathf.Min(closest, distance);
+                if (distance <= 4f) break;
+                bool guided = RainbowTrailNavigator.TryGetSteeringPoint(onward, summit, out Vector3 next);
+                if (!guided) next = summit;
+                Vector3 step = next - onward;
+                step.y = 0;
+                if (step.sqrMagnitude < .0001f) break;
+                onward += Vector3.ClampMagnitude(step, 3f);
+                onward.y = RainbowExpanseTerrain.HeightAt(onward.x, onward.z);
+            }
+            bool onwardReached = new Vector2(onward.x - summit.x, onward.z - summit.z).magnitude <= 4f;
+            passed &= onwardReached;
+            report += $" Petal to summit reached={onwardReached}, steps={onwardSteps}, best={closest:F1}m;";
             done(passed, "Off-trail steering simulation:" + report + " No motor or collision simulation.");
             yield return null;
         }

@@ -130,6 +130,10 @@ namespace SpaceAndCrafts.Gameplay
             preview.name = "Portable craft placement preview";
             preview.GetComponent<Collider>().enabled = false;
             previewRenderer = preview.GetComponent<Renderer>();
+            // Primitive default materials can be unsupported in URP/WebGL.
+            // Share the game's compatible surface before applying the validity tint.
+            var previewSurface = SpaceAndCrafts.Rendering.RuntimeSurfaceMaterials.OpaqueTemplate;
+            if (previewSurface != null) previewRenderer.sharedMaterial = previewSurface;
             if (SelectedId == RainbowFieldPairInventions.JetId || SelectedId == RainbowFieldPairInventions.SlingId
                 || SelectedId == "rainbow_windcloth_lift") CreateDirectionGuide();
             UpdatePreview();
@@ -525,10 +529,10 @@ namespace SpaceAndCrafts.Gameplay
                 PlacementHint, hudBody);
             string rotate = input.ActiveBindingGroup == "Gamepad" ? "D-pad L/R" : "Z / X";
             GUI.Label(new Rect(box.x + 8, box.y + 70 * scale, width - 16, 38 * scale),
-                rotate + " rotate Â· " + interact + " place Â· " + cancel + " cancel", hudBody);
+                rotate + " rotate · " + interact + " place · " + cancel + " cancel", hudBody);
             string distance = input.ActiveBindingGroup == "Gamepad" ? "D-pad U/D" : "Scroll";
             GUI.Label(new Rect(box.x + 8, box.y + 103 * scale, width - 16, 28 * scale),
-                distance + " distance Â· " + placementDistance.ToString("F1") + " m", hudBody);
+                distance + " distance · " + placementDistance.ToString("F1") + " m", hudBody);
         }
 
         private void OnDestroy()
