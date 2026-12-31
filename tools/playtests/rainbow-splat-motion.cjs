@@ -123,7 +123,22 @@ async function main() {
   const samples = [];
   const capture = async (name, state) => {
     const s = state || await snapshot();
-    samples.push({name, position:s?.position, grounded:s?.grounded, verticalVelocity:s?.verticalVelocity, cameraYaw:s?.cameraYaw});
+    if (!s?.hasPlayer || !s.position || !['x','y','z'].every(k => Number.isFinite(s.position[k])))
+      throw Error('Invalid player telemetry at ' + name);
+    const view = s.cameraView?.playerViewport;
+    if (!view || !['x','y','z'].every(k => Number.isFinite(view[k]))
+        || view.z <= 0 || view.x < 0 || view.x > 1 || view.y < 0 || view.y > 1)
+      throw Error('Player outside camera viewport at ' + name + ': ' + JSON.stringify(view));
+    if (s.splatVisualName !== 'ART_MeshySplatVisual' || !(s.splatSkinnedCount > 0)
+        || !s.splatSurfaces?.length || s.splatSurfaces.some(m => !m.shaderSupported))
+      throw Error('Invalid Splat visual at ' + name + ': ' + JSON.stringify({
+        visual:s.splatVisualName, skinned:s.splatSkinnedCount, surfaces:s.splatSurfaces}));
+    // Collider samples cannot establish renderer visibility; retain them for review.
+    samples.push({name, position:s.position, grounded:s.grounded, verticalVelocity:s.verticalVelocity,
+      splatVisual:s.splatVisualName, skinned:s.splatSkinnedCount,
+      ...(name === 'Idle' ? {surfaces:s.splatSurfaces} : {}),
+      cameraYaw:s.cameraYaw, playerViewport:view, clearSamples:s.cameraView.clearSamples,
+      finalBlocker:s.cameraView.finalBlocker});
     await shot(name);
   };
   const waitFor = async (name, predicate, timeout = 20000) => {
@@ -141,7 +156,7 @@ async function main() {
     await steer(['w']);
     await capture('Run', await waitFor('run', s => Math.hypot(s.position.x-origin.x,s.position.z-origin.z) > .5));
     await key(' ',true); await sleep(250); await key(' ',false);
-    await capture('Jump', await waitFor('airborne', s => !s.grounded && s.position.y > origin.y + .2));
+    await capture('Jump', await waitFor('airborne', s => !s.grounded && s.verticalVelocity > 0 && s.position.y > origin.y + .2));
     await capture('Land', await waitFor('landing', s => s.grounded));
     const turnStart = (await snapshot()).position;
     await steer(['a']);

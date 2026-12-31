@@ -706,8 +706,8 @@ namespace SpaceAndCrafts.Player
             if (!_isOdysseyRig || _odysseyBody == null) return;
 
             var groundedTravel = motor.IsGrounded && !motor.IsSkidding;
-            var forward = Mathf.Clamp(_smoothedLocalTravel.z / 7.75f, -1f, 1f);
-            var lateral = Mathf.Clamp(_smoothedLocalTravel.x / 7.75f, -1f, 1f);
+            var forward = Mathf.Clamp(_smoothedLocalTravel.z / Mathf.Max(0.01f, fullRunSpeed), -1f, 1f);
+            var lateral = Mathf.Clamp(_smoothedLocalTravel.x / Mathf.Max(0.01f, fullRunSpeed), -1f, 1f);
             var response = 1f - Mathf.Exp(-10f * Time.deltaTime);
             _travelPitch = Mathf.Lerp(_travelPitch, groundedTravel ? 4f * forward : 0f, response);
             _travelRoll = Mathf.Lerp(_travelRoll, groundedTravel ? -5f * lateral : 0f, response);
@@ -715,9 +715,16 @@ namespace SpaceAndCrafts.Player
             // produce a false start or stop. Convert only the result to local space.
             var dt = Time.deltaTime;
             var velocity = motor.isActiveAndEnabled ? motor.LastAppliedPlanarVelocity : Vector3.zero;
+            // Filter the velocity sample before differentiating. Controller contact
+            // corrections otherwise saturate the acceleration overlay on rough
+            // ground and make the silhouette twitch at low speeds.
+            var filteredVelocity = _hasPlanarVelocity
+                ? Vector3.Lerp(_previousPlanarVelocity, velocity, 1f - Mathf.Exp(-20f * dt))
+                : velocity;
             var acceleration = _hasPlanarVelocity && dt > 0.0001f
-                ? (velocity - _previousPlanarVelocity) / dt : Vector3.zero;
-            _previousPlanarVelocity = velocity;
+                ? (filteredVelocity - _previousPlanarVelocity) / dt : Vector3.zero;
+            if (acceleration.sqrMagnitude < 1.8f * 1.8f) acceleration = Vector3.zero;
+            _previousPlanarVelocity = filteredVelocity;
             _hasPlanarVelocity = true;
             var localAcceleration = motor.transform.InverseTransformDirection(acceleration);
             var locomotion = animator != null && animator.runtimeAnimatorController != null
@@ -748,7 +755,7 @@ namespace SpaceAndCrafts.Player
             // authored run cycle in charge of the straight-ahead stride.
             // The overlay is restored before the next animation evaluation.
             var balanceTarget = groundedTravel && Time.time >= _hitReactionUntil
-                ? Mathf.Clamp01(_smoothedLocalTravel.magnitude / 7.75f) : 0f;
+                ? Mathf.Clamp01(_smoothedLocalTravel.magnitude / Mathf.Max(0.01f, fullRunSpeed)) : 0f;
             _turnBalanceWeight = Mathf.MoveTowards(_turnBalanceWeight, balanceTarget, 8f * dt);
             if (Time.time >= _hitReactionUntil && _turnBalanceWeight > 0.001f)
             {

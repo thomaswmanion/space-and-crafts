@@ -1,3 +1,5 @@
+**Iteration 3120:** Splat's cosmetic acceleration now filters contact jitter; material fallback preserves texture coordinates. WebGL motion and active visual checks passed. Overall **553/12 = 46.08 (46 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3120-SplatPolish.md).
+
 # Current vision and acceptance
 
 **Iteration 3118:** The HUD now shows Summit Survey progress and craft instructions near the vanes, then restores the story objective on exit or completion. Staged HUD and WebGL checks passed. Overall **553/12 = 46.08 (46 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3118-SummitCoach.md).

@@ -23,10 +23,19 @@ namespace SpaceAndCrafts.Debugging
             public Vector3 position;
             public Vector3 steeringPosition;
         }
+        [Serializable] private class SplatSurface
+        {
+            public string renderer, material, shader, texture;
+            public bool shaderSupported;
+            public Color color;
+        }
         [Serializable] private class Snapshot
         {
             public string scene;
             public bool hasPlayer;
+            public string splatVisualName;
+            public int splatSkinnedCount;
+            public List<SplatSurface> splatSurfaces = new();
             public Vector3 position;
             public float cameraYaw;
             public string[] collected;
@@ -156,6 +165,58 @@ namespace SpaceAndCrafts.Debugging
         }
 
         private float nextSample;
+        private float nextSurfaceSample;
+        private readonly List<SplatSurface> surfaceSamples = new();
+        private readonly MaterialPropertyBlock surfaceBlock = new();
+        private string visualName = "";
+        private int skinnedCount;
+
+        private void ReadSplatSurfaces(SplatMotor motor, Snapshot data)
+        {
+            if (Time.unscaledTime >= nextSurfaceSample)
+            {
+                nextSurfaceSample = Time.unscaledTime + 2f;
+                surfaceSamples.Clear();
+                visualName = "";
+                skinnedCount = 0;
+                var visual = motor != null ? motor.transform.Find("ART_MeshySplatVisual") : null;
+                if (visual != null && visual.gameObject.activeInHierarchy)
+                {
+                    visualName = visual.name;
+                    foreach (var renderer in visual.GetComponentsInChildren<Renderer>())
+                    {
+                        if (!renderer.enabled || renderer.forceRenderingOff) continue;
+                        if (renderer is SkinnedMeshRenderer) skinnedCount++;
+                        var materials = renderer.sharedMaterials;
+                        for (int i = 0; i < materials.Length && surfaceSamples.Count < 32; i++)
+                        {
+                            var material = materials[i];
+                            if (material == null) continue;
+                            surfaceBlock.Clear();
+                            renderer.GetPropertyBlock(surfaceBlock, i);
+                            if (surfaceBlock.isEmpty) renderer.GetPropertyBlock(surfaceBlock);
+                            int baseColor = Shader.PropertyToID("_BaseColor");
+                            int color = Shader.PropertyToID("_Color");
+                            Color tint = surfaceBlock.HasColor(baseColor) ? surfaceBlock.GetColor(baseColor)
+                                : surfaceBlock.HasColor(color) ? surfaceBlock.GetColor(color)
+                                : material.HasProperty(baseColor) ? material.GetColor(baseColor)
+                                : material.HasProperty(color) ? material.GetColor(color) : Color.white;
+                            Texture texture = material.HasProperty("_BaseMap") ? material.GetTexture("_BaseMap") : null;
+                            if (texture == null && material.HasProperty("_MainTex")) texture = material.GetTexture("_MainTex");
+                            surfaceSamples.Add(new SplatSurface {
+                                renderer = renderer.name, material = material.name,
+                                shader = material.shader != null ? material.shader.name : "",
+                                shaderSupported = material.shader != null && material.shader.isSupported,
+                                texture = texture != null ? texture.name : "", color = tint
+                            });
+                        }
+                    }
+                }
+            }
+            data.splatVisualName = visualName;
+            data.splatSkinnedCount = skinnedCount;
+            data.splatSurfaces = surfaceSamples;
+        }
         private void Update()
         {
             if (Time.unscaledTime < nextSample) return;
@@ -178,6 +239,7 @@ namespace SpaceAndCrafts.Debugging
                 collected = session != null ? Copy(session.AcquiredCollectibleIds) : Array.Empty<string>(),
                 crafted = session != null ? Copy(session.CompletedInventionIds) : Array.Empty<string>()
             };
+            ReadSplatSurfaces(motor, data);
             data.cameraView = ReadCameraView(camera, motor);
             var tracker = FindAnyObjectByType<SpaceAndCrafts.UI.ArrivalJournalTracker>();
             data.journalTrackedId = tracker != null ? tracker.TrackedIdForDiagnostics : "";

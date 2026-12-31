@@ -164,8 +164,22 @@ namespace SpaceAndCrafts.Art
                                 fallback.SetColor("_BaseColor", material.GetColor("_BaseColor"));
                             else if (material.HasProperty("_Color") && fallback.HasProperty("_BaseColor"))
                                 fallback.SetColor("_BaseColor", material.GetColor("_Color"));
-                            if (material.HasProperty("_BaseMap") && fallback.HasProperty("_BaseMap"))
-                                fallback.SetTexture("_BaseMap", material.GetTexture("_BaseMap"));
+                            if (fallback.HasProperty("_BaseMap"))
+                            {
+                                string mapProperty = "_BaseMap";
+                                var map = material.HasProperty(mapProperty) ? material.GetTexture(mapProperty) : null;
+                                if (map == null && material.HasProperty("_MainTex"))
+                                {
+                                    mapProperty = "_MainTex";
+                                    map = material.GetTexture(mapProperty);
+                                }
+                                if (map != null)
+                                {
+                                    fallback.SetTexture("_BaseMap", map);
+                                    fallback.SetTextureScale("_BaseMap", material.GetTextureScale(mapProperty));
+                                    fallback.SetTextureOffset("_BaseMap", material.GetTextureOffset(mapProperty));
+                                }
+                            }
                             _fallbackBySource[material] = fallback;
                             _fallbackMaterials.Add(fallback);
                         }
