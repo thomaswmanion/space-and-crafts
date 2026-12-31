@@ -188,6 +188,7 @@ namespace SpaceAndCrafts.Gameplay
             if((p-new Vector2(-520,20)).sqrMagnitude < 55f*55f) return true;
             if((p-new Vector2(-685,235)).sqrMagnitude < (24f+margin)*(24f+margin)) return true;
             if((p-new Vector2(-930,50)).sqrMagnitude < 36f*36f) return true;
+            if((p-RainbowCounterweightCrossing.Site).sqrMagnitude < (24f+margin)*(24f+margin)) return true;
             if((p-new Vector2(-325,105)).sqrMagnitude < 22f*22f
                 || (p-new Vector2(-735,280)).sqrMagnitude < 22f*22f
                 || (p-new Vector2(-275,205)).sqrMagnitude < 18f*18f

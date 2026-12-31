@@ -219,6 +219,14 @@ namespace SpaceAndCrafts.EditorTools
                 SessionState.SetInt("SpaceAndCrafts.CastleCraftChoice", choice);
         }
 
+        [MenuItem("Space & Crafts/Run Counterweight Crossing (Isolated Save)")]
+        public static void RunCounterweightCrossing()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.RainbowCounterweight", true);
+        }
+
         [MenuItem("Space & Crafts/Run Sail Cart Lab (Isolated Save)")]
         public static void RunSailCartLab()
         {

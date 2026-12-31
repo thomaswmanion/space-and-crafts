@@ -24,6 +24,7 @@ namespace SpaceAndCrafts.UI
             if (id == RainbowPrismSurveyDial.RewardId) return FindAnyObjectByType<RainbowPrismSurveyDial>()?.IsComplete ?? false;
             if (id == RainbowSpectrumTerrace.RewardId) return FindAnyObjectByType<RainbowSpectrumTerrace>()?.IsComplete ?? false;
             if (id == RainbowLostCourier.RewardId) return FindAnyObjectByType<RainbowLostCourier>()?.IsComplete ?? false;
+            if (id == RainbowCounterweightCrossing.RewardId) return FindAnyObjectByType<RainbowCounterweightCrossing>()?.IsComplete ?? false;
             if (id == RainbowSailLab.RewardId) return FindAnyObjectByType<RainbowSailLab>()?.IsComplete ?? false;
             if (id == RainbowSummitWindSurvey.RewardId) return FindAnyObjectByType<RainbowSummitWindSurvey>()?.IsComplete ?? false;
             return SecretWonderRegistry.Ensure().HasClaimed(id);
@@ -65,6 +66,7 @@ namespace SpaceAndCrafts.UI
         {
             if (id == RainbowSpectrumTerrace.RewardId) return FindAnyObjectByType<RainbowSpectrumTerrace>()?.transform;
             if (id == RainbowLostCourier.RewardId) return FindAnyObjectByType<RainbowLostCourier>()?.TargetTransform;
+            if (id == RainbowCounterweightCrossing.RewardId) return FindAnyObjectByType<RainbowCounterweightCrossing>()?.TargetTransform;
             if (id == RainbowSailLab.RewardId) return FindAnyObjectByType<RainbowSailLab>()?.TargetTransform;
             if (id == RainbowSummitWindSurvey.RewardId) return FindAnyObjectByType<RainbowSummitWindSurvey>()?.TargetTransform;
             if (id == MeadowFoldTrail.RewardId)

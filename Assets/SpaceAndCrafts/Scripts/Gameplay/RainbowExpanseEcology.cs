@@ -101,6 +101,7 @@ namespace SpaceAndCrafts.Gameplay
 
         private bool NearRouteOrSite(Vector2 p)
         {
+            if ((p-RainbowCounterweightCrossing.Site).sqrMagnitude < 24f*24f) return true;
             if ((p-new Vector2(-520f,20f)).sqrMagnitude < 48f*48f
                 || (p-new Vector2(-325f,105f)).sqrMagnitude < 24f*24f
                 || (p-new Vector2(-735f,280f)).sqrMagnitude < 24f*24f) return true;

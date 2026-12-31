@@ -119,6 +119,7 @@ namespace SpaceAndCrafts.Gameplay
                 batch.Emit(transform, material, meshes, "Trail " + i);
             }
             BuildSailTrail();
+            BuildCounterweightTrail();
             // Paired arrows at each junction point along every connected trail.
             // Keep the markings on the ground so intersections stay walkable.
             for (int hub = 0; hub < Hubs.Length; hub++)
@@ -212,6 +213,36 @@ namespace SpaceAndCrafts.Gameplay
                 batch.Box(post + Vector3.up * 1.23f, new Vector3(.25f,.12f,.25f), gold);
             }
             batch.Emit(transform, material, meshes, "Sail Cart Lab trail");
+        }
+
+        private void BuildCounterweightTrail()
+        {
+            var end = RainbowCounterweightCrossing.Site + Vector2.down * 3f;
+            var start = end;
+            float best = float.PositiveInfinity;
+            for (int link = 0; link < TrailCount; link++)
+            for (int i = 0; i <= 128; i++)
+            {
+                var p = TrailPoint(link, i / 128f);
+                float distance = (p - end).sqrMagnitude;
+                if (distance >= best) continue;
+                best = distance; start = p;
+            }
+            var direction = (end - start).normalized;
+            var forward = new Vector3(direction.x, 0f, direction.y);
+            var side = Vector3.Cross(Vector3.up, forward);
+            var teal = new Color(.22f,.75f,.65f);
+            var gold = new Color(.96f,.65f,.22f);
+            var batch = new Geometry();
+            int steps = Mathf.Max(2, Mathf.CeilToInt(Vector2.Distance(start, end) / 3f));
+            for (int i = 0; i <= steps; i++)
+            {
+                if (!Ground(Vector2.Lerp(start, end, i / (float)steps), out var p)) continue;
+                p += Vector3.up * .1f;
+                batch.Ribbon(p - forward*.45f - side*.35f, p + forward*.2f, .14f, teal);
+                batch.Ribbon(p + forward*.2f, p - forward*.45f + side*.35f, .14f, gold);
+            }
+            batch.Emit(transform, material, meshes, "Counterweight Crossing trail");
         }
 
         private void LateUpdate()

@@ -27,6 +27,7 @@ namespace SpaceAndCrafts.Gameplay
         private bool Clear(Vector2 p, float radius, Vector2[] centers)
         {
             if (RainbowExpanseWayfinding.NearSailTrail(p, radius + 3f)) return false;
+            if ((p-RainbowCounterweightCrossing.Site).sqrMagnitude < (radius+24f)*(radius+24f)) return false;
             if (p.x < RainbowExpanseTerrain.MinX + radius || p.x > RainbowExpanseTerrain.MaxX - radius
                 || p.y < RainbowExpanseTerrain.MinZ + radius || p.y > RainbowExpanseTerrain.MaxZ - radius) return false;
             // Keep the sail track and its ground approach clear of mineral shelves.

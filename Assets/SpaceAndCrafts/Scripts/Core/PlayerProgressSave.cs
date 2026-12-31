@@ -622,6 +622,25 @@ namespace SpaceAndCrafts.Core
             Save();
         }
 
+        // Reversible mechanisms can return to an earlier configuration.
+        public static void SetFieldQuestStage(string id, int stage)
+        {
+            if (string.IsNullOrWhiteSpace(id)) return;
+            stage = Mathf.Clamp(stage, 0, 7);
+            var entries = Current.fieldQuestProgress;
+            foreach (var entry in entries)
+            {
+                if (entry == null || entry.id != id) continue;
+                if (entry.stage == stage) return;
+                entry.stage = stage;
+                Save();
+                return;
+            }
+            if (stage == 0) return;
+            entries.Add(new FieldQuestProgress { id = id, stage = stage });
+            Save();
+        }
+
         public static void RecordInventionUse(string sceneId, string inventionId)
         {
             var key = ScopedProgressKey(sceneId, inventionId);

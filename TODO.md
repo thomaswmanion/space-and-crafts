@@ -1,3 +1,7 @@
+**Iteration 3140:** Counterweight Crossing adds reversible Fiber and Iron loading, lever balance and a walkable hinged deck with a finish trigger. Isolated checks and WebGL journal tracking passed. Overall **558/12 = 46.50 (47 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3140-Counterweight.md).
+
+- [ ] Verify physical Counterweight Crossing traversal, trigger and visual readability in WebGL.
+
 **Iteration 3138:** Keyboard play reached the Sail Lab and completed all three wind trials. The cart moves live and close labels are limited. World design **85/100**, crafting **86/100**. Overall **558/12 = 46.50 (47 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3138-SailWalk.md).
 
 - [ ] Review Sail Lab controller feel, saved browser reload and reference-hardware frame time.

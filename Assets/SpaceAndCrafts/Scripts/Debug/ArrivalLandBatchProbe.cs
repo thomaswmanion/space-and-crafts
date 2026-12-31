@@ -379,6 +379,14 @@ namespace SpaceAndCrafts.Debugging
                 Finish(selector && live && near, a + " " + b + " " + c);
                 yield break;
             }
+            if (UnityEditor.SessionState.GetBool("SpaceAndCrafts.RainbowCounterweight", false))
+            {
+                UnityEditor.SessionState.EraseBool("SpaceAndCrafts.RainbowCounterweight");
+                bool passed = false; string report = null;
+                yield return RainbowCounterweightProbe.Run((ok, msg) => { passed = ok; report = msg; });
+                Finish(passed, report ?? "Counterweight crossing did not finish.");
+                yield break;
+            }
             if (UnityEditor.SessionState.GetBool("SpaceAndCrafts.RainbowSailLab", false))
             {
                 UnityEditor.SessionState.EraseBool("SpaceAndCrafts.RainbowSailLab");
