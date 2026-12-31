@@ -30,6 +30,32 @@ namespace SpaceAndCrafts.Gameplay
         private readonly List<Transform> labels = new();
         private readonly List<Vector3> signCenters = new();
         private Camera viewCamera;
+        private static Vector2 sailStart, sailEnd;
+        private static bool hasSailTrail;
+
+        public static Vector2 SailTrailPoint(float t)
+        {
+            var d = (sailEnd - sailStart).normalized;
+            var bend = (sailStart + sailEnd) * .5f + new Vector2(-d.y, d.x) * 4f;
+            return Vector2.Lerp(Vector2.Lerp(sailStart, bend, t), Vector2.Lerp(bend, sailEnd, t), t);
+        }
+
+        public static bool NearSailTrail(Vector2 point, float radius)
+        {
+            if (!hasSailTrail) return false;
+            var a = sailStart;
+            for (int i = 1; i <= 12; i++)
+            {
+                var b = SailTrailPoint(i / 12f);
+                var d = b - a;
+                float t = Mathf.Clamp01(Vector2.Dot(point - a, d) / Mathf.Max(.001f, d.sqrMagnitude));
+                if ((point - a - d * t).sqrMagnitude < radius * radius) return true;
+                a = b;
+            }
+            return false;
+        }
+
+        public static bool HasSailTrail => hasSailTrail;
 
         public static RainbowExpanseWayfinding Create(Transform parent)
         {
@@ -45,6 +71,7 @@ namespace SpaceAndCrafts.Gameplay
 
         private void Build()
         {
+            hasSailTrail = false;
             var shader = Resources.Load<Shader>("Rendering/RainbowExpanseGround");
             if (shader == null) return;
             material = new Material(shader) { name = "Outer land trail paint" };
@@ -91,6 +118,7 @@ namespace SpaceAndCrafts.Gameplay
                 }
                 batch.Emit(transform, material, meshes, "Trail " + i);
             }
+            BuildSailTrail();
             // Paired arrows at each junction point along every connected trail.
             // Keep the markings on the ground so intersections stay walkable.
             for (int hub = 0; hub < Hubs.Length; hub++)
@@ -139,6 +167,51 @@ namespace SpaceAndCrafts.Gameplay
                 labels.Add(label.transform);
                 signCenters.Add(p + Vector3.up*1.57f);
             }
+        }
+
+        private void BuildSailTrail()
+        {
+            var lab = FindAnyObjectByType<RainbowSailLab>();
+            if (lab == null || lab.TargetTransform == null) return;
+            var end = lab.TargetTransform.position;
+            sailEnd = new Vector2(end.x, end.z);
+            float best = float.PositiveInfinity;
+            for (int link = 0; link < TrailCount; link++)
+            for (int i = 0; i <= 128; i++)
+            {
+                var p = TrailPoint(link, i / 128f);
+                float distance = (p - sailEnd).sqrMagnitude;
+                if (distance >= best) continue;
+                best = distance;
+                sailStart = p;
+            }
+            if (float.IsInfinity(best) || best < 1f) return;
+            hasSailTrail = true;
+            int steps = Mathf.Max(2, Mathf.CeilToInt(Vector2.Distance(sailStart, sailEnd) / 5f));
+            var batch = new Geometry();
+            var teal = new Color(.22f,.75f,.65f);
+            var gold = new Color(.96f,.65f,.22f);
+            var wood = new Color(.43f,.25f,.13f);
+            for (int i = 0; i <= steps; i++)
+            {
+                float t = i / (float)steps;
+                var p = SailTrailPoint(t);
+                var d = (SailTrailPoint(Mathf.Min(1f, t + .01f))
+                    - SailTrailPoint(Mathf.Max(0f, t - .01f))).normalized;
+                var forward = new Vector3(d.x, 0f, d.y);
+                var side = Vector3.Cross(Vector3.up, forward);
+                if (!Ground(p, out var hit)) continue;
+                hit += Vector3.up * .10f;
+                batch.Ribbon(hit - forward * .42f - side * .32f, hit + forward * .20f, .13f, teal);
+                batch.Ribbon(hit + forward * .20f, hit - forward * .42f + side * .32f, .13f, gold);
+                if (i % 3 != 0) continue;
+                var post = hit + side * 1.8f;
+                if (!Ground(new Vector2(post.x, post.z), out post)) continue;
+                batch.Box(post + Vector3.up * .55f, new Vector3(.13f,1.1f,.13f), wood);
+                batch.Box(post + Vector3.up * 1.08f, new Vector3(.56f,.22f,.22f), teal);
+                batch.Box(post + Vector3.up * 1.23f, new Vector3(.25f,.12f,.25f), gold);
+            }
+            batch.Emit(transform, material, meshes, "Sail Cart Lab trail");
         }
 
         private void LateUpdate()
@@ -221,6 +294,7 @@ namespace SpaceAndCrafts.Gameplay
         }
         private void OnDestroy()
         {
+            hasSailTrail = false;
             foreach(var mesh in meshes) if(mesh!=null) Destroy(mesh);
             if(material!=null) Destroy(material);
         }

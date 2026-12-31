@@ -9,7 +9,7 @@ namespace SpaceAndCrafts.Debugging
     /// <summary>Captures staged views for visual review during the isolated land batch.</summary>
     public static class RainbowExpanseVisualReview
     {
-        public static void Capture()
+        public static void Capture(bool regional = false)
         {
             var source = Camera.main;
             if (source == null) return;
@@ -37,8 +37,17 @@ namespace SpaceAndCrafts.Debugging
                 texture.Create();
                 camera.targetTexture = texture;
                 camera.aspect = 16f / 9f;
-                Shot(GroundOffset(-54f, 23f, 8f), GroundOffset(-110f, 48f, 2f), "Landing");
-                Shot(GroundOffset(-396f, -202f, 8f), GroundOffset(-450f, -170f, 2f), "Paperwind");
+                if (regional)
+                {
+                    RegionShot(3, "Prism");
+                    RegionShot(4, "Lantern");
+                    RegionShot(5, "Loom");
+                }
+                else
+                {
+                    Shot(GroundOffset(-54f, 23f, 8f), GroundOffset(-110f, 48f, 2f), "Landing");
+                    Shot(GroundOffset(-396f, -202f, 8f), GroundOffset(-450f, -170f, 2f), "Paperwind");
+                }
             }
             catch (Exception ex) { Debug.LogWarning("[RainbowReview] " + ex.Message); }
             finally
@@ -52,6 +61,11 @@ namespace SpaceAndCrafts.Debugging
             }
             Vector3 GroundOffset(float x, float z, float height)
                 => new Vector3(x, SpaceAndCrafts.Gameplay.RainbowExpanseTerrain.HeightAt(x,z) + height, z);
+            void RegionShot(int region, string name)
+            {
+                var center = SpaceAndCrafts.Gameplay.RainbowExpanseLandmarks.RegionCenter(region);
+                Shot(GroundOffset(center.x + 36f, center.z - 22f, 12f), center + Vector3.up * 4f, name);
+            }
             void Shot(Vector3 position, Vector3 target, string name)
             {
                 camera.transform.SetPositionAndRotation(position, Quaternion.LookRotation(target-position));

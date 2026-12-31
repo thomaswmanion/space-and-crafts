@@ -68,6 +68,13 @@ Shader "SpaceAndCrafts/RainbowExpanseGround"
                     // Broad, gently curved brush bands give open land a readable
                     // scale from the camera. Fade fine strokes at distance.
                     float bend = Noise(p*.028 + float2(17,5));
+                    // Broad meadow washes remain legible across valleys. Reuse
+                    // the low-frequency bend to avoid extra noise samples.
+                    float meadow = smoothstep(.25,.75,bend);
+                    float slope = 1.0 - saturate(n.y);
+                    pigment *= lerp(half3(.81,.93,1.02), half3(1.13,1.05,.86), meadow);
+                    pigment = lerp(pigment, pigment*half3(1.14,.94,.79),
+                        smoothstep(.10,.42,slope)*.65);
                     float band = Noise(float2(p.x*.065 + p.y*.018, p.y*.032 + bend*2.0));
                     float bandFade = 1.0-smoothstep(8.0,24.0,footprint);
                     pigment *= 1.0 + (band-.5)*.18*bandFade;

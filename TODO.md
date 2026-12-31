@@ -1,3 +1,7 @@
+**Iteration 3134:** Regional meadow pigments, folded understory and craft landmarks improved. A marked trail leads to the Sail Cart Lab ramp. Isolated checks and WebGL journal smoke passed. Visual direction **43/100**. Overall **556/12 = 46.33 (46 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3134-OpenLandArt.md).
+
+- [ ] Verify natural traversal of the Sail Lab spur and regional WebGL appearance and frame time.
+
 **Iteration 3132:** Sail Cart Lab adds repeatable wind-angle trials, a grounded track and saved results. Isolated trials and WebGL journal tracking passed. Crafting **85/100**. Overall **555/12 = 46.25 (46 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3132-SailLab.md).
 
 - [ ] Walk to the Sail Cart Lab and test its ramp and controls in natural play.

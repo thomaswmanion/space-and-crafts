@@ -190,6 +190,15 @@ namespace SpaceAndCrafts.Gameplay
                 Beam(p,p+Vector3.up*h*.46f,.10f,Honey);
             }
             Add(roof,new Vector3(0,5.5f,0),new Vector3(2.7f,10.5f,2.7f),Coral);
+            // Folded prism ribs catch the light at the silhouette.
+            for(int i=0;i<7;i++)
+            {
+                float a=i*Mathf.PI*2/7;
+                float h=4.8f+(i%3)*2.1f;
+                Beam(Radial(a,2.8f,.8f),Radial(a,2.8f,h*.72f),.14f,Linen);
+                Disk(Radial(a,2.8f,.88f),.27f,.20f,Honey);
+            }
+            Band(1.12f,3.35f,.20f,Honey);
         }
         private void Lantern()
         {
@@ -208,6 +217,16 @@ namespace SpaceAndCrafts.Gameplay
                 Add(sphere,new Vector3(x,y,0),new Vector3(1.05f,1.65f,1.05f),Linen);
                 Disk(new Vector3(x,y+.75f,0),.36f,.17f,Coral);
                 Disk(new Vector3(x,y-.75f,0),.32f,.15f,Honey);
+                // Brass lantern cages and colored finials frame the paper lamps.
+                for(int k=0;k<4;k++)
+                {
+                    float a=k*Mathf.PI*.5f;
+                    float dx=Mathf.Cos(a)*.50f, dz=Mathf.Sin(a)*.50f;
+                    Beam(new Vector3(x+dx*.55f,y-.72f,dz*.55f),
+                         new Vector3(x+dx,y+.65f,dz),.065f,Honey);
+                }
+                Add(roof,new Vector3(x,y+.92f,0),new Vector3(.72f,.36f,.72f),Coral);
+                Add(sphere,new Vector3(x,y-.99f,0),Vector3.one*.23f,Honey);
             }
         }
         private void Loom(float worldScale)
@@ -230,6 +249,15 @@ namespace SpaceAndCrafts.Gameplay
             Beam(new Vector3(-2.8f,5.7f,.18f),new Vector3(2.8f,5.7f,.18f),.26f,Walnut);
             Add(cylinder,new Vector3(0,10.4f,.25f),new Vector3(.38f,.4f,.38f),
                 Walnut,Quaternion.Euler(90,0,0));
+            // A woven lower border and shuttle distinguish the loom from a gate.
+            for(int i=0;i<12;i++)
+            {
+                float x=-2.6f+i*5.2f/12f;
+                Beam(new Vector3(x,2.15f,.22f),new Vector3(x+.42f,3.05f,.22f),.10f,i%2==0 ? Coral : Thread);
+                Beam(new Vector3(x+.42f,2.15f,.24f),new Vector3(x,3.05f,.24f),.10f,Linen);
+            }
+            Add(sphere,new Vector3(0,5.7f,.45f),new Vector3(2.3f,.40f,.5f),Honey);
+            Add(cube,new Vector3(0,5.7f,.68f),new Vector3(1.1f,.18f,.20f),Thread);
             Wheel(new Vector3(0,10.4f,.6f),worldScale,2.15f);
         }
         private void Wheel(Vector3 p,float worldScale,float radius)

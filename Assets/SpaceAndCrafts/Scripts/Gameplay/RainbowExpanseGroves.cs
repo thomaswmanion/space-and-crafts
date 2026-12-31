@@ -78,6 +78,40 @@ namespace SpaceAndCrafts.Gameplay
                         }
                     }
                 }
+                // Independent seed keeps established trees and rocks in place.
+                var understory = new ShapeBatch();
+                var plantRng = new System.Random(21791 + cx*3253 + cz*7919);
+                for(int patch=0;patch<9;patch++)
+                {
+                    float x=RainbowExpanseTerrain.MinX+cx*100f+Rand(plantRng)*100f;
+                    float z=RainbowExpanseTerrain.MinZ+cz*100f+Rand(plantRng)*100f;
+                    float density=Mathf.PerlinNoise(x*.018f+7f,z*.018f+23f);
+                    if(Rand(plantRng)>Mathf.Lerp(.22f,.88f,density)) continue;
+                    int region=Region(new Vector2(x,z));
+                    float spin=Rand(plantRng)*Mathf.PI*2f;
+                    var along=new Vector2(Mathf.Cos(spin),Mathf.Sin(spin));
+                    int count=4+plantRng.Next(4);
+                    for(int j=0;j<count;j++)
+                    {
+                        var at=new Vector2(x,z)+along*(j-(count-1)*.5f)*1.05f
+                            +new Vector2(Rand(plantRng)-.5f,Rand(plantRng)-.5f)*1.5f;
+                        if(Reserved(at,5f) || !Gentle(at)) continue;
+                        var p=new Vector3(at.x,RainbowExpanseTerrain.HeightAt(at.x,at.y)-.10f,at.y);
+                        PaperTuft(understory,p,.42f+Rand(plantRng)*.50f,Canopy[region],plantRng,
+                            j==0 || Rand(plantRng)<.26f,region);
+                    }
+                }
+                if(understory.Count>0)
+                {
+                    var plants=new GameObject("Paper meadow " + cx + "," + cz);
+                    plants.transform.SetParent(transform,false);
+                    var foliage=understory.Make("Folded meadow leaves");
+                    owned.Add(foliage);
+                    plants.AddComponent<MeshFilter>().sharedMesh=foliage;
+                    var plantRenderer=plants.AddComponent<MeshRenderer>();
+                    plantRenderer.sharedMaterial=surface;
+                    plantRenderer.shadowCastingMode=ShadowCastingMode.Off;
+                }
                 if(batch.Count==0) continue;
                 var go=new GameObject("Grove " + cx + "," + cz);
                 go.transform.SetParent(transform,false);
@@ -97,6 +131,39 @@ namespace SpaceAndCrafts.Gameplay
         }
 
         private static float Rand(System.Random rng) => (float)rng.NextDouble();
+        private static void PaperTuft(ShapeBatch b,Vector3 p,float h,Color leaf,System.Random rng,bool flower,int region)
+        {
+            float spin=Rand(rng)*Mathf.PI*2f;
+            for(int k=0;k<5;k++)
+            {
+                float a=spin+k*Mathf.PI*2f/5f;
+                var dir=new Vector3(Mathf.Cos(a),0,Mathf.Sin(a));
+                var side=new Vector3(-dir.z,0,dir.x)*h*.13f;
+                var mid=p+dir*h*.30f+Vector3.up*h*.48f;
+                var tip=p+dir*h*(.45f+Rand(rng)*.30f)+Vector3.up*h*(.75f+Rand(rng)*.25f);
+                var ridge=mid+Vector3.up*h*.09f;
+                b.Sheet(p,mid-side,ridge,leaf);
+                b.Sheet(p,ridge,mid+side,leaf);
+                b.Sheet(mid-side,tip,ridge,leaf);
+                b.Sheet(ridge,tip,mid+side,leaf);
+            }
+            if(!flower) return;
+            var top=p+Vector3.up*h*1.28f;
+            b.Tube(p,top,h*.025f,h*.018f,3,leaf,Strata);
+            Color petal=region%3==0 ? new Color(.90f,.45f,.29f)
+                : region%3==1 ? new Color(.72f,.47f,.80f) : new Color(.89f,.68f,.31f);
+            for(int k=0;k<4;k++)
+            {
+                float a=spin+k*Mathf.PI*.5f;
+                var d=new Vector3(Mathf.Cos(a),0,Mathf.Sin(a))*h*.24f;
+                var side=new Vector3(-d.z,0,d.x)*.45f;
+                var mid=top+d*.55f+Vector3.up*h*.05f;
+                var tip=top+d+Vector3.up*h*.13f;
+                b.Sheet(top,mid-side,tip,petal);
+                b.Sheet(top,tip,mid+side,petal);
+            }
+            b.Seed(top,h*.07f,new Color(.96f,.73f,.30f));
+        }
         private int Region(Vector2 p)
         {
             int best=0;
@@ -117,7 +184,9 @@ namespace SpaceAndCrafts.Gameplay
         }
         private bool Reserved(Vector2 p,float margin)
         {
+            if (RainbowExpanseWayfinding.NearSailTrail(p, margin + 2f)) return true;
             if((p-new Vector2(-520,20)).sqrMagnitude < 55f*55f) return true;
+            if((p-new Vector2(-685,235)).sqrMagnitude < (24f+margin)*(24f+margin)) return true;
             if((p-new Vector2(-930,50)).sqrMagnitude < 36f*36f) return true;
             if((p-new Vector2(-325,105)).sqrMagnitude < 22f*22f
                 || (p-new Vector2(-735,280)).sqrMagnitude < 22f*22f

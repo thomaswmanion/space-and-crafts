@@ -18,8 +18,8 @@ namespace SpaceAndCrafts.Gameplay
             + ((trials & 4) != 0 ? 1 : 0);
         public string Instruction => IsComplete ? "Compare sail angles again at the cart"
             : $"Test 0°, 45° and 90° · {TrialCount}/3 · aim for 6–8m";
-        public Transform TargetTransform => angleControl != null ? angleControl : transform;
-        private Transform angleControl;
+        public Transform TargetTransform => approach != null ? approach : transform;
+        private Transform approach;
         private RainbowSailLabVisual visual;
         private int trials, launchAngle;
         private float elapsed, speed;
@@ -75,8 +75,11 @@ namespace SpaceAndCrafts.Gameplay
             IsComplete |= trials == 7;
             for (int i = 0; i < 3; i++)
                 if ((trials & (1 << i)) != 0) BestDistance = Mathf.Max(BestDistance, FinalDistance(i * 45));
+            approach = new GameObject("Sail Cart Lab approach").transform;
+            approach.SetParent(transform, false);
+            approach.localPosition = new Vector3(0f, -entryDrop, -1.5f - rampLength);
             visual = RainbowSailLabVisual.Build(transform, rampLength, entryDrop);
-            angleControl = AddControl("Sail angle", new Vector3(-2f, 0f, 0f), false);
+            AddControl("Sail angle", new Vector3(-2f, 0f, 0f), false);
             AddControl("Launch cart", new Vector3(2f, 0f, 0f), true);
             Refresh();
         }

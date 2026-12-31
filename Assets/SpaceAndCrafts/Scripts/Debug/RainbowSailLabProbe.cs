@@ -22,6 +22,12 @@ namespace SpaceAndCrafts.Debugging
             GameObject parent = null;
             try
             {
+                RainbowExpanseVisualReview.Capture(true);
+                var trailEnd = RainbowExpanseWayfinding.SailTrailPoint(1f);
+                var target = lab.TargetTransform.position;
+                bool trail = RainbowExpanseWayfinding.HasSailTrail
+                    && Vector2.Distance(trailEnd, new Vector2(target.x, target.z)) < .1f
+                    && RainbowExpanseWayfinding.NearSailTrail(RainbowExpanseWayfinding.SailTrailPoint(.5f), 1f);
                 lab.SetAngle(45);
                 bool cancelled = lab.Launch();
                 lab.Tick(.5f);
@@ -63,8 +69,8 @@ namespace SpaceAndCrafts.Debugging
                 RainbowSailLab.Create(parent.transform);
                 var restored = parent.GetComponentInChildren<RainbowSailLab>();
                 bool reconstructed = restored != null && restored.IsComplete;
-                done(clearTrack && cancelled && launches && reset && distinct && lab.IsComplete && claimed && reconstructed,
-                    $"Sail angles 0/45/90 distances={distances[0]:F2}/{distances[1]:F2}/{distances[2]:F2}; clear={clearTrack}, cancelled={cancelled}, launches={launches}, reset={reset}, complete={lab.IsComplete}, saved={claimed}, restored={reconstructed}. Simulation ticks staged.");
+                done(trail && clearTrack && cancelled && launches && reset && distinct && lab.IsComplete && claimed && reconstructed,
+                    $"Sail angles 0/45/90 distances={distances[0]:F2}/{distances[1]:F2}/{distances[2]:F2}; trail={trail}, clear={clearTrack}, cancelled={cancelled}, launches={launches}, reset={reset}, complete={lab.IsComplete}, saved={claimed}, restored={reconstructed}. Simulation ticks staged.");
             }
             finally
             {
