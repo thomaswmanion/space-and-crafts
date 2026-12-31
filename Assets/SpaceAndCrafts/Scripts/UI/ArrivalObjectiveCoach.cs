@@ -1308,7 +1308,7 @@ namespace SpaceAndCrafts.UI
             delta.y = 0f;
             if (progress >= RainbowSummitWindSurvey.StationCount || delta.sqrMagnitude > 65f * 65f)
                 return null;
-            return $"Summit Wind Survey {Mathf.Max(0, progress)}/3\nUse a Lift or Span, then record.";
+            return $"Summit Wind Survey {Mathf.Max(0, progress)}/3\nVane {Mathf.CeilToInt(delta.magnitude)}m · Lift or Span, then interact.";
         }
 
         private string NextGoal()

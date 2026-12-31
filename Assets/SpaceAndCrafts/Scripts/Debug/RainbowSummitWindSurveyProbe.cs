@@ -81,8 +81,26 @@ namespace SpaceAndCrafts.Debugging
                 bool second = secondSpanUsed && survey.TryMeasure(1) && survey.Progress == 3;
                 disk = PlayerProgressSave.Load();
                 bool claimed = disk.claimedWonderIds != null && disk.claimedWonderIds.Contains(RainbowSummitWindSurvey.RewardId);
-                done(emptyRejected && farRejected && unusedRejected && third && partialSaved && partialRestored && first && second && claimed,
-                    $"Empty/far/unused rejected={emptyRejected}/{farRejected}/{unusedRejected}; physical span/lift/span={spanUsed}/{liftUsed}/{secondSpanUsed}; stations 2,0,1={third}/{first}/{second}; partial disk/reconstruction={partialSaved}/{partialRestored}; reward saved={claimed}. Placements staged.");
+                bool completeRestored = false;
+                var completedParent = new GameObject("Isolated completed survey reconstruction");
+                try
+                {
+                    PlayerProgressSave.BeginContinueSession();
+                    RainbowSummitWindSurvey.Create(completedParent.transform);
+                    var restored = completedParent.GetComponentInChildren<RainbowSummitWindSurvey>();
+                    completeRestored = restored != null && restored.IsComplete && restored.Progress == 3
+                        && restored.IsMeasured(0) && restored.IsMeasured(1) && restored.IsMeasured(2)
+                        && !restored.TryMeasure(0);
+                }
+                finally
+                {
+                    completedParent.SetActive(false);
+                    UnityEngine.Object.Destroy(completedParent);
+                    if (!wasRestoring) PlayerProgressSave.BeginFreshSession();
+                }
+
+                done(emptyRejected && farRejected && unusedRejected && third && partialSaved && partialRestored && first && second && claimed && completeRestored,
+                    $"Empty/far/unused rejected={emptyRejected}/{farRejected}/{unusedRejected}; physical span/lift/span={spanUsed}/{liftUsed}/{secondSpanUsed}; stations 2,0,1={third}/{first}/{second}; partial disk/reconstruction={partialSaved}/{partialRestored}; reward saved/reconstructed={claimed}/{completeRestored}. Placements staged.");
             }
             finally
             {
