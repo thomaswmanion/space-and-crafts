@@ -164,12 +164,29 @@ namespace SpaceAndCrafts.Gameplay
                     GameplayFeedback.Toast("Sail Lab complete! Half-open sails stop in the target zone.");
                 }
                 else GameplayFeedback.Toast($"Sail {launchAngle}° travelled {CartDistance:F1}m. Target 6–8m.");
+                Refresh();
             }
-            Refresh();
         }
 
-        private void Refresh() => visual?.UpdateState(SailAngle, CartDistance, IsComplete);
-        private void Update() => Tick(Time.deltaTime);
+        public string Readout => running ? $"{launchAngle}° · {CartDistance:F1}m · rolling"
+            : $"{SailAngle}° · {TrialCount}/3 tested" + (TrialCount > 0 ? $" · best {BestDistance:F1}m" : "");
+
+        private void Refresh() => visual?.UpdateState(SailAngle, CartDistance, IsComplete, Readout);
+        private float nextReadout;
+        private void Update()
+        {
+            if (!running) return;
+            Tick(Time.deltaTime);
+            if (running)
+            {
+                visual?.MoveCart(CartDistance);
+                if (Time.time >= nextReadout)
+                {
+                    nextReadout = Time.time + .15f;
+                    Refresh();
+                }
+            }
+        }
     }
 
     public sealed class RainbowSailLabControl : Interactable
@@ -189,6 +206,7 @@ namespace SpaceAndCrafts.Gameplay
             }
             else
             {
+                if (Owner.IsRunning) { GameplayFeedback.Toast("Reset the rolling cart before turning the sail."); return; }
                 Owner.SetAngle((Owner.SailAngle + 45) % 135);
                 GameplayFeedback.Toast($"Sail {Owner.SailAngle}° · launch to compare distance.");
             }

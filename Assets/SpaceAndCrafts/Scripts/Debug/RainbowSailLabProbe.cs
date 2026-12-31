@@ -30,6 +30,10 @@ namespace SpaceAndCrafts.Debugging
                     && RainbowExpanseWayfinding.NearSailTrail(RainbowExpanseWayfinding.SailTrailPoint(.5f), 1f);
                 lab.SetAngle(45);
                 bool cancelled = lab.Launch();
+                yield return new WaitForSeconds(.35f);
+                var carriage = lab.transform.Find("Sail test track/Wind carriage");
+                bool liveMotion = carriage != null && carriage.localPosition.z > .02f
+                    && Mathf.Abs(carriage.localPosition.z - lab.CartDistance) < .1f;
                 lab.Tick(.5f);
                 lab.ResetCart();
                 cancelled &= lab.TrialCount == 0 && Mathf.Abs(lab.CartDistance) < .01f;
@@ -69,8 +73,8 @@ namespace SpaceAndCrafts.Debugging
                 RainbowSailLab.Create(parent.transform);
                 var restored = parent.GetComponentInChildren<RainbowSailLab>();
                 bool reconstructed = restored != null && restored.IsComplete;
-                done(trail && clearTrack && cancelled && launches && reset && distinct && lab.IsComplete && claimed && reconstructed,
-                    $"Sail angles 0/45/90 distances={distances[0]:F2}/{distances[1]:F2}/{distances[2]:F2}; trail={trail}, clear={clearTrack}, cancelled={cancelled}, launches={launches}, reset={reset}, complete={lab.IsComplete}, saved={claimed}, restored={reconstructed}. Simulation ticks staged.");
+                done(liveMotion && trail && clearTrack && cancelled && launches && reset && distinct && lab.IsComplete && claimed && reconstructed,
+                    $"Sail angles 0/45/90 distances={distances[0]:F2}/{distances[1]:F2}/{distances[2]:F2}; liveMotion={liveMotion}, trail={trail}, clear={clearTrack}, cancelled={cancelled}, launches={launches}, reset={reset}, complete={lab.IsComplete}, saved={claimed}, restored={reconstructed}. Simulation ticks staged.");
             }
             finally
             {

@@ -1,3 +1,7 @@
+**Iteration 3138:** Keyboard play reached the Sail Lab and completed all three wind trials. The cart moves live and close labels are limited. World design **85/100**, crafting **86/100**. Overall **558/12 = 46.50 (47 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3138-SailWalk.md).
+
+- [ ] Review Sail Lab controller feel, saved browser reload and reference-hardware frame time.
+
 **Iteration 3134:** Regional meadow pigments, folded understory and craft landmarks improved. A marked trail leads to the Sail Cart Lab ramp. Isolated checks and WebGL journal smoke passed. Visual direction **43/100**. Overall **556/12 = 46.33 (46 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3134-OpenLandArt.md).
 
 - [ ] Verify natural traversal of the Sail Lab spur and regional WebGL appearance and frame time.

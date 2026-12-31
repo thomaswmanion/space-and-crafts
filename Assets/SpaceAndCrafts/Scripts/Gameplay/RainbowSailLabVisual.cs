@@ -8,6 +8,7 @@ namespace SpaceAndCrafts.Gameplay
     {
         private Transform cart, sail, needle, indicator;
         private bool lastComplete;
+        private TextMesh readout;
         private Mesh cloth;
         private Material surface;
         private static readonly Color Wood = new Color(.51f,.29f,.15f);
@@ -83,8 +84,9 @@ namespace SpaceAndCrafts.Gameplay
             Part(transform, PrimitiveType.Cube, new Vector3(0,.028f,7f),
                 new Vector3(2.35f,.028f,2.0f), new Color(.26f,.66f,.45f));
             Label(transform, "TARGET", new Vector3(0,1.1f,7f), Gold);
-            Label(transform, "SAIL CART LAB\nTurn the sail · launch · compare", new Vector3(-3.4f,1.9f,1.5f), Gold);
-            Label(transform, "Fiber + Wind Petal\nWindcloth catches moving air", new Vector3(3.4f,1.9f,1.5f), Teal);
+            Label(transform, "SAIL CART LAB", new Vector3(-3.4f,1.9f,1.5f), Gold);
+            Label(transform, "WIND TEST", new Vector3(3.4f,1.9f,1.5f), Teal);
+            readout = Label(transform, "45° · 0/3 tested", new Vector3(0,2.3f,-1.7f), Teal);
             for (int i = 0; i <= 12; i++)
             {
                 Part(transform, PrimitiveType.Cube, new Vector3(-1.42f,.03f,i),
@@ -164,7 +166,7 @@ namespace SpaceAndCrafts.Gameplay
             p.SetColor("_BaseColor",color); p.SetColor("_Color",color); r.SetPropertyBlock(p);
         }
 
-        private static void Label(Transform parent, string title, Vector3 position, Color color)
+        private static TextMesh Label(Transform parent, string title, Vector3 position, Color color)
         {
             var go = new GameObject(title);
             go.transform.SetParent(parent,false); go.transform.localPosition = position;
@@ -174,14 +176,25 @@ namespace SpaceAndCrafts.Gameplay
             if (font != null) go.GetComponent<MeshRenderer>().sharedMaterial = font.material;
             text.text = title; text.fontSize = 42; text.characterSize = .075f;
             text.anchor = TextAnchor.MiddleCenter; text.alignment = TextAlignment.Center; text.color = color;
-            go.AddComponent<TrialLabelFacing>();
+            go.AddComponent<SailLabLabelFacing>();
+            return text;
         }
 
-        public void UpdateState(int angle, float distance, bool complete)
+        public void MoveCart(float distance)
         {
             if (cart != null) cart.localPosition = Vector3.forward * Mathf.Clamp(distance,0,12);
-            if (sail != null) sail.localRotation = Quaternion.Euler(0,90-angle,0);
+        }
+
+        private void Update()
+        {
             if (needle != null) needle.localRotation = Quaternion.Euler(0,0,Mathf.Sin(Time.time*2f)*3f);
+        }
+
+        public void UpdateState(int angle, float distance, bool complete, string status = null)
+        {
+            MoveCart(distance);
+            if (readout != null && status != null && readout.text != status) readout.text = status;
+            if (sail != null) sail.localRotation = Quaternion.Euler(0,90-angle,0);
             if (indicator != null && complete != lastComplete)
             {
                 lastComplete = complete;
@@ -193,6 +206,25 @@ namespace SpaceAndCrafts.Gameplay
         {
             if (cloth != null) Destroy(cloth);
             if (surface != null) Destroy(surface);
+        }
+    }
+
+    /// <summary>Keeps world labels legible without filling the camera at close range.</summary>
+    public sealed class SailLabLabelFacing : MonoBehaviour
+    {
+        private Camera view;
+        private Renderer labelRenderer;
+        private void Awake() => labelRenderer = GetComponent<Renderer>();
+        private void LateUpdate()
+        {
+            if (view == null) view = Camera.main;
+            if (view == null) return;
+            var delta = transform.position - view.transform.position;
+            float distance = delta.magnitude;
+            if (labelRenderer != null) labelRenderer.enabled = distance > 1.8f;
+            if (distance < .01f) return;
+            transform.rotation = Quaternion.LookRotation(delta);
+            transform.localScale = Vector3.one * Mathf.Clamp(distance / 8f, .25f, 1f);
         }
     }
 }

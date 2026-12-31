@@ -90,6 +90,10 @@ namespace SpaceAndCrafts.Debugging
             public List<Target> summitStations = new();
             public bool[] summitMeasured = Array.Empty<bool>();
             public bool[] summitRecentUse = Array.Empty<bool>();
+            public Vector3 sailLabTarget, sailLabAngleControl, sailLabLaunchControl;
+            public int sailLabAngle, sailLabTrials = -1;
+            public float sailLabDistance;
+            public bool sailLabRunning, sailLabComplete;
             public bool cameraGuideActive;
             public float cameraPitch;
             public int waterShots;
@@ -246,6 +250,20 @@ namespace SpaceAndCrafts.Debugging
             data.cameraView = ReadCameraView(camera, motor);
             var tracker = FindAnyObjectByType<SpaceAndCrafts.UI.ArrivalJournalTracker>();
             data.journalTrackedId = tracker != null ? tracker.TrackedIdForDiagnostics : "";
+            var sailLab = FindAnyObjectByType<RainbowSailLab>();
+            if (sailLab != null)
+            {
+                data.sailLabTarget = sailLab.TargetTransform.position;
+                data.sailLabAngle = sailLab.SailAngle;
+                data.sailLabTrials = sailLab.TrialCount;
+                data.sailLabDistance = sailLab.CartDistance;
+                data.sailLabRunning = sailLab.IsRunning;
+                data.sailLabComplete = sailLab.IsComplete;
+                var angleControl = sailLab.transform.Find("Sail angle");
+                var launchControl = sailLab.transform.Find("Launch cart");
+                if (angleControl != null) data.sailLabAngleControl = angleControl.position;
+                if (launchControl != null) data.sailLabLaunchControl = launchControl.position;
+            }
             var summit = FindAnyObjectByType<RainbowSummitWindSurvey>();
             data.summitSurveyProgress = summit != null ? summit.Progress : -1;
             if (summit != null)
