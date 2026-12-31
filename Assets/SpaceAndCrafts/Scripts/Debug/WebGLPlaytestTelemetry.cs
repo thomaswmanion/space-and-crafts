@@ -94,6 +94,9 @@ namespace SpaceAndCrafts.Debugging
             public int sailLabAngle, sailLabTrials = -1;
             public float sailLabDistance;
             public bool sailLabRunning, sailLabComplete;
+            public Vector3 counterweightTarget, counterweightLeftControl, counterweightRightControl, counterweightFinish;
+            public int counterweightLeft = -1;
+            public bool counterweightRight, counterweightBalanced, counterweightComplete;
             public bool cameraGuideActive;
             public float cameraPitch;
             public int waterShots;
@@ -263,6 +266,18 @@ namespace SpaceAndCrafts.Debugging
                 var launchControl = sailLab.transform.Find("Launch cart");
                 if (angleControl != null) data.sailLabAngleControl = angleControl.position;
                 if (launchControl != null) data.sailLabLaunchControl = launchControl.position;
+            }
+            var counterweight = FindAnyObjectByType<RainbowCounterweightCrossing>();
+            if (counterweight != null)
+            {
+                data.counterweightTarget = counterweight.TargetTransform.position;
+                data.counterweightLeftControl = counterweight.LeftControlPosition;
+                data.counterweightRightControl = counterweight.RightControlPosition;
+                data.counterweightFinish = counterweight.FinishPosition;
+                data.counterweightLeft = counterweight.LeftPosition;
+                data.counterweightRight = counterweight.RightLoaded;
+                data.counterweightBalanced = counterweight.IsBalanced;
+                data.counterweightComplete = counterweight.IsComplete;
             }
             var summit = FindAnyObjectByType<RainbowSummitWindSurvey>();
             data.summitSurveyProgress = summit != null ? summit.Progress : -1;

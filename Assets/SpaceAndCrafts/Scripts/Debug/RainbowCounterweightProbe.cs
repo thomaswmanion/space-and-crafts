@@ -52,13 +52,28 @@ namespace SpaceAndCrafts.Debugging
                 if (restored != null) restored.LoadFiber();
                 bool balanced = restored != null && restored.IsBalanced && !restored.IsComplete
                     && PlayerProgressSave.GetFieldQuestStage(RainbowCounterweightCrossing.RewardId) == 6;
+                var visual = restored != null ? restored.GetComponentInChildren<RainbowCounterweightVisual>() : null;
+                bool supported = balanced && visual != null && visual.HasWalkableDeck;
+                if (supported)
+                {
+                    Physics.SyncTransforms();
+                    for (float z = 1.5f; z <= 7f; z += .5f)
+                    {
+                        var pOnDeck = restored.transform.TransformPoint(new Vector3(0, 0, z));
+                        bool hitDeck = false;
+                        foreach (var hit in Physics.RaycastAll(pOnDeck + Vector3.up * 3f, Vector3.down, 6f))
+                            if (!hit.collider.isTrigger && hit.collider.GetComponentInParent<RainbowCounterweightVisual>() == visual
+                                && hit.normal.y >= .72f) hitDeck = true;
+                        supported &= hitDeck;
+                    }
+                }
                 bool completed = balanced && !restored.TryFinish(restored.transform.position)
                     && restored.TryFinish(restored.TargetTransform.position) && restored.IsComplete;
                 var disk = PlayerProgressSave.Load();
                 bool claimed = disk.claimedWonderIds != null
                     && disk.claimedWonderIds.Contains(RainbowCounterweightCrossing.RewardId);
-                done(ground && rejected && leverage && inner && partial && reversible && reconstructed && balanced && completed && claimed,
-                    $"Counterweight ground={ground}, inventory={rejected}, leverage={leverage}, inner={inner}, partial={partial}, reversible={reversible}, restored={reconstructed}, balanced={balanced}, crossing={completed}, saved={claimed}. Staged control and finish calls.");
+                done(ground && rejected && leverage && inner && partial && reversible && reconstructed && balanced && supported && completed && claimed,
+                    $"Counterweight ground={ground}, inventory={rejected}, leverage={leverage}, inner={inner}, partial={partial}, reversible={reversible}, restored={reconstructed}, balanced={balanced}, deck={supported}, crossing={completed}, saved={claimed}. Staged control and finish calls.");
             }
             finally
             {

@@ -1,3 +1,7 @@
+**Iteration 3142:** Keyboard play gathered Fiber and Iron, balanced Counterweight Crossing and reached its finish. Deck support and saved reconstruction passed isolated checks. World design **86/100**, crafting **87/100**. Overall **560/12 = 46.67 (47 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3142-CounterweightWalk.md).
+
+- [ ] Review Counterweight Crossing on a physical controller and measure reference-hardware frame time.
+
 **Iteration 3140:** Counterweight Crossing adds reversible Fiber and Iron loading, lever balance and a walkable hinged deck with a finish trigger. Isolated checks and WebGL journal tracking passed. Overall **558/12 = 46.50 (47 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3140-Counterweight.md).
 
 - [ ] Verify physical Counterweight Crossing traversal, trigger and visual readability in WebGL.

@@ -1,4 +1,5 @@
 using SpaceAndCrafts.Rendering;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace SpaceAndCrafts.Gameplay
@@ -14,8 +15,14 @@ namespace SpaceAndCrafts.Gameplay
         private Material surface;
         private Transform beam, bridge, fiber, iron;
         private BoxCollider bridgeCollider;
+        private float deckPitch;
         private Renderer lamp;
         private MaterialPropertyBlock properties;
+        private readonly Dictionary<Color, List<CombineInstance>> staticParts = new();
+        private readonly List<GameObject> staticObjects = new();
+        private readonly List<Mesh> combinedMeshes = new();
+        private bool collectingStatic;
+        public bool HasWalkableDeck => bridgeCollider != null && bridgeCollider.enabled;
 
         public static RainbowCounterweightVisual Build(Transform parent)
         {
@@ -36,6 +43,7 @@ namespace SpaceAndCrafts.Gameplay
                 if (shader != null) surface = new Material(shader);
             }
             properties = new MaterialPropertyBlock();
+            collectingStatic = true;
             // Wide footings, paired uprights and a visible axle.
             Piece(transform, PrimitiveType.Cube, new(0,.08f,0), new(3.8f,.16f,1.8f), Wood);
             for (int side = -1; side <= 1; side += 2)
@@ -79,10 +87,24 @@ namespace SpaceAndCrafts.Gameplay
                 Piece(transform, PrimitiveType.Cylinder, new(side*2.4f,.18f,0), new(.48f,.06f,.48f), side<0 ? Teal : Gold);
                 Label(side < 0 ? "FIBER" : "IRON", new(side*2.4f,.75f,0), side < 0 ? Teal : Gold);
             }
+            collectingStatic = false;
+            CombineStatic();
             lamp = Piece(transform, PrimitiveType.Sphere, new(0,1.82f,-.48f), Vector3.one*.24f, Gold).GetComponent<Renderer>();
             bridge = new GameObject("Hinged deck").transform;
             bridge.SetParent(transform,false);
             bridge.localPosition = new(0,.18f,1f);
+            // Raise the far end enough to clear the actual rolling terrain.
+            // The same rotation carries the deck mesh and its walkable collider.
+            float slope = 0f;
+            for (int i = 1; i <= 16; i++)
+            {
+                float along = i * .4f;
+                var point = transform.TransformPoint(new Vector3(0f, 0f, 1f + along));
+                float ground = RainbowExpanseTerrain.HeightAt(point.x, point.z);
+                float deckBottom = transform.TransformPoint(new Vector3(0f, .105f, 1f)).y;
+                slope = Mathf.Max(slope, (ground + .03f - deckBottom) / along);
+            }
+            deckPitch = -Mathf.Atan(slope) * Mathf.Rad2Deg;
             for (int i=0;i<8;i++)
                 Piece(bridge, PrimitiveType.Cube, new(0,0,(i+.5f)*.8f), new(2.4f,.15f,.77f), i%2==0 ? Card : Wood);
             for(int side=-1;side<=1;side+=2)
@@ -103,7 +125,7 @@ namespace SpaceAndCrafts.Gameplay
                 fiber.localPosition = new(leftPosition > 1 ? -2.05f : -1.1f,.24f,0);
             }
             if (iron != null) iron.gameObject.SetActive(rightLoaded);
-            if (bridge != null) bridge.localRotation = Quaternion.Euler(complete ? 0 : -32f,0,0);
+            if (bridge != null) bridge.localRotation = Quaternion.Euler(complete ? deckPitch : -32f,0,0);
             if (bridgeCollider != null) bridgeCollider.enabled = complete;
             if (lamp != null)
             {
@@ -126,7 +148,36 @@ namespace SpaceAndCrafts.Gameplay
             properties.SetColor("_BaseColor",color);
             properties.SetColor("_Color",color);
             renderer.SetPropertyBlock(properties);
+            if (collectingStatic && parent == transform)
+            {
+                if (!staticParts.TryGetValue(color, out var parts))
+                    staticParts[color] = parts = new List<CombineInstance>();
+                parts.Add(new CombineInstance { mesh = obj.GetComponent<MeshFilter>().sharedMesh,
+                    transform = transform.worldToLocalMatrix * obj.transform.localToWorldMatrix });
+                staticObjects.Add(obj);
+            }
             return obj.transform;
+        }
+
+        private void CombineStatic()
+        {
+            foreach (var pair in staticParts)
+            {
+                var mesh = new Mesh { name = "Fixed counterweight fittings" };
+                mesh.CombineMeshes(pair.Value.ToArray(), true, true);
+                combinedMeshes.Add(mesh);
+                var obj = new GameObject(mesh.name);
+                obj.transform.SetParent(transform, false);
+                obj.AddComponent<MeshFilter>().sharedMesh = mesh;
+                var renderer = obj.AddComponent<MeshRenderer>();
+                renderer.sharedMaterial = surface;
+                properties.SetColor("_BaseColor", pair.Key);
+                properties.SetColor("_Color", pair.Key);
+                renderer.SetPropertyBlock(properties);
+            }
+            foreach (var obj in staticObjects) { obj.SetActive(false); Destroy(obj); }
+            staticObjects.Clear();
+            staticParts.Clear();
         }
 
         private void Label(string title, Vector3 position, Color color)
@@ -147,6 +198,10 @@ namespace SpaceAndCrafts.Gameplay
             obj.AddComponent<SailLabLabelFacing>();
         }
 
-        private void OnDestroy() { if(surface!=null) Destroy(surface); }
+        private void OnDestroy()
+        {
+            foreach (var mesh in combinedMeshes) if (mesh != null) Destroy(mesh);
+            if(surface!=null) Destroy(surface);
+        }
     }
 }

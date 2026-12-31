@@ -14,6 +14,9 @@ namespace SpaceAndCrafts.Gameplay
         public bool RightLoaded { get; private set; }
         public bool IsComplete { get; private set; }
         public bool IsBalanced => LeftPosition == 2 && RightLoaded;
+        public Vector3 LeftControlPosition => left != null ? left.position : transform.position;
+        public Vector3 RightControlPosition => right != null ? right.position : transform.position;
+        public Vector3 FinishPosition => finish != null ? finish.position : transform.position;
         public Transform TargetTransform => IsBalanced && finish != null ? finish
             : LeftPosition == 2 && right != null ? right : left;
         public string Instruction => IsComplete ? "Cross the balanced bridge"
