@@ -183,12 +183,15 @@ namespace SpaceAndCrafts.Debugging
                 if (visual != null && visual.gameObject.activeInHierarchy)
                 {
                     visualName = visual.name;
-                    foreach (var renderer in visual.GetComponentsInChildren<Renderer>())
+                    var renderers = visual.GetComponentsInChildren<Renderer>();
+                    // Sample the authored body before accessory pieces fill the cap.
+                    System.Array.Sort(renderers, (a, b) => (b is SkinnedMeshRenderer).CompareTo(a is SkinnedMeshRenderer));
+                    foreach (var renderer in renderers)
                     {
                         if (!renderer.enabled || renderer.forceRenderingOff) continue;
                         if (renderer is SkinnedMeshRenderer) skinnedCount++;
                         var materials = renderer.sharedMaterials;
-                        for (int i = 0; i < materials.Length && surfaceSamples.Count < 32; i++)
+                        for (int i = 0; i < materials.Length && surfaceSamples.Count < 64; i++)
                         {
                             var material = materials[i];
                             if (material == null) continue;

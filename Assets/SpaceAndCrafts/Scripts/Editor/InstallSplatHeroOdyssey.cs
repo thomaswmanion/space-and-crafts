@@ -180,16 +180,16 @@ namespace SpaceAndCrafts.EditorTools
 
             var specs = new (string name, Shader shader, Color baseColor, float smoothness, Texture2D normal, float bumpScale, float normalTile, Color? emission)[]
             {
-                // Warm creamy porcelain-white matte plush body calibrated for URP ACES (no highlight blowout!)
-                ("Mat_Splat_Body",       litShader,   new Color(0.960f, 0.945f, 0.920f, 1f), 0.16f, plushNormal, 0.09f, 4f, new Color(0.055f, 0.052f, 0.048f, 1f)),
+                // Lavender plush shell based on the mapmaker portrait
+                ("Mat_Splat_Body",       litShader,   new Color(0.34f, 0.27f, 0.70f, 1f), 0.16f, plushNormal, 0.09f, 4f, new Color(0.018f, 0.008f, 0.030f, 1f)),
                 // Rich royal craft-violet backwards cap (calibrated against ACES so sunlit purple stays true violet, NOT neon magenta!)
                 ("Mat_Splat_Cap",        litShader,   new Color(0.28f, 0.10f, 0.74f, 1f),    0.20f, capNormal,   0.24f, 6f, new Color(0.015f, 0.004f, 0.045f, 1f)),
                 // Slightly brighter snapback strap & pegs
                 ("Mat_Splat_CapStrap",   litShader,   new Color(0.36f, 0.15f, 0.84f, 1f),    0.30f, null,        0.0f,  1f, new Color(0.020f, 0.006f, 0.055f, 1f)),
                 // Rich plush royal-violet mitten arms & pillow feet
                 ("Mat_Splat_Limbs",      litShader,   new Color(0.32f, 0.11f, 0.80f, 1f),    0.22f, plushNormal, 0.10f, 4f, new Color(0.018f, 0.005f, 0.050f, 1f)),
-                // Deep velvety dark-violet glossy eyes (solid dark purple oval matching SplatApprovedCapEyePortrait.png!)
-                ("Mat_Splat_Eye",        litShader,   new Color(0.14f, 0.025f, 0.36f, 1f),   0.56f, null,        0.0f,  1f, new Color(0.010f, 0.002f, 0.028f, 1f)),
+                // Blue eyes with a dark finish and separate white catchlights
+                ("Mat_Splat_Eye",        litShader,   new Color(0.025f, 0.30f, 0.64f, 1f),   0.56f, null,        0.0f,  1f, new Color(0.002f, 0.012f, 0.025f, 1f)),
                 // Retained material asset only for backwards compatibility (unused on OdysseyHero)
                 ("Mat_Splat_Pupil",      litShader,   new Color(0.06f, 0.018f, 0.16f, 1f),   0.40f, null,        0.0f,  1f, null),
                 // Crisp pure-white sparkling eye catchlights (Unlit so they ALWAYS pop cleanly!)

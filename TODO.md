@@ -1,3 +1,5 @@
+**Iteration 3126:** Splat now has a lavender shell, blue eyes, pink boots, an orange signal tip and a teal star satchel. WebGL motion captures verified the active materials and accessories. Splat and animation **42/100**. Overall **554/12 = 46.17 (46 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3126-SplatIdentity.md).
+
 **Iteration 3122:** Summit guidance now shows distance and interaction. Isolated saved-claim reconstruction, coach checks and WebGL smoke passed. Overall **553/12 = 46.08 (46 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3122-SummitRestore.md).
 
 **Iteration 3120:** Splat's cosmetic acceleration now filters contact jitter; material fallback preserves texture coordinates. WebGL motion and active visual checks passed. Overall **553/12 = 46.08 (46 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3120-SplatPolish.md).

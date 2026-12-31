@@ -133,6 +133,16 @@ async function main() {
         || !s.splatSurfaces?.length || s.splatSurfaces.some(m => !m.shaderSupported))
       throw Error('Invalid Splat visual at ' + name + ': ' + JSON.stringify({
         visual:s.splatVisualName, skinned:s.splatSkinnedCount, surfaces:s.splatSurfaces}));
+    const body = s.splatSurfaces.find(m => m.material === 'Mat_Splat_Body');
+    const eye = s.splatSurfaces.find(m => m.material === 'Mat_Splat_Eye');
+    const tealPack = s.splatSurfaces.some(m => m.material === 'Mat_Splat_FieldPack'
+      && m.color.g > m.color.r * 2 && m.color.b > m.color.r * 2);
+    const boots = s.splatSurfaces.find(m => m.material === 'Mat_Splat_Boots');
+    const antenna = s.splatSurfaces.some(m => m.renderer === 'SignalTip');
+    if (!body || !(body.color.b > body.color.r && body.color.r > body.color.g)
+        || !eye || !(eye.color.b > eye.color.g && eye.color.g > eye.color.r) || !tealPack
+        || !boots || !(boots.color.r > boots.color.b && boots.color.b > boots.color.g) || !antenna)
+      throw Error('Splat identity incomplete at ' + name + ': ' + JSON.stringify({body, eye, tealPack, boots, antenna}));
     // Collider samples cannot establish renderer visibility; retain them for review.
     samples.push({name, position:s.position, grounded:s.grounded, verticalVelocity:s.verticalVelocity,
       splatVisual:s.splatVisualName, skinned:s.splatSkinnedCount,

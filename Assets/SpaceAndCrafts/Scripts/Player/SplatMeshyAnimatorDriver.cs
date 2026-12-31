@@ -74,6 +74,7 @@ namespace SpaceAndCrafts.Player
         private Transform[] _animatedTransforms = System.Array.Empty<Transform>();
         private Vector3[] _restScales = System.Array.Empty<Vector3>();
         private SkinnedMeshRenderer[] _skinnedRenderers = System.Array.Empty<SkinnedMeshRenderer>();
+        private SpaceAndCrafts.Art.SplatBootSurface _bootSurface;
         private Transform _idleHead;
         private Transform _idleLeftArm;
         private Transform _idleRightArm;
@@ -296,6 +297,12 @@ namespace SpaceAndCrafts.Player
             GameEvents.SecretWonderClaimed -= HandleSecretWonderClaimed;
             GameEvents.BuildRefused -= HandleBuildRefused;
             UnbindMotor();
+        }
+
+        private void OnDestroy()
+        {
+            _bootSurface?.Dispose();
+            _bootSurface = null;
         }
 
         private void HandleLevelCompleted()
@@ -970,6 +977,20 @@ namespace SpaceAndCrafts.Player
             // renderer cannot disappear at the edge of the camera frustum.
             if (_isOdysseyRig)
             {
+                SpaceAndCrafts.Art.SplatSignalAntenna.Ensure(_odysseyCap, animator.transform, _skinnedRenderers);
+                bool hasBootSkin = false;
+                foreach (var renderer in _skinnedRenderers)
+                    if (_bootSurface != null && _bootSurface.IsFor(renderer)) hasBootSkin = true;
+                if (!hasBootSkin)
+                {
+                    _bootSurface?.Dispose();
+                    _bootSurface = null;
+                    foreach (var renderer in _skinnedRenderers)
+                    {
+                        _bootSurface = SpaceAndCrafts.Art.SplatBootSurface.TryCreate(renderer);
+                        if (_bootSurface != null) break;
+                    }
+                }
                 foreach (var renderer in _skinnedRenderers)
                 {
                     if (renderer == null || renderer.sharedMesh == null) continue;

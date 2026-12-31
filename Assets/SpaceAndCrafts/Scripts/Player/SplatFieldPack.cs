@@ -11,6 +11,7 @@ namespace SpaceAndCrafts.Player
         private Mesh _soft;
         private Mesh _spool;
         private Mesh _wrap;
+        private Mesh _star;
         private readonly Mesh[] _straps = new Mesh[2];
         private Transform _spoolPivot;
         private Transform _flap;
@@ -50,18 +51,20 @@ namespace SpaceAndCrafts.Player
             }, 24, "Splat_PaperSpool");
             _wrap = OrganicMeshFactory.Torus(0.45f, 0.10f, 24, 8);
             var navy = new Color(0.13f, 0.09f, 0.32f);
-            var violet = new Color(0.37f, 0.20f, 0.73f);
+            var teal = new Color(0.08f, 0.53f, 0.56f);
             var mint = new Color(0.23f, 0.88f, 0.76f);
             var gold = new Color(1f, 0.68f, 0.24f);
             // The flat back sits against the body and the flap faces outward.
             Piece(_soft, new Vector3(0f, 0.25f, -0.49f), new Vector3(0.53f, 0.46f, 0.24f), navy);
-            _flap = Piece(_soft, new Vector3(0f, 0.36f, -0.59f), new Vector3(0.44f, 0.24f, 0.11f), violet);
-            Piece(_soft, new Vector3(0f, 0.25f, -0.66f), new Vector3(0.11f, 0.10f, 0.06f), gold);
+            _flap = Piece(_soft, new Vector3(0f, 0.36f, -0.59f), new Vector3(0.44f, 0.24f, 0.11f), teal);
+            _star = MakeStar();
+            var badge = Piece(_star, new Vector3(0f, 0.36f, -0.66f), new Vector3(0.12f, 0.12f, 0.035f), gold);
+            badge.SetParent(_flap, true);
             // Small stitch marks follow the flap as the pack responds to motion.
-            for (var i = -2; i <= 2; i++)
+            for (var i = -3; i <= 3; i++)
             {
-                var stitch = Piece(_soft, new Vector3(i * 0.065f, 0.42f, -0.636f),
-                    new Vector3(0.038f, 0.018f, 0.018f), gold);
+                var stitch = Piece(_soft, new Vector3(i * 0.075f, 0.42f + 0.025f * (1f - Mathf.Abs(i) / 3f), -0.641f),
+                    new Vector3(0.035f, 0.014f, 0.018f), gold);
                 stitch.SetParent(_flap, true);
             }
             var pivot = new GameObject("PaperSpoolPivot");
@@ -92,10 +95,40 @@ namespace SpaceAndCrafts.Player
                     new Vector3(side * 0.43f, 0.32f, -0.04f),
                     new Vector3(side * 0.40f, 0.15f, 0.15f)
                 }, 0.024f, 8, "Splat_PackStrap");
-                Piece(_straps[i], Vector3.zero, Vector3.one, violet);
+                Piece(_straps[i], Vector3.zero, Vector3.one, teal);
             }
             _motor = GetComponentInParent<SplatMotor>();
             _abilities = GetComponentInParent<SplatAbilityController>();
+        }
+
+        // A raised five-point brass badge, facing away from the player's back.
+        private static Mesh MakeStar()
+        {
+            var vertices = new Vector3[22];
+            var triangles = new System.Collections.Generic.List<int>();
+            vertices[0] = new Vector3(0f, 0f, -1f);
+            vertices[11] = new Vector3(0f, 0f, 1f);
+            for (int i = 0; i < 10; i++)
+            {
+                float angle = Mathf.PI * (0.5f + i * 0.2f);
+                float radius = (i & 1) == 0 ? 1f : 0.44f;
+                var point = new Vector3(Mathf.Cos(angle) * radius, Mathf.Sin(angle) * radius, -0.5f);
+                vertices[i + 1] = point;
+                point.z = 0.5f;
+                vertices[i + 12] = point;
+            }
+            for (int i = 0; i < 10; i++)
+            {
+                int a = i + 1, b = (i + 1) % 10 + 1;
+                triangles.AddRange(new[] { 0, b, a, 11, a + 11, b + 11,
+                    a, b, a + 11, b, b + 11, a + 11 });
+            }
+            var mesh = new Mesh { name = "Splat_BrassStar" };
+            mesh.vertices = vertices;
+            mesh.SetTriangles(triangles, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
         }
 
         private void LateUpdate()
@@ -136,6 +169,7 @@ namespace SpaceAndCrafts.Player
             if (_soft != null) Destroy(_soft);
             if (_spool != null) Destroy(_spool);
             if (_wrap != null) Destroy(_wrap);
+            if (_star != null) Destroy(_star);
             foreach (var strap in _straps) if (strap != null) Destroy(strap);
         }
     }
