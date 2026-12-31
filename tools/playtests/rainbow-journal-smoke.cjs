@@ -105,14 +105,20 @@ async function main() {
   await shot('JournalOpen');
   const courier = process.env.JOURNAL_COURIER === '1';
   const summit = process.env.JOURNAL_SUMMIT === '1';
-  for (let i = 0; i < (courier || summit ? 7 : 6); i++) { await click(580, 426); await sleep(900); }
+  const sail = process.env.JOURNAL_SAIL === '1';
+  for (let i = 0; i < (courier || summit || sail ? 7 : 6); i++) { await click(580, 426); await sleep(900); }
   await shot('JournalExpeditions');
-  await click(470, summit ? 265 : courier ? 210 : 375); await sleep(1000); await shot('JournalSelection');
+  await click(470, sail ? 300 : summit ? 265 : courier ? 210 : 375); await sleep(1000); await shot('JournalSelection');
   await click(355, 490); await sleep(2000); await shot('JournalTracked');
   if (summit) {
     const state = await evaljs('window.spaceAndCraftsPlaytest');
     if (state?.journalTrackedId !== 'rainbow_summit_wind_survey' || state.summitSurveyProgress !== 0)
       throw Error('Summit tracking failed: ' + JSON.stringify({id:state?.journalTrackedId,progress:state?.summitSurveyProgress}));
+  }
+  if (sail) {
+    const state = await evaljs('window.spaceAndCraftsPlaytest');
+    if (state?.journalTrackedId !== 'rainbow_sail_lab')
+      throw Error('Sail lab tracking failed: ' + JSON.stringify({id:state?.journalTrackedId}));
   }
   console.log(JSON.stringify({ errors }));
 }

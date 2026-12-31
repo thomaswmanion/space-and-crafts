@@ -219,6 +219,14 @@ namespace SpaceAndCrafts.EditorTools
                 SessionState.SetInt("SpaceAndCrafts.CastleCraftChoice", choice);
         }
 
+        [MenuItem("Space & Crafts/Run Sail Cart Lab (Isolated Save)")]
+        public static void RunSailCartLab()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.RainbowSailLab", true);
+        }
+
         [MenuItem("Space & Crafts/Run Summit Wind Survey (Isolated Save)")]
         public static void RunSummitWindSurvey()
         {

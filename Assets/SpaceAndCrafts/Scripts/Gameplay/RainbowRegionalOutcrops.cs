@@ -28,6 +28,8 @@ namespace SpaceAndCrafts.Gameplay
         {
             if (p.x < RainbowExpanseTerrain.MinX + radius || p.x > RainbowExpanseTerrain.MaxX - radius
                 || p.y < RainbowExpanseTerrain.MinZ + radius || p.y > RainbowExpanseTerrain.MaxZ - radius) return false;
+            // Keep the sail track and its ground approach clear of mineral shelves.
+            if ((p - new Vector2(-685f, 235f)).sqrMagnitude < (radius + 30f) * (radius + 30f)) return false;
             foreach (var center in centers)
                 if ((p-center).sqrMagnitude < (radius+32f)*(radius+32f)) return false;
             if ((p-new Vector2(-520,20)).sqrMagnitude < 70f*70f) return false;

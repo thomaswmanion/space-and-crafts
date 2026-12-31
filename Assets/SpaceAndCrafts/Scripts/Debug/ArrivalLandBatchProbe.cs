@@ -379,6 +379,14 @@ namespace SpaceAndCrafts.Debugging
                 Finish(selector && live && near, a + " " + b + " " + c);
                 yield break;
             }
+            if (UnityEditor.SessionState.GetBool("SpaceAndCrafts.RainbowSailLab", false))
+            {
+                UnityEditor.SessionState.EraseBool("SpaceAndCrafts.RainbowSailLab");
+                bool passed = false; string report = null;
+                yield return RainbowSailLabProbe.Run((ok, msg) => { passed = ok; report = msg; });
+                Finish(passed, report ?? "Sail lab did not finish.");
+                yield break;
+            }
             if (UnityEditor.SessionState.GetBool("SpaceAndCrafts.RainbowSummitWindSurvey", false))
             {
                 UnityEditor.SessionState.EraseBool("SpaceAndCrafts.RainbowSummitWindSurvey");

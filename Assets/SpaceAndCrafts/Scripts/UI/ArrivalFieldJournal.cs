@@ -47,7 +47,8 @@ namespace SpaceAndCrafts.UI
                 new Entry(RainbowPulleyYard.RewardId, "Pulley Yard", "Lift the parcel"),
                 new Entry(RainbowSpectrumTerrace.RewardId, "Spectrum Terrace", "Place and spray a Prism Beacon") },
             new[] { new Entry(RainbowLostCourier.RewardId, "Lost Courier", "Repair and escort the craft"),
-                new Entry(RainbowSummitWindSurvey.RewardId, "Summit Wind Survey", "Use a Lift or cross a Span at the wind stations") }
+                new Entry(RainbowSummitWindSurvey.RewardId, "Summit Wind Survey", "Use a Lift or cross a Span at the wind stations"),
+                new Entry(RainbowSailLab.RewardId, "Sail Cart Lab", "Compare three sail angles") }
         };
         private Entry[] PageEntries => _page == 2 ? Entries[0] : _page == 3 ? Entries[1]
             : _page == 5 ? Entries[2] : _page == 6 ? Entries[3] : _page == 7 ? Entries[4] : null;
@@ -254,7 +255,8 @@ namespace SpaceAndCrafts.UI
             {
                 _heading.text = "8 / 10  ·  FIELD DISCOVERIES";
                 _body.text = Mark(Claimed(RainbowLostCourier.RewardId), "Lost Courier: repair and escort the courier to its depot.") + "\n\n"
-                    + Mark(Claimed(RainbowSummitWindSurvey.RewardId), "Summit Wind Survey: use a Lift or cross a Span near each vane.");
+                    + Mark(Claimed(RainbowSummitWindSurvey.RewardId), "Summit Wind Survey: use a Lift or cross a Span near each vane.") + "\n\n"
+                    + Mark(Claimed(RainbowSailLab.RewardId), "Sail Cart Lab: compare three sail angles and aim for the target.");
             }
             else
             {

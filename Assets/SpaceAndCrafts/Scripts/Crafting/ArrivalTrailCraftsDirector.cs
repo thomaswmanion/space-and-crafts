@@ -158,6 +158,7 @@ namespace SpaceAndCrafts.Crafting
             RainbowSpectrumTerrace.Create(transform);
             RainbowLostCourier.Create(transform);
             RainbowSummitWindSurvey.Create(transform);
+            RainbowSailLab.Create(transform);
             RainbowSummitTrail.Create(transform);
             RainbowBeaconHomecoming.Create(transform);
             RainbowExpanseAtlas.Create(transform);
