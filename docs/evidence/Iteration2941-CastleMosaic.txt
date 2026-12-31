@@ -1,0 +1,7 @@
+Iteration 2941 - Castle Mosaic (2026-12-29)
+Player action: water the first courtyard tile, turn the powered dial, then ground-pound the last tile.
+Pass: the three actions advance in order and the restored mosaic survives Continue reload.
+
+Implemented an optional three-station courtyard activity. Either repaired field signal powers the dial. The ceramic tiles use distinct water, wheel and impact motifs, with a completed rainbow seal. The field journal describes each step and discovery tracking follows the current station. The reward persists through the existing wonder registry.
+C# compile passed with no errors. The isolated land batch walked the stations with debug steering, fired the production water action, interacted and ground-pounded, then verified the saved reward after scene reload. Existing land, craft and journal checks also passed. This was automated input and does not establish natural feel.
+WebGL build build_23605cb1920d succeeded with 0 errors and 0 warnings, 124476556 bytes, 171567 ms. Browser reached Arrival. The known URP FSR shader warning recurred. The courtyard mosaic was not viewed in WebGL. Preview closed.

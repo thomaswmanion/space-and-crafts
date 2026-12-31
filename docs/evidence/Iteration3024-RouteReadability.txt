@@ -1,0 +1,18 @@
+Iteration 3024 | 2026-12-30 local
+Player action: approach a Button-Bolt Guard, counter its readable shove, and use the field journal to inspect regional experiments.
+
+Implementation
+- Adaptive stick look smoothing in PlatformingCameraRig.
+- Button-Bolt Guard requires an on-screen, unobstructed view before committing to a shove tell.
+- Rescue reward guidance displays the hub board bearing and distance.
+- Atlas entry is clickable below the pause chip and hidden during cinematics.
+- Field journal includes regional experiments, expeditions and workshop recipes; tracking cycles available unfinished regional activities and recipes.
+
+Evidence
+- Unity script compilation succeeded. Existing obsolete API warnings in ArrivalLandBatchProbe and GulchSalvageAcceptanceProbe.
+- Isolated Button-Bolt acceptance passed: supported patrol 0.76 m, distinct telegraph, water interruption during telegraph and charge, real downward stomp and protected bounce.
+- WebGL build Iteration3024-RouteReadability-WebGL succeeded, 124745325 bytes, 162.94 s, 0 errors and 0 warnings.
+- Isolated headless Chrome reached Arrival, opened atlas and field journal, and displayed regional experiments. No browser exceptions reported. Arrival and regional screenshots are adjacent.
+- Natural controller/mouse feel, tracking targets in live play, rescue bearing in live play, and reference-hardware frame pacing remain unreviewed. Screenshot confirms layout, not motion feel.
+- Preview and isolated Chrome were stopped. Unity Editor remains on 7800.
+Scores unchanged: 537 / 12 = 44.75 (45 rounded). Game Length 10/100; no first-time campaign duration measured.

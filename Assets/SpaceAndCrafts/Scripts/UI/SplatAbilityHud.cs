@@ -1,4 +1,5 @@
 ﻿using SpaceAndCrafts.Player;
+using SpaceAndCrafts.Core;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -31,6 +32,7 @@ namespace SpaceAndCrafts.UI
         private bool _wasPaused;
         private int _lastLayoutWidth = -1;
         private int _lastLayoutHeight = -1;
+        private float _lastTextScale;
 
         public bool HasValidBindingsForDiagnostics => abilities != null && input != null;
 
@@ -60,7 +62,8 @@ namespace SpaceAndCrafts.UI
             if (_root == null) BuildUi();
             if (_root == null) return;
 
-            if (Screen.width != _lastLayoutWidth || Screen.height != _lastLayoutHeight)
+            if (Screen.width != _lastLayoutWidth || Screen.height != _lastLayoutHeight
+                || !Mathf.Approximately(_lastTextScale, AccessibilityPreferences.TextScale))
             {
                 ApplyResponsiveLayout();
                 Refresh();
@@ -81,8 +84,10 @@ namespace SpaceAndCrafts.UI
             var aiming = !paused && input != null && input.WaterGunHeld;
             if (_reticleRoot != null) _reticleRoot.SetActive(aiming);
             var targetAcquired = aiming && abilities != null && abilities.WaterReactiveCraftUnderAim;
+            var bossBlocked = aiming && abilities != null && abilities.WaterBlockedByBossUnderAim;
             var reticleColor = targetAcquired
                 ? new Color(0.24f, 1f, 0.82f, 1f)
+                : bossBlocked ? new Color(1f, 0.73f, 0.32f, 1f)
                 : new Color(0.96f, 0.99f, 1f, 0.86f);
             if (_reticleImages != null)
             {
@@ -95,15 +100,13 @@ namespace SpaceAndCrafts.UI
                 _reticleImage.rectTransform.localScale = Vector3.one * (targetAcquired ? 1.4f : 1f);
             if (_targetAcquiredBadge != null)
             {
-                _targetAcquiredBadge.gameObject.SetActive(targetAcquired);
-                if (targetAcquired)
+                _targetAcquiredBadge.gameObject.SetActive(targetAcquired || bossBlocked);
+                if (_targetAcquiredLabel != null)
                 {
-                    var pulse = 1f + Mathf.Sin(Time.unscaledTime * 5f) * 0.025f;
-                    _targetAcquiredBadge.localScale = Vector3.one * pulse;
-                }
-                else
-                {
-                    _targetAcquiredBadge.localScale = Vector3.one;
+                    var label = bossBlocked ? "CRAFT TO HIT RELAY" : "WATER STAGGERS CRAFT";
+                    if (_targetAcquiredLabel.text != label) _targetAcquiredLabel.text = label;
+                    _targetAcquiredLabel.color = bossBlocked
+                        ? new Color(1f, 0.85f, 0.55f, 1f) : new Color(0.82f, 1f, 0.96f, 1f);
                 }
             }
         }
@@ -176,6 +179,7 @@ namespace SpaceAndCrafts.UI
             CreateReticleTick(reticleRect, "Top", new Vector2(0.43f, 0.72f), new Vector2(0.57f, 0.94f));
             CreateReticleTick(reticleRect, "Bottom", new Vector2(0.43f, 0.06f), new Vector2(0.57f, 0.28f));
             CreateReticleTick(reticleRect, "Left", new Vector2(0.06f, 0.43f), new Vector2(0.28f, 0.57f));
+            CreateReticleTick(reticleRect, "Right", new Vector2(0.72f, 0.43f), new Vector2(0.94f, 0.57f));
             var center = CreateReticleTick(reticleRect, "Center", new Vector2(0.43f, 0.43f), new Vector2(0.57f, 0.57f));
             _reticleImage = center.GetComponent<Image>();
             RuntimeUiFactory.SetCircleImage(_reticleImage);
@@ -196,7 +200,7 @@ namespace SpaceAndCrafts.UI
             _targetAcquiredLabel = RuntimeUiFactory.Label(
                 _targetAcquiredBadge,
                 "TargetAcquiredLabel",
-                "CRAFT TARGET",
+                "WATER STAGGERS CRAFT",
                 14,
                 FontStyle.Bold,
                 new Color(0.82f, 1f, 0.96f, 1f),
@@ -277,6 +281,9 @@ namespace SpaceAndCrafts.UI
         {
             _lastLayoutWidth = Screen.width;
             _lastLayoutHeight = Screen.height;
+            _lastTextScale = AccessibilityPreferences.TextScale;
+            if (_targetAcquiredBadge != null)
+                _targetAcquiredBadge.sizeDelta = new Vector2(190f * _lastTextScale, 28f * _lastTextScale);
             var portrait = Screen.height > Screen.width * 1.15f;
             if (_panelRect == null)
             {
@@ -286,14 +293,15 @@ namespace SpaceAndCrafts.UI
             if (portrait)
             {
                 _panelRect.anchorMin = new Vector2(0.02f, 0.02f);
-                _panelRect.anchorMax = new Vector2(0.98f, 0.24f);
+                _panelRect.anchorMax = new Vector2(0.98f, Mathf.Min(0.42f, 0.02f + 0.22f * _lastTextScale));
             }
             else
             {
                 // Always stay sleek & compact in landscape so the world breathes
                 // and bottom-center/bottom-right HUD elements never collide.
                 _panelRect.anchorMin = new Vector2(0.018f, 0.018f);
-                _panelRect.anchorMax = new Vector2(0.255f, 0.162f);
+                _panelRect.anchorMax = new Vector2(Mathf.Min(0.46f, 0.018f + 0.237f * _lastTextScale),
+                    Mathf.Min(0.32f, 0.018f + 0.144f * _lastTextScale));
             }
         }
 
@@ -344,7 +352,7 @@ namespace SpaceAndCrafts.UI
         {
             if (abilities == null) return "PAPER GATE";
             if (abilities.IsPhased) return $"SLIP {abilities.PhaseSecondsRemaining:0.0}s";
-            return abilities.HasPhaseTargetInReachForHud ? "READY!" : "PAPER GATE";
+            return abilities.HasPhaseTargetInReachForHud ? "NEAR GATE" : "FIND GATE";
         }
 
         private string GetHint(string actionName, string bindingGroup, string keyboardFallback, string gamepadFallback)

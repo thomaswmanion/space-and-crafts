@@ -299,8 +299,12 @@ namespace SpaceAndCrafts.Gameplay
                 return;
             }
 
-            var shader = Shader.Find("Universal Render Pipeline/Unlit")
-                ?? Shader.Find("Unlit/Color") ?? Shader.Find("Sprites/Default");
+            // Sprite/Default multiplies line vertex colors, including their alpha.
+            // The URP Unlit fallback needs a separate material tint on pipelines
+            // where the sprite shader is unavailable.
+            var spriteShader = Shader.Find("Sprites/Default");
+            var shader = spriteShader ?? Shader.Find("Universal Render Pipeline/Unlit")
+                ?? Shader.Find("Unlit/Color");
             if (shader == null)
             {
                 Debug.LogWarning("[Space & Crafts] Awakened rainbow routes skipped: no unlit shader is available.");
@@ -311,17 +315,16 @@ namespace SpaceAndCrafts.Gameplay
             routeObject.transform.SetParent(transform, false);
             _rainbowRouteRoot = routeObject.transform;
 
-            // Share the seven color materials across every destination route. Each
-            // LineRenderer retains its own vertex colors, so the completion fade
-            // stays independent while avoiding 63 duplicate material instances.
+            // Vertex color supplies the road bands and the traveling reveal.
+            // Share white materials to keep the seven bands inexpensive.
             _rainbowRouteRailMaterials = new Material[RainbowRouteColors.Length];
             for (var band = 0; band < RainbowRouteColors.Length; band++)
             {
-                var color = RainbowRouteColors[band];
+                var color = spriteShader != null ? Color.white : RainbowRouteColors[band];
                 var material = new Material(shader) { name = $"Mat_AwakenedRainbowRoute_{band}" };
                 if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", color);
-                else material.color = color;
                 if (material.HasProperty("_Color")) material.SetColor("_Color", color);
+                else material.color = color;
                 if (material.HasProperty("_Surface"))
                 {
                     material.SetFloat("_Surface", 1f);
@@ -332,16 +335,15 @@ namespace SpaceAndCrafts.Gameplay
                     material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
                     material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
                 }
-                if (material.HasProperty("_EmissionColor"))
-                {
-                    material.EnableKeyword("_EMISSION");
-                    material.SetColor("_EmissionColor", new Color(color.r, color.g, color.b, 1f) * 0.5f);
-                }
                 _rainbowRouteRailMaterials[band] = material;
             }
 
-            var playerObject = GameObject.FindGameObjectWithTag("Player");
-            var routeOrigin = playerObject != null ? playerObject.transform.position : Vector3.zero;
+            // Roads belong to the hub. Their direction must remain identical
+            // after a save reload or when Splat approaches the King from a
+            // different side of the castle.
+            var routeOrigin = Vector3.zero;
+            foreach (var gate in gatewayBounds) routeOrigin += gate.center;
+            routeOrigin /= gatewayBounds.Length;
             var madeRoutes = 0;
             const int samples = 32;
             for (var routeIndex = 0; routeIndex < destinations.Count; routeIndex++)
@@ -463,6 +465,11 @@ namespace SpaceAndCrafts.Gameplay
                 rail.startColor = color;
                 rail.endColor = color;
             }
+            SetRainbowRouteStarAlpha(alpha);
+        }
+
+        private void SetRainbowRouteStarAlpha(float alpha)
+        {
             if (_rainbowRouteStarMaterials == null) return;
             foreach (var material in _rainbowRouteStarMaterials)
             {
@@ -472,6 +479,32 @@ namespace SpaceAndCrafts.Gameplay
                 if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", color);
                 material.color = color;
             }
+        }
+
+        // During the reveal, light travels out from each gate along its road.
+        // A small route delay lets the nine branches read as separate paths.
+        private void SetRainbowRouteWave(float progress)
+        {
+            var routeCount = _rainbowRouteRails.Count / RainbowRouteColors.Length;
+            for (var route = 0; route < routeCount; route++)
+            {
+                var delay = routeCount > 1 ? 0.18f * route / (routeCount - 1) : 0f;
+                var near = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(delay, delay + 0.32f, progress));
+                var far = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(delay + 0.42f, delay + 0.82f, progress));
+                for (var band = 0; band < RainbowRouteColors.Length; band++)
+                {
+                    var rail = _rainbowRouteRails[route * RainbowRouteColors.Length + band];
+                    if (rail == null) continue;
+                    var start = RainbowRouteColors[band];
+                    var end = start;
+                    start.a = near * 0.9f;
+                    end.a = far * 0.9f;
+                    rail.startColor = start;
+                    rail.endColor = end;
+                }
+            }
+
+            SetRainbowRouteStarAlpha(Mathf.SmoothStep(0f, 0.9f, progress));
         }
 
         private void BuildRouteStars()
@@ -626,7 +659,7 @@ namespace SpaceAndCrafts.Gameplay
                     mat.color = c;
                 }
 
-                SetRainbowRouteAlpha(t * 0.9f);
+                SetRainbowRouteWave(t);
 
                 yield return null;
             }

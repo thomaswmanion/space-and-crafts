@@ -73,7 +73,7 @@ namespace SpaceAndCrafts.Art
             var footL = Bone(legL, "Bone_FootL", new Vector3(0f, -0.08f, 0.02f));
             var footR = Bone(legR, "Bone_FootR", new Vector3(0f, -0.08f, 0.02f));
 
-            var body = Make(chest, "ART_SplatBody", OrganicMeshFactory.SoftBlob(4, 0.59f, 1.0f, 0.025f));
+            var body = Make(chest, "ART_SplatBody", OrganicMeshFactory.SoftBlob(4, 0.59f, 1.0f, 0.008f));
             body.transform.localPosition = new Vector3(0f, -0.05f, 0f);
             body.transform.localScale = Vector3.one;
             applyMat(body, "Mat_SplatBody", new Color(0.88f, 0.83f, 0.72f), 0f, 0.12f);
@@ -92,8 +92,8 @@ namespace SpaceAndCrafts.Art
             capStrap.transform.localRotation = cap.transform.localRotation;
             applyMat(capStrap, "Mat_SplatCapStrap", new Color(0.38f, 0.15f, 0.80f), 0f, 0.22f);
 
-            MakeEye(chest, "ART_EyeRootL", new Vector3(-0.205f, 0.215f, 0.396f), applyMat);
-            MakeEye(chest, "ART_EyeRootR", new Vector3(0.205f, 0.215f, 0.396f), applyMat);
+            MakeEye(chest, "ART_EyeRootL", new Vector3(-0.195f, 0.205f, 0.462f), applyMat);
+            MakeEye(chest, "ART_EyeRootR", new Vector3(0.195f, 0.205f, 0.462f), applyMat);
             MakeBrow(chest, "ART_SplatBrowL", -1f, applyMat);
             MakeBrow(chest, "ART_SplatBrowR", 1f, applyMat);
 
@@ -105,7 +105,7 @@ namespace SpaceAndCrafts.Art
                 smilePath.Add(new Vector3(
                     Mathf.Lerp(-0.115f, 0.115f, t),
                     0.125f - arc * 0.06f,
-                    0.53f + arc * 0.022f));
+                    Mathf.Sqrt(Mathf.Max(0.001f, 0.59f * 0.59f - Mathf.Pow(Mathf.Lerp(-0.115f, 0.115f, t), 2f) - Mathf.Pow(0.175f - arc * 0.06f, 2f))) + 0.009f));
             }
             var smile = Make(chest, "ART_SplatSmile", OrganicMeshFactory.TubeAlongPath(
                 smilePath, 0.018f, 12, "Splat_Smile"));
@@ -116,6 +116,8 @@ namespace SpaceAndCrafts.Art
 
             MakeArm(armL, armTipL, -1f, -18f, applyMat);
             MakeArm(armR, armTipR, 1f, 18f, applyMat);
+
+            SplatCapDetails.Install(visual.transform);
 
             return visual.transform;
         }
@@ -259,6 +261,10 @@ namespace SpaceAndCrafts.Art
             // color; a single tiny catchlight gives them warmth without rings,
             // teal layers, cheeks, or the wide startled look of earlier passes.
             eyeRoot.localScale = Vector3.one * 0.86f;
+            // Orient the entire eye assembly along the shell normal so its
+            // outer edge stays seated in side views.
+            var normal = (localPos - new Vector3(0f, -0.05f, 0f)).normalized;
+            eyeRoot.localRotation = Quaternion.FromToRotation(Vector3.forward, normal);
             var iris = Make(eyeRoot, "ART_Iris", OrganicMeshFactory.SoftBlob(3, 0.125f, 1f, 0.002f));
             iris.transform.localPosition = new Vector3(0f, 0f, 0.035f);
             iris.transform.localScale = new Vector3(0.80f, 1.42f, 0.52f);

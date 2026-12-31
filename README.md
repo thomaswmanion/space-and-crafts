@@ -18,3 +18,7 @@ See `TRY_THE_GAME.md` for current launch and control notes.
 All project C# scripts and authored non-review scenes are included. Unity dependency data was used to include referenced assets for all authored scenes, resources, ScriptableObjects, and scripts. Historical Meshy generation/review archives and build/cache outputs remain in the original workspace and are not required by the authored game scenes; they are excluded from this runnable source snapshot to keep the GitHub repo within normal repository limits.
 
 The old upstream `master` remains untouched. This branch is prepared as `main-2` for review and subsequent game iteration.
+
+## Creative direction
+
+See the [world and crafting vision](docs/WORLD_AND_CRAFTING_VISION.md), [production goal](GOAL.md), [backlog](TODO.md), and [current scorecard](docs/ODYSSEY_SCORECARD.md). Rainbow Kingdom is the first level and permanent hub for an open-world STEM crafting adventure.

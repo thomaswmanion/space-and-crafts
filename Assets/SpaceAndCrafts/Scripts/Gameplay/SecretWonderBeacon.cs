@@ -16,6 +16,7 @@ namespace SpaceAndCrafts.Gameplay
         [SerializeField] private float pulseSpeed = 2.4f;
         [SerializeField] private float pulseAmp = 0.08f;
 
+        [SerializeField] private bool manualActivation;
         private bool _claimed;
         private Vector3 _restScale;
         private Renderer[] _renderers;
@@ -27,7 +28,23 @@ namespace SpaceAndCrafts.Gameplay
         {
             wonderId = id;
             wonderToast = toast;
+            // Runtime-created beacons receive their ID after Awake. Restore the
+            // configured ID as well as the serialized scene-authored case.
+            if (Application.isPlaying && PlayerProgressSave.ShouldRestoreSessionProgress
+                && SecretWonderRegistry.Ensure().HasClaimed(wonderId))
+            {
+                _claimed = true;
+                gameObject.SetActive(false);
+            }
         }
+
+        public void ConfigureManual(string id, string toast)
+        {
+            manualActivation = true;
+            Configure(id, toast);
+        }
+
+        public bool ClaimManually() => manualActivation && Claim();
 
         private void Awake()
         {
@@ -64,7 +81,7 @@ namespace SpaceAndCrafts.Gameplay
 
         private void Update()
         {
-            if (_claimed)
+            if (_claimed || manualActivation)
             {
                 return;
             }
@@ -91,7 +108,7 @@ namespace SpaceAndCrafts.Gameplay
 
         private void OnTriggerEnter(Collider other)
         {
-            if (_claimed || other.GetComponentInParent<Player.SplatMotor>() == null)
+            if (_claimed || manualActivation || other.GetComponentInParent<Player.SplatMotor>() == null)
             {
                 return;
             }
@@ -99,16 +116,17 @@ namespace SpaceAndCrafts.Gameplay
             Claim();
         }
 
-        private void Claim()
+        private bool Claim()
         {
-            if (_claimed)
-            {
-                return;
-            }
-
-            _claimed = true;
+            if (_claimed) return false;
             var registry = SecretWonderRegistry.Ensure();
-            registry.TryClaim(wonderId);
+            if (!registry.TryClaim(wonderId))
+            {
+                _claimed = true;
+                gameObject.SetActive(false);
+                return false;
+            }
+            _claimed = true;
             TempCraftSparkBurst.Spawn(transform.position + Vector3.up * 0.5f, 14, 0.55f);
             TempSfxPlayer.PlayExpose();
             GameplayFeedback.Toast(wonderToast);
@@ -121,6 +139,7 @@ namespace SpaceAndCrafts.Gameplay
             }
 
             Destroy(gameObject, 0.6f);
+            return true;
         }
     }
 }

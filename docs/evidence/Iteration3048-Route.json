@@ -1,0 +1,152 @@
+{
+  "fieldTableOpened": true,
+  "fieldTableClosed": true,
+  "collected": [
+    "component_spring",
+    "material_rainbow_goo",
+    "component_metal_dish",
+    "component_power_crystal"
+  ],
+  "crafted": [
+    "boing_o_matic",
+    "craft_pinwheel_boost"
+  ],
+  "workshopReached": true,
+  "interacted": true,
+  "castlePowered": true,
+  "gatePassed": false,
+  "bossHits": 0,
+  "bossDefeated": false,
+  "rescueCompleted": false,
+  "hubUnlocked": false,
+  "rescue": false,
+  "stopReason": "no story progress",
+  "elapsedSeconds": 171,
+  "trail": [
+    {
+      "event": "target",
+      "id": "component_spring",
+      "position": {
+        "x": 0,
+        "y": 0.2949999272823334,
+        "z": -1.079999566078186
+      },
+      "distance": 11.92898771757303
+    },
+    {
+      "event": "target",
+      "id": "component_metal_dish",
+      "position": {
+        "x": 1.0158674716949463,
+        "y": 0.29499998688697815,
+        "z": 9.882162094116211
+      },
+      "distance": 3.479118103921303
+    },
+    {
+      "event": "target",
+      "id": "component_power_crystal",
+      "position": {
+        "x": -1.681449055671692,
+        "y": 0.5366785526275635,
+        "z": 11.368069648742676
+      },
+      "distance": 5.5957130548478995
+    },
+    {
+      "event": "target",
+      "id": "workshop",
+      "position": {
+        "x": 1.3757200241088867,
+        "y": 0.6615701913833618,
+        "z": 14.55301570892334
+      },
+      "distance": 7.062268144067283
+    },
+    {
+      "event": "target",
+      "id": "pinwheel_station",
+      "position": {
+        "x": 2.2109017372131348,
+        "y": 0.29500001668930054,
+        "z": 20.822223663330078
+      },
+      "distance": 11.821944906675293
+    },
+    {
+      "event": "target",
+      "id": "arrival_signal_pinwheel",
+      "position": {
+        "x": 7.4139885902404785,
+        "y": 0.5078790187835693,
+        "z": 10.294142723083496
+      },
+      "distance": 7.691290517548124
+    },
+    {
+      "event": "target",
+      "id": "Checkpoint_GulchFar",
+      "position": {
+        "x": 10.83261489868164,
+        "y": 1.6268211603164673,
+        "z": 15.10400390625
+      },
+      "distance": 23.536950500635612
+    },
+    {
+      "event": "no-story-progress",
+      "id": "Checkpoint_GulchFar",
+      "position": {
+        "x": 1.1711528301239014,
+        "y": -0.09369851648807526,
+        "z": 34.36895751953125
+      },
+      "focus": "",
+      "cameraView": {
+        "cameraPosition": {
+          "x": 1.9644577503204346,
+          "y": 3.449772596359253,
+          "z": 27.649160385131836
+        },
+        "playerViewport": {
+          "x": 0.4792216122150421,
+          "y": 0.48177868127822876,
+          "z": 7.204343795776367
+        },
+        "armBlocker": "",
+        "finalBlocker": "",
+        "sightHits": [
+          {
+            "collider": "World1_CreekCraftWalkway",
+            "point": {
+              "x": 1.2960455417633057,
+              "y": 0.9275743961334229,
+              "z": 33.31103515625
+            },
+            "distance": 6.23418664932251
+          },
+          {
+            "collider": "World1_CreekCraftWalkway",
+            "point": {
+              "x": 1.2043347358703613,
+              "y": 1.0605970621109009,
+              "z": 34.087886810302734
+            },
+            "distance": 6.909640312194824
+          }
+        ],
+        "clearSamples": 1
+      },
+      "grounded": false,
+      "verticalVelocity": -28,
+      "target": {
+        "x": 0,
+        "y": 1.7936302423477173,
+        "z": 35.999996185302734
+      },
+      "targetDistance": 2.0079556969088856,
+      "weakPointExposed": false
+    }
+  ],
+  "errors": []
+}

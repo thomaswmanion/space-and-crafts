@@ -1,3 +1,13 @@
+## Active production goal
+
+Build an original open-world mascot adventure with expandable STEM crafting. Aim for 95/100 across the complete [scorecard](docs/ODYSSEY_SCORECARD.md), with acceptance based on playable evidence. Follow [TODO](TODO.md) for the current Rainbow milestone and [campaign pacing](docs/CAMPAIGN_PACING.md) for the ten-kingdom length targets.
+
+## Current world direction
+
+The family’s direction is an open-world adventure with freely chosen land-based challenges, reusable inventions and expandable STEM crafting. The Rainbow hub connects nine further kingdoms after the King’s rescue.
+
+Space & Crafts is an open-world mascot adventure with hands-on STEM crafting. Explore freely, discover materials, combine them into inventions and test their effects. Story objectives provide direction while optional quests and experiments reward curiosity. Rainbow Kingdom is the permanent hub, targeting about 100 soccer fields of connected walkable land. See [World and crafting vision](docs/WORLD_AND_CRAFTING_VISION.md) for acceptance and pacing.
+
 ## Iteration 2243 — World 2 becomes Beeping Caves Kingdom
 
 The realm sequence now follows the updated family direction: Rainbow Kingdom World 1; Beeping Caves Kingdom — Chime Hollows World 2; Leaf Lands — Magnet Marsh World 3; Mountain Lands World 6. Catalog, serialized world display data, selector/hub labels, story/quality planning, and World 02 graybox authoring were aligned while preserving legacy scene/world/invention IDs. The Winding Spool is now the player-facing first craft part. Former leaf textures moved under the future World 03 art folder with their GUIDs intact. The Pingline Spooler now has source for a two-note latch signal plus visible cyan anchor pulses, so a required cue is not audio-only. Unity 6000.5.4f1 batch editor applied and saved the existing World 02 scene retheme (`saved=True`, 24 traversal-pad renderers updated, 12 embedded leaf-surface mesh names updated, editor exit 0); this is serialized scene authoring and script compilation, not a game build or test.

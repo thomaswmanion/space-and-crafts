@@ -1,6 +1,7 @@
 using System.Collections;
 using SpaceAndCrafts.Art;
 using SpaceAndCrafts.Audio;
+using SpaceAndCrafts.Rendering;
 using SpaceAndCrafts.Player;
 using SpaceAndCrafts.UI;
 using SpaceAndCrafts.VFX;
@@ -43,6 +44,7 @@ namespace SpaceAndCrafts.AI
         private const float MaxTelegraphViewportY = 0.92f;
         private static readonly Color WaterFlash = new(0.48f, 0.88f, 1f, 1f);
         private readonly RaycastHit[] _visibilityHitBuffer = new RaycastHit[24];
+        private readonly RaycastHit[] _pulseHitBuffer = new RaycastHit[24];
 
         private State _state;
         private float _stateStartedAt;
@@ -50,6 +52,8 @@ namespace SpaceAndCrafts.AI
         private float _nextBumpAt;
         private float _waterImmuneUntil;
         private float _waterStaggerUntil;
+        private float _cooledFuseUntil;
+        private Transform _cooledVisual;
         private float _nextVisibilityCheckAt;
         private Transform _splat;
         private PlayerRespawn _respawn;
@@ -57,14 +61,17 @@ namespace SpaceAndCrafts.AI
         private SphereCollider _contact;
         private Transform _tell;
         private Renderer _tellRenderer;
+        private BossSlamGroundTelegraph _groundTell;
         private Transform _visual;
         private bool _aggroReported;
         private int _waterShotsReceived;
         private int _fuseCooledToastCount;
         private Vector3 _tellRestScale = Vector3.one;
 
+        public bool IsDefeatedForDiagnostics => _state == State.Defeated;
         public bool IsFusingForDiagnostics => _state == State.FuseLit;
         public bool IsRecoveringForDiagnostics => _state == State.Recovery;
+        public bool IsCooledFuseForDiagnostics => _state == State.WaterStagger && Time.time < _cooledFuseUntil;
         public bool IsWaterStaggeredForDiagnostics => _state == State.WaterStagger;
         public float FuseProgressForDiagnostics => _state == State.FuseLit
             ? Mathf.Clamp01((Time.time - _stateStartedAt) / Mathf.Max(0.01f, fuseSeconds)) : 0f;
@@ -90,6 +97,8 @@ namespace SpaceAndCrafts.AI
 
         private void OnDisable()
         {
+            if (_groundTell != null) _groundTell.Hide();
+            SetCooledVisual(false);
             ReportAggro(false);
         }
 
@@ -149,6 +158,7 @@ namespace SpaceAndCrafts.AI
 
             if (_state == State.WaterStagger)
             {
+                SetCooledVisual(IsCooledFuseForDiagnostics);
                 if (Time.time < _waterStaggerUntil)
                 {
                     SetTell(false, 0f);
@@ -173,7 +183,11 @@ namespace SpaceAndCrafts.AI
                 return;
             }
 
-            var inNotice = distance <= noticeRadius;
+            // Ground pulses belong to the Orb's terrace. Do not arm from
+            // a horizontally nearby player on an elevated bridge or ledge.
+            var sameTerrace = _splat != null
+                && Mathf.Abs(_splat.position.y - transform.position.y) <= 1.2f;
+            var inNotice = distance <= noticeRadius && sameTerrace;
             ReportAggro(inNotice || _state == State.FuseLit || _state == State.Recovery);
 
             if (_state == State.FuseLit)
@@ -283,19 +297,27 @@ namespace SpaceAndCrafts.AI
                 return false;
             }
 
+            if (IsCooledFuseForDiagnostics)
+            {
+                _waterShotsReceived++;
+                Defeat(null, true);
+                return true;
+            }
             var cooledLiveFuse = _state == State.FuseLit;
-            _waterImmuneUntil = Time.time + WaterShotImmunitySeconds;
+            _cooledFuseUntil = cooledLiveFuse ? Time.time + 2.2f : 0f;
+            _waterImmuneUntil = Time.time + (cooledLiveFuse ? 0.4f : WaterShotImmunitySeconds);
             _state = State.WaterStagger;
             _stateStartedAt = Time.time;
-            _waterStaggerUntil = Time.time + Mathf.Max(MinimumWaterStaggerSeconds, staggerSeconds);
+            _waterStaggerUntil = Time.time + Mathf.Max(cooledLiveFuse ? 2.2f : MinimumWaterStaggerSeconds, staggerSeconds);
             _nextAttackAt = _waterStaggerUntil + 1.15f;
             SetTell(false, 0f);
             ReportAggro(false);
 
             if (cooledLiveFuse)
             {
+                SetCooledVisual(true);
                 _fuseCooledToastCount++;
-                GameplayFeedback.Toast("Doom Orb fuse cooled!");
+                GameplayFeedback.Toast("Fuse cooled! Spray again to disarm.");
             }
 
             var animator = GetComponentInChildren<CraftEnemyAnimator>(true);
@@ -324,12 +346,44 @@ namespace SpaceAndCrafts.AI
             var offset = Flat(_splat.position - transform.position);
             if (offset.sqrMagnitude > blastRadius * blastRadius) return;
 
+            // A ground pulse cannot hit a player on a bridge or lower terrace
+            // merely because their horizontal coordinates overlap the ring.
+            if (!Physics.Raycast(transform.position + Vector3.up * 0.5f, Vector3.down,
+                    out var support, 3f, _motor.GroundSupportMask, QueryTriggerInteraction.Ignore)
+                || Mathf.Abs(_motor.GroundSupportPoint.y - support.point.y) > 0.85f)
+                return;
+
+            if (!HasClearGroundPulsePath(support.point, _motor.GroundSupportPoint, _splat))
+                return;
+
             if (_respawn != null && !_respawn.IsInvulnerable)
             {
                 var push = offset.sqrMagnitude > 0.01f ? offset.normalized : transform.forward;
                 _respawn.ApplyKnockback(push + Vector3.up * 0.3f, knockbackSpeed);
                 TempSfxPlayer.PlayOuch();
             }
+        }
+
+        // Solid cover interrupts the ground pulse. The player and the Orb
+        // themselves are excluded, as are walkable surfaces on gentle slopes.
+        public bool HasClearGroundPulsePath(Vector3 source, Vector3 target, Transform player)
+        {
+            Vector3 start = source + Vector3.up * .4f;
+            Vector3 delta = target + Vector3.up * .4f - start;
+            float distance = delta.magnitude;
+            if (distance < .1f) return true;
+            int count = Physics.RaycastNonAlloc(start, delta / distance, _pulseHitBuffer,
+                distance, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                var hit = _pulseHitBuffer[i];
+                if (hit.collider == null || hit.normal.y >= .65f) continue;
+                var t = hit.collider.transform;
+                if (t == transform || t.IsChildOf(transform)
+                    || (player != null && (t == player || t.IsChildOf(player)))) continue;
+                return false;
+            }
+            return true;
         }
 
         private void OnTriggerEnter(Collider other)
@@ -368,10 +422,11 @@ namespace SpaceAndCrafts.AI
             if (voice != null) voice.PlayHurt();
         }
 
-        private void Defeat(SplatMotor motor)
+        private void Defeat(SplatMotor motor, bool disarmed = false)
         {
             if (_state == State.Defeated) return;
             _state = State.Defeated;
+            SetCooledVisual(false);
             ReportAggro(false);
             SetTell(false, 0f);
 
@@ -381,8 +436,8 @@ namespace SpaceAndCrafts.AI
             if (animator != null) animator.TriggerHitFlash(Color.white, 0.18f);
             TempSfxPlayer.PlayEnemyBonk(CraftEnemyAudioFamily.DoomOrb);
             CraftVfxDirector.PlayEnemyPop(transform.position + Vector3.up * 0.45f, new Color(1f, 0.52f, 0.26f));
-            GameplayFeedback.Toast("Doom Orb popped!");
-            motor.ApplyStompBounce(2.8f, true);
+            GameplayFeedback.Toast(disarmed ? "Doom Orb disarmed!" : "Doom Orb popped!");
+            if (motor != null) motor.ApplyStompBounce(2.8f, true);
             StartCoroutine(DefeatRoutine());
         }
 
@@ -411,9 +466,51 @@ namespace SpaceAndCrafts.AI
             Destroy(gameObject);
         }
 
+        private void SetCooledVisual(bool visible)
+        {
+            if (_cooledVisual == null && visible)
+            {
+                _cooledVisual = new GameObject("Cooled fuse droplets").transform;
+                _cooledVisual.SetParent(transform, false);
+                _cooledVisual.localPosition = Vector3.up * 1.05f;
+                for (int i = 0; i < 3; i++)
+                {
+                    float a = i * Mathf.PI * 2f / 3f;
+                    var drop = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                    drop.name = "Cooling droplet";
+                    drop.transform.SetParent(_cooledVisual, false);
+                    drop.transform.localPosition = new Vector3(Mathf.Cos(a) * .48f, .06f * (i % 2), Mathf.Sin(a) * .48f);
+                    drop.transform.localScale = new Vector3(.13f, .23f, .13f);
+                    drop.GetComponent<Collider>().enabled = false;
+                    var renderer = drop.GetComponent<Renderer>();
+                    if (RuntimeSurfaceMaterials.OpaqueTemplate != null)
+                        renderer.sharedMaterial = RuntimeSurfaceMaterials.OpaqueTemplate;
+                    var tint = new MaterialPropertyBlock();
+                    tint.SetColor("_BaseColor", new Color(.24f, .87f, 1f));
+                    tint.SetColor("_Color", new Color(.24f, .87f, 1f));
+                    renderer.SetPropertyBlock(tint);
+                }
+            }
+            if (_cooledVisual == null) return;
+            if (_cooledVisual.gameObject.activeSelf != visible) _cooledVisual.gameObject.SetActive(visible);
+            if (visible) _cooledVisual.localRotation = Quaternion.Euler(0, Time.time * 100f, 0);
+        }
+
         private void SetTell(bool visible, float radius)
         {
             CacheActorParts();
+            if (visible)
+            {
+                if (_groundTell == null) _groundTell = BossSlamGroundTelegraph.Create(transform);
+                if (_groundTell != null)
+                {
+                    // Keep the full blast boundary visible as the inner edge advances.
+                    _groundTell.SetRadius(radius, blastRadius);
+                    if (_tellRenderer != null) _tellRenderer.enabled = false;
+                    return;
+                }
+            }
+            else if (_groundTell != null) _groundTell.Hide();
             if (_tell == null) return;
             if (_tellRenderer != null) _tellRenderer.enabled = visible;
 

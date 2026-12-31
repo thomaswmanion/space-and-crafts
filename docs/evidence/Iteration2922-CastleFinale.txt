@@ -1,0 +1,11 @@
+Iteration 2922 - Rainbow Castle finale and approach
+Unity compilation: 0 errors, 0 warnings.
+Isolated staged Rattle-to-hub acceptance: 3 production keyboard jump/pound hits,
+phases 1→2→3, HUD dodge/strike/window drain, King and road waves, rescue camera
+Splat/King/ship beats, ship/world save and reload, nine routes and 63 rails passed.
+Castle approach mesh and banner beacon were verified on first entry and after reload.
+An earlier live inspection found the approach missing after reload; scene-load
+registration was corrected and the integrated test passed.
+The report's King-facing value is post-reload; the pre-reload rescue gate passed.
+The staged test does not establish natural full-route traversal or human feel.
+WebGL build and visual review deferred under the batch workflow. No measured minutes.

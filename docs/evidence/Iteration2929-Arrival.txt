@@ -1,0 +1,14 @@
+Iteration 2929 - Arrival controls, encounters and craft payoff (2026-12-29)
+
+- Splat buffered descending jump taps retain at least 85 ms of hold before jump cut.
+- Mite telegraphs require nearby vertical support. Floater committed dives target sampled walkable ground.
+- Field craft completion directs players to the pinwheel or unfolding bridge. The final bridge plank triggers a far-bank spark and crossing guidance; restoring saves remains silent.
+- The opt-in WebGL inspector supports an Arrival inspection route; the harness exposes --inspect-arrival.
+
+Verification
+- Initial WebGL build failed with a static-call error in the new inspector. Fixed it and recompiled successfully.
+- Final Release WebGL build succeeded, 124422938 bytes, 160.7 s, 0 errors and 0 warnings.
+- Isolated Gulch route passed with debug steering, checkpoint reached, 43/43 creek support samples, no rescue warp, 0/270 camera-center off-frame and 270/270 body visible.
+- Final browser reached Arrival. At viewport (0.82, 0.72), the previously failing Vesper signal-wheel cube reported Universal Render Pipeline/Lit, supported=True, 5 passes. A second sample identified a supported URP lookout support. Bounds-only candidates are approximate. [Arrival screenshot](Iteration2929-Arrival-WebGL.png).
+- The first browser staging attempt remained at the title; a later session reached Arrival. The exact effect of the direct staging flag versus menu input was not established.
+- Jump tap feel, live enemy combat, craft cue timing, full ordinary-input clear, duration, audio and reference 60 FPS remain unverified. Preview closed; Editor retained on 7800.

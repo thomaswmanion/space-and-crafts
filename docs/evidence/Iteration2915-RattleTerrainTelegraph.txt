@@ -1,0 +1,11 @@
+Iteration 2915 - controlled Unity Play Mode
+RainbowWorld_Arrival: invoked Rattle SetDangerRing at radii 0.4 and 2.5 m.
+The inner edge moved from 0.340 to 2.440 m in the same frame.
+Mesh: 576 indices; renderer enabled during warning and hidden afterward.
+A hot-reload test initially exposed zeroed runtime direction arrays;
+the final implementation rebuilds them after domain reload.
+Unity recompile: 0 errors, 0 warnings.
+Release WebGL: 124288126 bytes, 192.6 s, 0 errors, 0 warnings.
+Fresh isolated browser reached the menu; preview closed.
+This staged check does not establish visual clarity on a natural sloped route,
+impact timing, or human dodge feel.

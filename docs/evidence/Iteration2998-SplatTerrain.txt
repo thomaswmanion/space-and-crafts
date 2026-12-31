@@ -1,0 +1,6 @@
+2026-12-30 | Iteration 2998 | Splat and terrain
+Implemented active imported-rig travel lean in motor coordinates and preserved material property blocks with cached shader fallbacks. Refined organic fallback geometry and time-based foot recovery. Added regional terrain pigments and distance-faded brush bands without changing height or collision.
+
+Unity isolated motion check passed: moved, airborne and landed; idle visual step 0.000 m, head step 0.81 degrees, camera arm 5.45–5.57 m. This checks staged motion, not human feel.
+WebGL build build_375a59702970 succeeded in 192.9 s, 124,681,037 bytes, 0 warnings and 0 errors. Fresh isolated Chrome reached Arrival. See Iteration2998-Arrival.png (render inspector overlay enabled). Preview closed; only Unity port 7800 remains.
+Arrival opts into the imported rig. Organic fallback changes were not observed there. Regional ground was not reached in the browser sample. Silhouette in natural motion, regional rendering, controller feel and performance remain unreviewed. No score increase.

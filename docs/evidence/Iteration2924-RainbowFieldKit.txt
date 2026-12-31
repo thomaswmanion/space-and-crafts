@@ -1,0 +1,24 @@
+Iteration 2924 - Rainbow ability, movement and enemy batch
+Date: 2026-12-29
+Unity Editor 6000.5.4f1, isolated save.
+
+Implemented
+- Splat's authored rig banks into real turns and reaches during ordinary jumps. Grounded footsteps follow actual travel distance; landing camera impact scales with speed.
+- Camera occlusion recovery blends only through validated safe poses, otherwise using the safe alternate.
+- Shimmer and Phase show a player-visible translucent echo and grounded ring. Splat carries a small paper field pack with a spool, flap and straps attached to the body bone.
+- The optional meadow garden restores three numbered blooms using Water Spray in order and saves its reward.
+- Scissors Mites commit their strike to the actual blade facing. Pencil Poppers lock a target during charge, show a short aim cue and fire toward the locked point.
+- Castle signal links became local rings around the final post after screenshots showed the long lines crossing the boss view.
+
+Verification
+- Unity compiled with 0 errors and 0 warnings. git diff --check passed.
+- Isolated Play Mode completed both field crafts, meadow/overlook discoveries, all three signal repairs and Continue reload with the existing debug-steered route.
+- Staged production Water Spray rejected bloom 2 out of order, then accepted blooms 1, 2 and 3. The final save and Continue reload restored garden completion and its registry ID.
+- Production input activated Shimmer with 7 visible echo renderers and a ground ring. Water Spray ended the cloak while retaining cooldown. Phase activated against the real gate and restored collision after expiry.
+- A staged Pencil Popper charge showed the cue and locked its aim. Moving Splat 1.8 m sideways left the target unchanged and one shot fired.
+- Editor screenshots: Arrival idle and shimmer, before the pack and signal-ring revisions; Castle signal lines before the ring revision; close field pack view before the final strap and spool fit adjustment. The final pack fit and rings compiled after those captures.
+- Human controls, camera comfort, live scissors dodge, audio mix, final visual fit, WebGL and full-slice duration remain unaccepted. No WebGL build this batch.
+- Unity skill references used: using-unity, unity-cli, unity-pipeline. The CLI updated to 1.4.0. Task-owned Play Mode stopped.
+- Scores remain 457/12 = 38.08 (38 rounded), Game Length 10/100. No measured minutes added.
+
+Captures: [idle](Iteration2924-Arrival-Idle.png), [shimmer](Iteration2924-Arrival-Shimmer.png), [Castle before rings](Iteration2924-Castle-BeforeSignalRings.png), [pack before straps](Iteration2924-Splat-FieldPack-BeforeStraps.png).

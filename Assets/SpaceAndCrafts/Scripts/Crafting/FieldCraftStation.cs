@@ -1,3 +1,4 @@
+using SpaceAndCrafts.Rendering;
 using System.Collections;
 using System.Collections.Generic;
 using SpaceAndCrafts.Art;
@@ -29,6 +30,7 @@ namespace SpaceAndCrafts.Crafting
         private bool _building;
         private bool _built;
         private BuildAssemblyPresenter _presenter;
+        private FieldCraftBlueprintDisplay _blueprint;
         private Transform _ring;
         private Mesh _ringMesh;
         private Material _ringMat;
@@ -75,6 +77,7 @@ namespace SpaceAndCrafts.Crafting
             accentColor = tint;
             targetBridge = bridge;
             targetPinwheel = pinwheel;
+            _blueprint?.Invalidate();
             RestoreCompletedInvention();
         }
 
@@ -88,6 +91,7 @@ namespace SpaceAndCrafts.Crafting
             _presenter = GetComponent<BuildAssemblyPresenter>() ?? gameObject.AddComponent<BuildAssemblyPresenter>();
             EnsureStationColliderAndVisual();
             CreateReadinessRing();
+            _blueprint = GetComponent<FieldCraftBlueprintDisplay>() ?? gameObject.AddComponent<FieldCraftBlueprintDisplay>();
             RestoreCompletedInvention();
         }
 
@@ -99,6 +103,8 @@ namespace SpaceAndCrafts.Crafting
 
         private void Update()
         {
+            _blueprint?.Refresh(requiredCollectibleIds, inventory, _built, targetPinwheel != null, accentColor,
+                targetPinwheel != null ? targetPinwheel.transform : targetBridge != null ? targetBridge.transform : null);
             if (_ring == null || _ringMat == null)
             {
                 return;
@@ -180,7 +186,12 @@ namespace SpaceAndCrafts.Crafting
             SetCanInteract(false);
             GameEvents.RaiseBuildCompleted(inventionId);
             TempCraftSparkBurst.Spawn(transform.position + Vector3.up * 0.8f, 14, 0.55f);
-            GameplayFeedback.Toast($"{displayName} crafted!");
+            var payoff = targetPinwheel != null
+                ? "Step onto the pinwheel to catch its updraft."
+                : targetBridge != null
+                    ? "Watch the planks unfold."
+                    : "Ready to use.";
+            GameplayFeedback.Toast($"{displayName} crafted! {payoff}");
         }
 
         private void RestoreCompletedInvention()
@@ -230,14 +241,14 @@ namespace SpaceAndCrafts.Crafting
                 return;
             }
 
-            var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-            if (shader == null) return;
+            var template = RuntimeSurfaceMaterials.OpaqueTemplate;
+            if (template == null) return;
 
             var stool = RuntimeCylinderVisual.Create("CraftBenchStump");
             stool.transform.SetParent(transform, false);
             stool.transform.localPosition = new Vector3(0f, 0.34f, 0f);
             stool.transform.localScale = new Vector3(0.92f, 0.34f, 0.92f);
-            var woodMat = new Material(shader) { name = "Mat_FieldCraftWood" };
+            var woodMat = new Material(template) { name = "Mat_FieldCraftWood" };
             var woodCol = new Color(0.76f, 0.53f, 0.31f);
             if (woodMat.HasProperty("_BaseColor")) woodMat.SetColor("_BaseColor", woodCol);
             else woodMat.color = woodCol;
@@ -249,7 +260,7 @@ namespace SpaceAndCrafts.Crafting
             cloth.transform.SetParent(transform, false);
             cloth.transform.localPosition = new Vector3(0f, 0.7f, 0f);
             cloth.transform.localScale = new Vector3(0.72f, 0.04f, 0.56f);
-            var bpMat = new Material(shader) { name = "Mat_FieldCraftBlueprint" };
+            var bpMat = new Material(template) { name = "Mat_FieldCraftBlueprint" };
             var bpCol = new Color(0.24f, 0.58f, 0.94f);
             if (bpMat.HasProperty("_BaseColor")) bpMat.SetColor("_BaseColor", bpCol);
             else bpMat.color = bpCol;
@@ -258,8 +269,8 @@ namespace SpaceAndCrafts.Crafting
 
         private void CreateReadinessRing()
         {
-            var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-            if (shader == null) return;
+            var template = RuntimeSurfaceMaterials.OpaqueTemplate;
+            if (template == null) return;
 
             var ringObj = new GameObject("~FieldCraftRing");
             ringObj.transform.SetParent(transform, false);
@@ -269,7 +280,7 @@ namespace SpaceAndCrafts.Crafting
             var renderer = ringObj.AddComponent<MeshRenderer>();
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
-            _ringMat = new Material(shader) { name = "~FieldCraftRingMat" };
+            _ringMat = new Material(template) { name = "~FieldCraftRingMat" };
             if (_ringMat.HasProperty("_EmissionColor")) _ringMat.EnableKeyword("_EMISSION");
             renderer.sharedMaterial = _ringMat;
             _ring = ringObj.transform;

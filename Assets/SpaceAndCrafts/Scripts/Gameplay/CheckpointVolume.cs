@@ -21,6 +21,7 @@ namespace SpaceAndCrafts.Gameplay
 
         private bool _gulchCrossingActivated;
         private bool _gulchNearBankApproachSeen;
+        private bool _gulchReturnHintShown;
         private SplatMotor _cachedMotor;
         private PlayerRespawn _cachedRespawn;
 
@@ -118,6 +119,15 @@ namespace SpaceAndCrafts.Gameplay
                 _gulchCrossingActivated = true;
                 ActivateCheckpoint(_cachedRespawn);
             }
+            else if (!_gulchNearBankApproachSeen && !_gulchReturnHintShown
+                && signedDistance >= GulchFarBankArrivalDistance
+                && signedDistance <= 3f && motor.transform.position.y >= transform.position.y - 1.2f)
+            {
+                // Explain the missing approach without granting a checkpoint from
+                // an incidental far-bank touch or repeatedly interrupting play.
+                _gulchReturnHintShown = true;
+                GameplayFeedback.Toast("Gulch checkpoint: approach from the near bank to register the crossing.");
+            }
         }
 
         private void OnTriggerEnter(Collider other)
@@ -148,8 +158,11 @@ namespace SpaceAndCrafts.Gameplay
             }
 
             GameEvents.RaiseCheckpointReached(QuestProgressId);
-            GameplayFeedback.Toast("Checkpoint!");
             TempCraftSparkBurst.Spawn(pose.position + Vector3.up * 0.5f, 6, 0.3f);
+            if (string.Equals(QuestProgressId, "Checkpoint_GulchFar", StringComparison.Ordinal))
+                GameplayFeedback.Toast("Gulch checkpoint saved! Follow the lanterns toward Rainbow Castle.");
+            else
+                GameplayFeedback.Toast("Checkpoint!");
         }
 
         public static string BuildHierarchyPath(Transform node)

@@ -1,0 +1,10 @@
+2026-12-30 | Iteration 3004 | Castle land approach
+
+Player action: Follow the open hub's west land route into the powered Castle gate.
+Pass condition: Live motor crosses gate, at least 80% supported samples, no step >= 2 m.
+
+Initial east waypoint route stalled at 2/10. Corrected to the existing west route and aligned ground paint. Retest: 13/13 waypoints, gate crossed, 1563/1627 supported samples, maximum step 0.27 m. Signal was staged; movement used live motor input. This does not verify natural discovery, east route or end-to-end story play.
+Coach now guides either signal and does not require Boing-O-Matic once powered. Gate reminders explain both choices.
+
+WebGL build_73201b388f7d succeeded in 163852 ms, 124684945 bytes, 0 errors and 0 warnings. Dedicated browser reached title and Arrival. Preview closed. No natural route or frame pacing acceptance.
+Scores unchanged at 537/12 = 44.75, rounded 45. Game Length 10/100. No new duration measurement.

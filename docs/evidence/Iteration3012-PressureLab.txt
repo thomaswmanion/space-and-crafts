@@ -1,0 +1,5 @@
+Iteration 3012 | 2026-12-30 | Pressure Routing Lab
+
+Unity recompiled successfully. The isolated ArrivalLandBatch check used live interaction and water aim with staged positions. Wrong route rejected, three stages completed and final claim persisted. Initial probe exposed a null visual property block; initialization was corrected and the retest passed.
+
+Release WebGL build build_cbd4f6c66f41 succeeded with zero errors or warnings. Browser smoke reached Arrival. Preview closed. Natural discovery, visual readability and atlas navigation remain unreviewed. No campaign duration or reference-hardware FPS measurement was added.

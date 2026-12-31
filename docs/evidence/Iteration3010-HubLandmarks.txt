@@ -1,0 +1,10 @@
+2026-12-30 | Iteration 3010 | Hub landmarks
+
+Player action: Walk from the hub to the Ribbon Landing sculpture.
+Pass condition: Reach within 3 m with at least 80% supported samples, with landmark and signs present.
+
+Guided live motor reached 2.7 m from the sculpture, 389/400 supported samples. Ground raycast and renderer presence checks passed. The sculpture uses three batched ribbon meshes. Junction boards point toward the west connector and Castle footbridge. The atlas selects the sculpture for Ribbon Landing.
+An initial source formatting error was corrected before the passing compile and walk. Natural visibility, sign readability and manual navigation remain unreviewed.
+
+WebGL build_c72118dba8ea succeeded with 0 errors and 0 warnings, 124698484 bytes. Dedicated browser reached title and Arrival; preview closed.
+Scores unchanged at 537/12 = 44.75, rounded 45. Game Length 10/100. No new duration measurement.

@@ -1,0 +1,19 @@
+Iteration 3038 | Local date 2026-12-30
+
+Delivered
+- The optional Homecoming Beacon lights lamps for Pulley Yard, Magnet Garden and Starloom Springs. After all three discoveries, interacting lights a persistent crown at Ribbon Landing.
+- Doom Orb ground pulses respect solid cover between the Orb and Splat.
+- Pressure Jet placement previews a short curved launch trajectory.
+- Manual camera orbit retains control for 0.65 seconds after look input ends before automatic framing resumes.
+
+Verification
+- Unity compiled and isolated Play Mode passed staged beacon claims, cover collider paths, jet arc geometry and camera ownership timing.
+- Beacon rejected premature interaction and saved its reward after all three staged discoveries. A full scene reload was not exercised.
+- The first jet probe lacked the recipe unlock. Added a test-only isolated build event and the retest passed.
+- WebGL built with 0 errors and 0 warnings, 124,773,367 bytes, 180.39 seconds. Headless Chrome boot and smoke completed with no JavaScript errors.
+- Preview and temporary browser profile cleaned up. Unity remains on 7800.
+
+Limits
+Discovery claims were staged. The cover test checks the path query, not a full live attack. The arc approximates gravity without collision forecasting. Camera timing is a helper test. Natural play, visual quality and full save/reload remain unreviewed. No additional kingdom or measured campaign time was added.
+
+Score remains 537/12 = 44.75 (45 rounded), game length 10/100.

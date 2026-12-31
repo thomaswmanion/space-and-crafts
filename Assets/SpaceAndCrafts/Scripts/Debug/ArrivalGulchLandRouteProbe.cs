@@ -97,6 +97,19 @@ namespace SpaceAndCrafts.Debugging
                 yield return new WaitForEndOfFrame();
             }
 
+            var lookout = FindAnyObjectByType<CraftCreekLookout>();
+            bool SupportedLookout(float z)
+            {
+                return lookout != null && Physics.Raycast(new Vector3(10f, 12f, z), Vector3.down,
+                    out var hit, 28f, motor.GroundSupportMask, QueryTriggerInteraction.Ignore)
+                    && hit.collider.transform.IsChildOf(lookout.transform) && hit.normal.y >= .7f;
+            }
+            if (!SupportedLookout(22.5f) || !SupportedLookout(25.2f))
+            {
+                Finish(false, "[GulchLandProbe] FAIL: creek lookout ramp or deck lacks walkable support.", input);
+                yield break;
+            }
+
             var negativePosition = motor.transform.position;
             var preearnedFarCheckpoint = questDirector.HasReachedCheckpoint("Checkpoint_GulchFar");
             if (preearnedFarCheckpoint)

@@ -1,4 +1,5 @@
 using SpaceAndCrafts.Cameras;
+using SpaceAndCrafts.Gameplay;
 using SpaceAndCrafts.Player;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -92,20 +93,30 @@ namespace SpaceAndCrafts.Crafting
         private const string PrimaryGatewayCameraProxyPrefix = "CAM_PrimaryGatewayOcclusionProxy";
         private bool _initialized;
 
-        public static void EnsureForArrival()
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void RegisterSceneLoaded()
         {
-            var scene = SceneManager.GetActiveScene();
-            if (!scene.IsValid() || !scene.name.Contains("Arrival"))
-            {
-                return;
-            }
+            SceneManager.sceneLoaded -= HandleSceneLoaded;
+            SceneManager.sceneLoaded += HandleSceneLoaded;
+        }
 
-            if (FindAnyObjectByType<ArrivalTrailCraftsDirector>() != null)
-            {
+        private static void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            EnsureForScene(scene);
+        }
+
+        public static void EnsureForArrival() => EnsureForScene(SceneManager.GetActiveScene());
+
+        private static void EnsureForScene(Scene scene)
+        {
+            if (!scene.IsValid() || !scene.isLoaded || !scene.name.Contains("Arrival"))
                 return;
-            }
+
+            foreach (var director in FindObjectsByType<ArrivalTrailCraftsDirector>())
+                if (director.gameObject.scene == scene) return;
 
             var host = new GameObject("SYS_ArrivalTrailCrafts");
+            if (host.scene != scene) SceneManager.MoveGameObjectToScene(host, scene);
             host.AddComponent<ArrivalTrailCraftsDirector>();
         }
 
@@ -119,7 +130,126 @@ namespace SpaceAndCrafts.Crafting
             _initialized = true;
             SpawnEastMeadowPinwheelChallenge();
             SpawnEastCreekBridgeChallenge();
+            var bridge = GameObject.Find("ART_TrailCraft_RibbonBridge");
+            var overlook = GameObject.Find("ART_MeadowCraftOverlook");
+            var wheel = GameObject.Find("ART_TrailCraft_PinwheelBoost");
+            if (bridge != null && overlook != null && wheel != null
+                && TrySnapToGround(new Vector3(7f, 0f, 35.6f), out var circuitFinish))
+            {
+                var circuitStart = overlook.transform.position + Vector3.up * 1.675f;
+                RainbowTrailCircuit.Create(transform, circuitStart, bridge.transform.position + Vector3.up * 0.2f,
+                    circuitFinish, wheel.GetComponent<CraftPinwheelBoost>(), bridge.GetComponent<CraftBridgeContraption>());
+            }
             SpawnSoftLandmarkFramingZones();
+            RainbowCastleApproach.Create(transform);
+            RainbowKingdomLandTrail.Create(transform);
+            RainbowExpanseTerrain.Create(transform);
+            RainbowHubLandConnection.Create(transform);
+            RainbowExpanseLandmarks.Create(transform);
+            RainbowWindMarkers.Create(transform);
+            RainbowVistaStations.Create(transform);
+            RainbowRegionalTrailMarkers.Create(transform);
+            RainbowRibbonSculpture.Create(transform);
+            RainbowJunctionSigns.Create(transform);
+            RainbowExpanseQuests.Create(transform);
+            RainbowQuestGroundGuides.Create(transform);
+            RainbowExpanseQuestPayoffs.Create(transform);
+            RainbowExpanseDiscoveryQuest.Create(transform);
+            RainbowSpectrumTerrace.Create(transform);
+            RainbowLostCourier.Create(transform);
+            RainbowSummitWindSurvey.Create(transform);
+            RainbowSummitTrail.Create(transform);
+            RainbowBeaconHomecoming.Create(transform);
+            RainbowExpanseAtlas.Create(transform);
+            RainbowFieldExperiments.Create(transform);
+            RainbowExpanseWayfinding.Create(transform);
+            RainbowBreezewickTrail.Create(transform);
+            RainbowMaterialWorkshop.Create(transform);
+            RainbowPressureLab.Create(transform);
+            RainbowFieldSupplyExpedition.Create(transform);
+            RainbowTurbineSurvey.Create(transform);
+            RainbowFieldDeposits.Create(transform);
+            RainbowAdvancedFieldCrafts.Create(transform);
+            RainbowFieldPairInventions.Create(transform);
+            RainbowPressureTrial.Create(transform);
+            RainbowHubJetExperiment.Create(transform);
+            RainbowBalanceGarden.Create(transform);
+            RainbowPulleyYard.Create(transform);
+            SpaceAndCrafts.Audio.RainbowCraftSoundscape.Create(transform);
+            RainbowPulleyTrail.Create(transform);
+            RainbowBalanceTrail.Create(transform);
+            RainbowSignalRelay.Create(transform);
+            RainbowSignalRelayTrail.Create(transform);
+            RainbowPrismSurveyDial.Create(transform);
+            RainbowMagnetGarden.Create(transform);
+            RainbowMagnetGardenTrail.Create(transform);
+            RainbowPortableCraftKit.Create(transform);
+            if (RainbowPortableCrossing.Create(transform) != null)
+            {
+                RainbowCreekTrail.Create(transform);
+                RainbowCreekSurveyQuest.Create(transform);
+            }
+            RainbowFieldInventionTrials.Create(transform);
+            RainbowBreezewickQuest.Create(transform);
+            RainbowWaterWheelLab.Create(transform);
+            RainbowPortableSpanSites.Create(transform);
+            RainbowCombinationTable.Create(transform);
+            RainbowFieldTableAccess.Create(transform);
+            RainbowExpanseEcology.Create(transform);
+            RainbowPaperFlocks.Create(transform);
+            RainbowRegionalOutcrops.Create(transform);
+            RainbowExpanseGroves.Create(transform);
+            RainbowExpansePatrols.Create(transform);
+            RainbowWaystones.Create(transform);
+            GulchFootbridge.Create(transform);
+            GulchSalvageEncounter.Create(transform);
+            if (TrySnapToGround(new Vector3(-10f, 0f, 8f), out var firstBloom)
+                && TrySnapToGround(new Vector3(-12f, 0f, 15f), out var secondBloom)
+                && TrySnapToGround(new Vector3(-10f, 0f, 21f), out var thirdBloom))
+                RainbowWaterGarden.Create(transform, firstBloom, secondBloom, thirdBloom);
+            if (TrySnapToGround(new Vector3(10.8f, 0f, 17.2f), out var meadowSignal)
+                && TrySnapToGround(new Vector3(5f, 0f, 36.5f), out var creekSignal)
+                && TrySnapToGround(new Vector3(-4f, 0f, 44.8f), out var castleSignal))
+            {
+                RainbowSignalPost.Create(transform, meadowSignal, creekSignal, castleSignal);
+                CastlePowerGate.Create(transform);
+            }
+            CreateFirstPartsTrail();
+            if (TrySnapToGround(new Vector3(-8f, 0f, 20f), out var foldStart)
+                && TrySnapToGround(new Vector3(-10f, 0f, 23f), out var foldMiddle)
+                && TrySnapToGround(new Vector3(-7f, 0f, 26f), out var foldFinish))
+                MeadowFoldTrail.Create(transform, foldStart, foldMiddle, foldFinish);
+            // Optional discoveries sit off the main lane on supported ground.
+            if (TrySnapToGround(new Vector3(-6f, 0f, 15f), out var meadowWonder))
+                RainbowTrailDiscovery.Create(transform, meadowWonder, "arrival_meadow_windwheel",
+                    "Meadow Windwheel discovered!");
+            if (TrySnapToGround(new Vector3(-7f, 0f, 42f), out var ridgeWonder))
+                RainbowTrailDiscovery.Create(transform, ridgeWonder, "arrival_gulch_windwheel",
+                    "Gulch Windwheel discovered!");
+            RainbowExpanseRestStops.Create(transform);
+        }
+
+        private void CreateFirstPartsTrail()
+        {
+            var landscape = GameObject.Find("World1_OpenLandscape");
+            var ground = landscape != null ? landscape.GetComponent<Collider>() : null;
+            if (ground == null) return;
+
+            var ids = new[] { "component_spring", "component_metal_dish", "component_power_crystal" };
+            var targets = new Vector3[ids.Length];
+            var activeIds = new string[ids.Length];
+            var pickups = FindObjectsByType<CollectiblePickup>();
+            for (var i = 0; i < ids.Length; i++)
+            {
+                foreach (var pickup in pickups)
+                {
+                    if (pickup.Definition == null || pickup.Definition.Id != ids[i]) continue;
+                    targets[i] = pickup.transform.position;
+                    activeIds[i] = ids[i];
+                    break;
+                }
+            }
+            ArrivalCraftTrailMarkers.Create(transform, ground, new Vector3(0f, 0f, -1.1f), targets, activeIds);
         }
 
         private void SpawnEastMeadowPinwheelChallenge()
@@ -149,6 +279,12 @@ namespace SpaceAndCrafts.Crafting
             var stationObj = new GameObject("ART_TrailCraft_PinwheelStation");
             stationObj.transform.position = stationPos;
             var station = stationObj.AddComponent<FieldCraftStation>();
+            // The pinwheel reaches this broad overlook. A rear ramp also keeps
+            // the discovery accessible to players who prefer the land route.
+            if (TrySnapToGround(new Vector3(8.1f, 0f, 15.6f), out var overlook)
+                && TrySnapToGround(new Vector3(8.1f, 0f, 20.8f), out var rampFoot))
+                MeadowCraftOverlook.Create(transform, overlook, rampFoot);
+
             station.Configure(
                 title: "Paper Pinwheel Booster",
                 id: "craft_pinwheel_boost",

@@ -1,0 +1,15 @@
+Iteration 2938 - Splat readability and contact (2026-12-29)
+
+Implemented
+- The promoted Odyssey hero uses conservative skinned bounds and bounded turn, ascent, landing and travel overlays. The driver restores the previous pose before animation evaluation and bases lean on actual displacement.
+- Meshy Splat surface styling softens broad-shell normal response while preserving authored facial materials. Unsupported shaders fall back to a runtime URP material when available.
+- Organic fallback cap bills have closed edges, with fitted seam and button geometry.
+- Camera lead eases through turns and braking. Landing and active Rattle framing use bounded lens adjustments and yield to manual look and scripted shots.
+- Pooled surface-aligned ripples mark landings, water impacts and Shimmer/Phase. Footsteps follow actual travel.
+
+Verification
+- C# compilation passed. The isolated land route passed with the promoted skinned hero and a valid contact mesh, surface alignment, four ability/contact slots and bounded pool reuse. Existing craft, route and reload checks passed.
+- An initial gate incorrectly expected the organic fallback cap on the promoted hero. The corrected gate distinguished the two visual paths and passed.
+- Final material adjustment compiled cleanly. Rendered animation quality, natural control feel, listening and human duration remain unverified.
+
+- WebGL build build_6b403c96a36c succeeded in 258.8 seconds, 124465715 bytes, with 0 errors and warnings. Browser reached Arrival and accepted a held W input. [Opening](Iteration2938-Splat-WebGL.png) and [travel](Iteration2938-Travel-WebGL.png) captures include the inspector overlay. The known URP FSR warning recurred. Preview closed; background override restored.

@@ -1,0 +1,10 @@
+Iteration 2982 — Splat traversal presentation
+Project-local date 2026-12-29
+
+Unity compile: 0 errors, 4 existing deprecation warnings.
+Isolated input: landing strength 0.84, bank 5.65, pitch 3.99, arm 5.44–5.57 m, maximum arm step 0.05 m, safe 180/180 sampled frames.
+A temporary camera blocker was detected and displaced the view. After removal the arm returned from 5.45 m to 5.45 m with a safe pose.
+Game view frames 40, 65 and 72 were inspected. Static frames do not prove animation continuity or human feel.
+WebGL build build_11c59d256ccd: succeeded, 0 errors, 0 warnings, 124643054 bytes, 160387 ms.
+Chrome reached Arrival and rendered a jump from browser input. Preview closed.
+Limits: natural feel, physical controller and varied scenery remain unreviewed.

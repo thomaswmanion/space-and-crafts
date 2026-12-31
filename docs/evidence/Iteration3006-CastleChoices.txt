@@ -1,0 +1,10 @@
+2026-12-30 | Iteration 3006 | Castle choices
+
+Player action: Gather a material, build either field craft, repair its signal and open Castle.
+Pass condition: Each choice opens the gate in a separate fresh isolated save with the other signal unclaimed.
+
+Live motor steering and production interaction passed separately for craft_ribbon_bridge and craft_pinwheel_boost. Both repaired their signal and opened the gate; the other signal remained unclaimed. The probes use guided steering and a debug interaction pulse. They do not establish natural discovery or full story completion.
+Grounded chevrons follow the previously tested west route. Raised symbols and ready flags identify signal posts; the coach points to the relevant bench or post.
+
+First WebGL build reported uncompiled code changes. After refresh and an up-to-date recompile check, build_3b9e315f00bf succeeded with 0 errors and 0 warnings, 124685007 bytes. Dedicated browser reached title and Arrival; the coach displayed the Pinwheel bench and material. Preview closed. No visual acceptance of the posts or natural route was performed.
+Scores unchanged at 537/12 = 44.75, rounded 45. Game Length 10/100. No new duration measurement.

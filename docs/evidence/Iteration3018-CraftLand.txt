@@ -1,0 +1,9 @@
+Iteration 3018 | 2026-12-30 | Craft choices and land combat
+
+Implemented multi-result field combinations, practical recipe previews, device-specific placement hints and launch arrows. Buffered water taps near cooldown. Guard ledge checks and moving-owner attack spacing improve land encounters. The rescue now shows a relay-to-gate release trail.
+
+Unity compiled the scripts with existing obsolete API warnings. The isolated land-combat check passed scissors tell, stroke, recovery and boundary, and pencil lock, stable aim, dodge (2.63 m), fire, water hit, stagger and interruption. Input and positions were staged.
+
+Natural control feel, multi-recipe UI, placement arrows, guard ledge behavior and rescue visuals remain unreviewed. Scores stay at 537/12 = 44.75 (45 rounded), Game Length 10/100. No new duration measurement.
+
+WebGL Iteration3018-CraftLand-WebGL built successfully with 0 errors and 0 warnings in 181 seconds. An isolated headless Chrome smoke reached Arrival through New Game and four story cards without browser runtime exceptions. [Arrival capture](Iteration3018-CraftLand-WebGL.png). The temporary preview and browser closed afterward. This did not exercise the field table or rescue in WebGL.

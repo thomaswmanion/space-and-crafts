@@ -1,0 +1,14 @@
+Iteration 2935 - Meadow Kite and celestial sky (2026-12-29)
+
+Implemented
+- Added a supported eastern meadow excursion with three kite workbenches. Fold the paper, spin it with the Paper Pinwheel, then weave it with the Ribbon Bridge. The kite launches and the discovery persists.
+- The journal lists and tracks the kite project. Splat's authored run adds turn-weighted arm counterbalance. Scissors gain asymmetric blade follow-through and Pencil gains a spring return.
+- Replaced per-frame CPU star particle updates with a single 4,600-star mesh and an included twinkle shader. A scattered stellar band and two open planetary orbit bands enrich the sky.
+- The WebGL input harness now exposes recent browser diagnostics with the console command.
+
+Verification
+- C# compilation passed. The isolated debug-steered land batch completed the kite, both field crafts, wind chart, discoveries, signals, circuit, folds, bridge, recovery, journal tracking and reload. The star mesh and shader were present and supported in Editor.
+- Release WebGL build 1e1f36494850 succeeded, 124417981 bytes, 263.6 s, 0 errors and warnings.
+- Browser reached Arrival. The opening view showed a ringed planet, another world and stars. [Screenshot](Iteration2935-Arrival-WebGL.png) includes the opt-in render inspector overlay. Browser diagnostics reported an unsupported URP FSR upscaling shader warning. No browser console errors were captured in this run.
+- Live character and enemy animation feel, full visual review, human first-clear duration and reference-device performance remain unverified. The automated route uses debug steering.
+- Preview closed, Editor background override restored to false. Only port 7800 remains.

@@ -1,3 +1,5 @@
+> Current direction — [World and crafting vision](WORLD_AND_CRAFTING_VISION.md). Kingdoms support free exploration, optional quests and material-based STEM inventions. Rainbow’s rescue is a story route within the permanent open hub.
+
 # Space & Crafts — Story Spine
 
 ## The promise

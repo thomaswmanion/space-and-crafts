@@ -29,6 +29,10 @@ namespace SpaceAndCrafts.AI
         private Vector3 _origin;
         private float _phase;
         private float _nextBump;
+        private float _nextDiveAt;
+        private float _nextVisibilityCheckAt;
+        private bool _canStartVisibleDive;
+        private readonly RaycastHit[] _visibilityHits = new RaycastHit[24];
         private bool _diving;
         private bool _recoveringFromDive;
         private float _diveRecoveryStartedAt;
@@ -41,6 +45,7 @@ namespace SpaceAndCrafts.AI
         private Transform _splat;
         private bool _defeated;
         private Transform _ring;
+        private CraftDiveCue _diveCue;
         private Vector3 _ringRest;
         private Transform _animatedVisual;
         private Vector3 _animatedVisualRestScale;
@@ -197,21 +202,26 @@ namespace SpaceAndCrafts.AI
                 var y = Mathf.Sin(_phase * 1.7f) * hoverAmp;
                 transform.position = _origin + new Vector3(x, 1.2f + y, z);
 
-                if (inNotice && Time.time >= _nextBump)
+                if (inNotice && Time.time >= _nextDiveAt && CanStartVisibleDive())
                 {
                     _windingUp = true;
                     _windupStartedAt = Time.time;
                     _windupUntil = Time.time + EffectiveDiveWindupDuration;
                     _windupPosition = transform.position;
-                    _diveTarget = _splat.position + Vector3.up * 0.6f;
-                    _nextBump = _windupUntil + bumpCooldown;
+                    // Lock the strike to walkable ground even if Splat is jumping.
+                    // The cue and the dive share this fixed point throughout the attack.
+                    _diveTarget = FindDiveLanding(_splat.position);
+                    _nextDiveAt = _windupUntil + bumpCooldown;
                     TempSfxPlayer.PlayWarn("Scrap Floater dives!", EffectiveDiveWindupDuration, CraftEnemyAudioFamily.Floater);
                 }
             }
 
             if ((_windingUp || _diving || inNotice) && _splat != null)
             {
-                var toPlayer = _splat.position - transform.position;
+                // Face the committed landing point throughout the attack. Turning
+                // toward the live player would suggest that the dive tracks them.
+                var facingTarget = _windingUp || _diving ? _diveTarget : _splat.position;
+                var toPlayer = facingTarget - transform.position;
                 toPlayer.y = 0f;
                 if (toPlayer.sqrMagnitude > 0.001f)
                 {
@@ -227,6 +237,16 @@ namespace SpaceAndCrafts.AI
             {
                 transform.Rotate(0f, 20f * Time.deltaTime, 0f, Space.World);
             }
+
+            // Show the committed target throughout anticipation and the dive.
+            // The player can move out of the marked landing area after lock-on.
+            if (_windingUp || _diving)
+            {
+                if (_diveCue == null) _diveCue = CraftDiveCue.Create(transform);
+                if (_diveCue != null)
+                    _diveCue.Show(_windupPosition, _diveTarget, windupProgress, _diving);
+            }
+            else if (_diveCue != null) _diveCue.Hide();
 
             // Readable telegraph: the existing ring swells through anticipation and attack.
             if (_ring == null)
@@ -283,6 +303,54 @@ namespace SpaceAndCrafts.AI
                 _animatedVisual.localRotation = Quaternion.Slerp(_animatedVisual.localRotation,
                     _animatedVisualRestRotation * visualPose, 1f - Mathf.Exp(-poseResponse * Time.deltaTime));
             }
+        }
+
+        private readonly RaycastHit[] _landingHits = new RaycastHit[16];
+
+        private Vector3 FindDiveLanding(Vector3 playerPosition)
+        {
+            var count = Physics.RaycastNonAlloc(playerPosition + Vector3.up * 0.5f,
+                Vector3.down, _landingHits, 5f, 1 << 0, QueryTriggerInteraction.Ignore);
+            var nearest = float.PositiveInfinity;
+            var landing = playerPosition + Vector3.up * 0.6f;
+            if (count == _landingHits.Length) return landing;
+            for (var i = 0; i < count; i++)
+            {
+                var hit = _landingHits[i];
+                if (hit.collider == null || hit.normal.y < 0.65f
+                    || hit.collider.GetComponentInParent<SplatMotor>() != null
+                    || hit.collider.transform == transform || hit.collider.transform.IsChildOf(transform)
+                    || hit.distance >= nearest) continue;
+                nearest = hit.distance;
+                landing = hit.point + Vector3.up * 0.6f;
+            }
+            return landing;
+        }
+
+        private bool CanStartVisibleDive()
+        {
+            if (Time.time < _nextVisibilityCheckAt) return _canStartVisibleDive;
+            _nextVisibilityCheckAt = Time.time + 0.12f;
+            var camera = Camera.main;
+            if (camera == null) return _canStartVisibleDive = true;
+            var viewport = camera.WorldToViewportPoint(transform.position);
+            if (viewport.z <= 0f || viewport.x < 0.06f || viewport.x > 0.94f
+                || viewport.y < 0.14f || viewport.y > 0.92f)
+                return _canStartVisibleDive = false;
+            var sight = transform.position - camera.transform.position;
+            var distance = sight.magnitude;
+            if (distance < 0.05f) return _canStartVisibleDive = true;
+            var count = Physics.RaycastNonAlloc(camera.transform.position, sight / distance,
+                _visibilityHits, distance - 0.05f, ~0, QueryTriggerInteraction.Ignore);
+            if (count == _visibilityHits.Length) return _canStartVisibleDive = false;
+            for (var i = 0; i < count; i++)
+            {
+                var col = _visibilityHits[i].collider;
+                if (col == null || col.GetComponentInParent<SplatMotor>() != null
+                    || col.transform == transform || col.transform.IsChildOf(transform)) continue;
+                return _canStartVisibleDive = false;
+            }
+            return _canStartVisibleDive = true;
         }
 
         private Transform FindVisualChild(string childName)
@@ -355,6 +423,7 @@ namespace SpaceAndCrafts.AI
             }
 
             _defeated = true;
+            if (_diveCue != null) _diveCue.Hide();
             if (_aggroReported)
             {
                 EnemyCombatDirector.Ensure().NotifyEnemyDefeated(this);

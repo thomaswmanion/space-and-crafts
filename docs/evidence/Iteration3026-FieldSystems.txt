@@ -1,0 +1,17 @@
+Iteration 3026 | 2026-12-30 local
+Player action: choose the 2:1 pulley ratio and spray the wheel to lift a parcel. Assemble and place Magnet Reels to dock the three Garden pucks.
+
+Implementation
+- Added Pulley Yard with selectable ratio, water-driven rope travel, parcel lift, feedback and saved completion.
+- Added five terrain-sampled animated wind survey landmarks.
+- Magnet Reels now move eligible pucks continuously between scans and show directional attraction pulses.
+- Integrated Pulley Yard into world creation, the atlas and field journal.
+
+Evidence
+- Unity compiled with no current console errors and four existing obsolete API warnings.
+- Isolated Pulley Yard check passed at 1:1 and 2:1, with 2 m lift and a registry claim. This uses direct water callbacks; aiming and full Continue are untested.
+- Staged Magnet Garden passed with three live placements, all three pucks docked, and saved placements and claim.
+- WebGL Iteration3026-FieldSystems-WebGL succeeded in 168.89 s, 124755565 bytes, 0 errors and 0 warnings. Headless Chrome reached Arrival, atlas and journal with no browser exceptions.
+- Wind marker appearance at district distance, natural navigation and control feel remain unreviewed. The browser smoke did not travel to the yard.
+- Preview and isolated Chrome stopped. Unity Editor remains on 7800.
+Scores unchanged: 537 / 12 = 44.75 (45 rounded). Game Length 10/100; no first-time duration measured.

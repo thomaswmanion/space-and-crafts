@@ -162,9 +162,16 @@ namespace SpaceAndCrafts.Art
                 {
                     var angle = radial * Mathf.PI * 2f / radialSegments;
                     var index = vertices.Count;
+                    // A soft thumb bulge grows from the palm toward the
+                    // front and slightly down. It is part of the same skin,
+                    // so the wrist remains continuous during posing.
+                    var thumb = Mathf.Exp(-Mathf.Pow((t - 0.73f) / 0.13f, 2f))
+                        * Mathf.Pow(Mathf.Max(0f, Mathf.Sin(angle - 0.28f)), 5f);
+                    var r = radius * (1f + 0.32f * thumb);
+                    var bend = Mathf.Sin(t * Mathf.PI) * length * 0.035f;
                     vertices.Add(new Vector3(side * length * t,
-                        Mathf.Cos(angle) * radius,
-                        Mathf.Sin(angle) * radius * 0.82f));
+                        Mathf.Cos(angle) * r - bend,
+                        Mathf.Sin(angle) * r * 0.82f));
                     weights[index] = new BoneWeight
                     {
                         boneIndex0 = 0,
@@ -440,6 +447,35 @@ namespace SpaceAndCrafts.Art
                     var c = d + 1;
                     triangles.Add(a); triangles.Add(c); triangles.Add(b);
                     triangles.Add(a); triangles.Add(d); triangles.Add(c);
+                }
+            }
+
+            // Close the bill's perimeter. Separate edge vertices keep the
+            // underside and crown normals smooth across their broad surfaces.
+            var perimeter = new List<int>();
+            for (var column = 0; column < columns; column++) perimeter.Add(topOffset + column);
+            for (var row = 1; row < rows; row++) perimeter.Add(topOffset + row * columns + columns - 1);
+            for (var column = columns - 2; column >= 0; column--)
+                perimeter.Add(topOffset + (rows - 1) * columns + column);
+            for (var row = rows - 2; row > 0; row--) perimeter.Add(topOffset + row * columns);
+            var edgeStart = vertices.Count;
+            for (var i = 0; i < perimeter.Count; i++)
+            {
+                var top = vertices[perimeter[i]];
+                var bottom = vertices[undersideOffset + perimeter[i] - topOffset];
+                var outward = new Vector3(top.x, 0f, top.z + radius * .75f).normalized;
+                vertices.Add(top);
+                vertices.Add((top + bottom) * .5f + outward * radius * .006f);
+                vertices.Add(bottom);
+            }
+            for (var i = 0; i < perimeter.Count; i++)
+            {
+                var a = edgeStart + i * 3;
+                var b = edgeStart + ((i + 1) % perimeter.Count) * 3;
+                for (var band = 0; band < 2; band++)
+                {
+                    triangles.Add(b + band); triangles.Add(a + band); triangles.Add(a + band + 1);
+                    triangles.Add(b + band); triangles.Add(a + band + 1); triangles.Add(b + band + 1);
                 }
             }
 

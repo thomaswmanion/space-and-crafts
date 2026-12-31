@@ -1,0 +1,141 @@
+{
+  "collected": [
+    "component_spring",
+    "material_rainbow_goo",
+    "component_metal_dish",
+    "component_power_crystal"
+  ],
+  "crafted": [
+    "boing_o_matic",
+    "craft_pinwheel_boost"
+  ],
+  "workshopReached": true,
+  "interacted": true,
+  "castlePowered": true,
+  "gatePassed": true,
+  "bossHits": 1,
+  "bossDefeated": false,
+  "rescueCompleted": false,
+  "hubUnlocked": false,
+  "rescue": false,
+  "stopReason": "no story progress",
+  "elapsedSeconds": 327,
+  "trail": [
+    {
+      "event": "target",
+      "id": "component_spring",
+      "position": {
+        "x": 0,
+        "y": 0.2949999272823334,
+        "z": -1.079999566078186
+      },
+      "distance": 11.92898771757303
+    },
+    {
+      "event": "target",
+      "id": "component_metal_dish",
+      "position": {
+        "x": 0.6336970329284668,
+        "y": 0.29499998688697815,
+        "z": 9.77669620513916
+      },
+      "distance": 3.144839424302539
+    },
+    {
+      "event": "target",
+      "id": "component_power_crystal",
+      "position": {
+        "x": -1.1144510507583618,
+        "y": 0.35081687569618225,
+        "z": 11.091536521911621
+      },
+      "distance": 5.41937565122211
+    },
+    {
+      "event": "target",
+      "id": "workshop",
+      "position": {
+        "x": 1.146139144897461,
+        "y": 0.48364996910095215,
+        "z": 14.997878074645996
+      },
+      "distance": 6.582663554982994
+    },
+    {
+      "event": "target",
+      "id": "pinwheel_station",
+      "position": {
+        "x": 1.1967401504516602,
+        "y": 0.4051364064216614,
+        "z": 23.822494506835938
+      },
+      "distance": 14.96839322470989
+    },
+    {
+      "event": "target",
+      "id": "arrival_signal_pinwheel",
+      "position": {
+        "x": 7.119293212890625,
+        "y": 0.6324824094772339,
+        "z": 9.94615650177002
+      },
+      "distance": 8.1342400027324
+    },
+    {
+      "event": "target",
+      "id": "Checkpoint_GulchFar",
+      "position": {
+        "x": 10.544351577758789,
+        "y": 2.1720659732818604,
+        "z": 15.2139253616333
+      },
+      "distance": 23.307597269602585
+    },
+    {
+      "event": "target",
+      "id": "castle_gate",
+      "position": {
+        "x": 3.9225199222564697,
+        "y": 1.3600612878799438,
+        "z": 35.01611328125
+      },
+      "distance": 12.609504827650701
+    },
+    {
+      "event": "no-story-progress",
+      "id": "boss_front",
+      "position": {
+        "x": -6.091975212097168,
+        "y": 2.239882707595825,
+        "z": 43.83024215698242
+      },
+      "focus": "RainbowSignalPost",
+      "cameraView": {
+        "cameraPosition": {
+          "x": -11.055731773376465,
+          "y": 5.987484455108643,
+          "z": 41.01817321777344
+        },
+        "playerViewport": {
+          "x": 0.5088697075843811,
+          "y": 0.5422969460487366,
+          "z": 6.303068161010742
+        },
+        "armBlocker": "",
+        "finalBlocker": "",
+        "sightHits": [],
+        "clearSamples": 3
+      },
+      "grounded": false,
+      "verticalVelocity": -3.0664408206939697,
+      "target": {
+        "x": -4.103857040405273,
+        "y": 1.4999998807907104,
+        "z": 45.89349365234375
+      },
+      "targetDistance": 2.865243549460024,
+      "weakPointExposed": false
+    }
+  ],
+  "errors": []
+}

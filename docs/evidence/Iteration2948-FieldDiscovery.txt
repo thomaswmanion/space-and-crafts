@@ -1,0 +1,6 @@
+Iteration 2948 | 2026-12-29
+Gate: combine four material pairs; retain partial field quest progress on Continue and complete a restored quest.
+Unity compile: completed, no errors.
+Isolated Rainbow Land Batch: PASS, fieldQuests=True, reload=True. Four recipe handlers built using the combination table. Staged water handlers restored Starloom's two nonadjacent valves and Prism Orchard's first step after scene reload; completed both, checked claims and orchard restoration. Other quest actions and actual aiming/travel were not exercised.
+WebGL build build_b86fed73f11c succeeded, 0 errors, 0 warnings, 124560785 bytes, 173833 ms. Fresh-profile WebGL reached Arrival with visible field HUD. Capture: Iteration2948-Arrival-WebGL.png. Outer-land quests were not visited. Preview closed.
+No human duration or reference-hardware FPS measured.

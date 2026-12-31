@@ -1,0 +1,8 @@
+Iteration 2992 — Balance Garden
+Project-local date 2026-12-30
+
+Unity compile: 0 errors, 4 existing deprecation warnings.
+Isolated staged inputs: left bucket raised pad, right lowered it, left raised it again. One Pressure Jet launch landed at (-765.00, 7.50, 117.20) on pad (-765.00, 7.46, 117.10). Saved claim verified. Trail generated 18 ground marks.
+Initial landing missed the pad; placement was adjusted and the retest passed. Natural discovery, full trail traversal and visual feel remain unreviewed.
+WebGL build build_777e9db9e6ee succeeded, 124648809 bytes, 181425 ms, 0 warnings/errors.
+Chrome rendered Arrival. Screenshot: Iteration2992-WebGL-Arrival.png. Garden visuals and natural play were not reviewed in the browser. Preview closed.

@@ -1,0 +1,9 @@
+Iteration 2980 — Creekside field survey
+Project-local date 2026-12-29
+
+Unity compile: 0 errors, 4 existing deprecation warnings.
+Isolated Play Mode: crossing, three survey interactions in order 2/0/1, disk claim, waystone activation and safe return passed.
+WebGL build build_44290256992f: succeeded, 0 errors, 0 warnings, 124643383 bytes, 161510 ms.
+Chrome reached Arrival. Screenshot: Iteration2980-Arrival-WebGL.png.
+Limits: approaches staged; natural discovery, survey visuals in WebGL and full-scene Continue unreviewed. No human duration measurement.
+Preview closed after smoke.

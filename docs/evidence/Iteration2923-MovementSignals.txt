@@ -1,0 +1,17 @@
+Iteration 2923 - Movement and Vesper signals
+Date: 2026-12-29
+Unity Editor 6000.5.4f1, isolated save, port 7800.
+
+Implemented
+- Ground acceleration and release braking respond more quickly. Impact-scaled landing steering preserves airborne momentum.
+- Camera look-ahead eases through turns and stops, with bounded landing and boss framing. Splat's rig restores its pre-overlay pose before applying smoothed travel lean and a landing brace.
+- Three optional Vesper signal posts connect the Paper Pinwheel, Rainbow Ribbon Bridge and Castle. Each post shows prerequisites, reacts on repair and persists through the existing wonder save. The final post lights links to the earlier repairs.
+- Castle ground markings now route around the solid arch decking on both sides.
+- Extended ArrivalLandBatchProbe with the signal sequence and Continue reload.
+
+Evidence and limits
+- Unity recompile completed with 0 errors and 0 warnings. git diff --check passed.
+- Isolated Play Mode with debug steering and production interaction completed both field crafts, meadow and overlook discoveries, the walkable overlook and all three signal repairs. Staged dive cue creation passed. The initial direct Castle route was blocked by World1_CraftArchBridge; the east-side and courtyard route passed.
+- The first reload assertion used a fresh-session flag and failed. A separate actual Continue-mode reload verified all three signal IDs restored from the save. The probe now calls BeginContinueSession before reload.
+- Natural keyboard/controller feel, camera comfort, rendered rig pose, signal visual readability and WebGL remain unverified. No WebGL build this batch. No measured playable minutes added.
+- Score unchanged at 457/12 = 38.08 (38 rounded). Game length 10/100.

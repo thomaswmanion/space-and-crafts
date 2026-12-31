@@ -450,10 +450,15 @@ namespace SpaceAndCrafts.AI
             // Idle/walk: cheerful rhythmic snipping; Telegraph: jaws open WIDE; Stroke: SNAP shut;
             // Between repeated cycles: blades visibly relax via settle so each repeat tell pops cleanly!
             var snipWalk = Mathf.Sin(phase * 1.0f) * 6f * gait + Mathf.Sin(t * 2.2f) * 3f * (1f - gait);
-            var openJaw = brace * 26f - stroke * 38f;
+            // Open the blades farther during the loaded pose so the closing
+            // stroke reads from the gameplay camera. Keep idle motion small.
+            var openJaw = brace * 38f - stroke * 50f;
+            // The upper blade leads the closing stroke; the lower blade follows
+            // through. Keep both at the authored hinge when the strike settles.
+            var hingeLead = Mathf.Sin(stroke * Mathf.PI) * 9f;
             if (_bladeTop != null)
             {
-                _bladeTop.localRotation = _bladeTopRest * Quaternion.Euler(openJaw + snipWalk, 0f, 0f);
+                _bladeTop.localRotation = _bladeTopRest * Quaternion.Euler(openJaw + snipWalk - hingeLead, 0f, 0f);
             }
             if (_bladeBottom != null)
             {
@@ -581,6 +586,11 @@ namespace SpaceAndCrafts.AI
             var recoil = _spitter != null ? _spitter.RecoilWeight : 0f;
             var waterHit = _spitter != null ? _spitter.WaterHitReactionWeight : 0f;
             var waterHitWobble = Mathf.Sin(t * 28f) * waterHit;
+            var fireTime = _spitter != null ? _spitter.LastFireTimeForDiagnostics : -1f;
+            var recoveryAge = fireTime >= 0f ? Time.time - fireTime : 1f;
+            // A small spring return follows the pencil's sharp recoil.
+            var rebound = recoveryAge > 0.12f && recoveryAge < 0.65f
+                ? Mathf.Sin(Mathf.PI * Mathf.InverseLerp(0.12f, 0.65f, recoveryAge)) : 0f;
 
             // Squashing #2 yellow wooden pencil & pink eraser along its upright axis!
             if (_pencilCannon != null)
@@ -590,8 +600,8 @@ namespace SpaceAndCrafts.AI
                 // A water hit cancels the charge, then pitches and rocks the
                 // visible pencil body for the duration of its stagger. Keep the
                 // AI root upright so the reaction never tips its trigger/collider.
-                var pitch = idleNod - windup * 16f + recoil * 22f + waterHit * 18f;
-                var scaleUp = 1f - windup * 0.22f + recoil * 0.24f;
+                var pitch = idleNod - windup * 24f + recoil * 30f - rebound * 7f + waterHit * 18f;
+                var scaleUp = 1f - windup * 0.22f + recoil * 0.24f - rebound * 0.05f;
                 var scaleRadial = 1f + windup * 0.14f - recoil * 0.10f;
                 _pencilCannon.localPosition = _pencilRestPos
                     + up * (-windup * 0.07f + recoil * 0.06f - waterHit * 0.025f);
@@ -604,7 +614,7 @@ namespace SpaceAndCrafts.AI
 
             if (_muzzle != null)
             {
-                var swell = 1f + windup * 0.35f - recoil * 0.18f;
+                var swell = 1f + windup * 0.55f - recoil * 0.18f;
                 _muzzle.localScale = _muzzleRestScale * swell;
             }
 

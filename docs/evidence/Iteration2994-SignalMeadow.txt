@@ -1,0 +1,8 @@
+Iteration 2994 — Signal Meadow
+Project-local date 2026-12-30
+
+Unity compiled with zero errors and four existing obsolete API warnings.
+Two separate isolated Play Mode runs assembled the requested invention and used live water input. Prism choice: complete=True, saved=True, launches=0. Pressure Jet choice: complete=True, saved=True, launches=1. Approaches were staged. The first run failed because the probe excluded the inactive jet; the probe was corrected and both branches passed.
+WebGL build build_d82e1ea840e2 succeeded, 124659071 bytes, 163013 ms, zero warnings and errors.
+Natural discovery, trail traversal, controller feel and visual quality remain unreviewed.
+Chrome reached Arrival in the exact WebGL build. Screenshot: Iteration2994-WebGL-Arrival.png. The browser did not visit Signal Meadow. The task-owned preview was closed.

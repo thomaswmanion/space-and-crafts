@@ -51,6 +51,7 @@ namespace SpaceAndCrafts.Core
         public static event Action CombatStarted;
         public static event Action CombatEnded;
         public static event Action<string, float> PlayerCaptionRequested;
+        public static event Action<string, float> UrgentPlayerCaptionRequested;
         public static event Action ScrapMiteTelegraphStarted;
         public static event Action<CombatThreatCue> CombatThreatCueRequested;
 
@@ -199,6 +200,11 @@ namespace SpaceAndCrafts.Core
             }
         }
 
+        public static void RaiseUrgentPlayerCaptionRequested(string text, float duration = 1.1f)
+        {
+            if (!string.IsNullOrWhiteSpace(text)) UrgentPlayerCaptionRequested?.Invoke(text, duration);
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
         {
@@ -220,6 +226,7 @@ namespace SpaceAndCrafts.Core
             CombatStarted = null;
             CombatEnded = null;
             PlayerCaptionRequested = null;
+            UrgentPlayerCaptionRequested = null;
             ScrapMiteTelegraphStarted = null;
             CombatThreatCueRequested = null;
         }

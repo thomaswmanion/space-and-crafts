@@ -1,0 +1,18 @@
+Iteration 3030 | 2026-12-30 local
+Player action: survey a district with a telescope, follow the Pulley Yard spur, adjust a portable tool's placement distance, and tap water during cooldown.
+
+Implementation
+- Three district telescopes aim at two landmarks each, record discoveries and set the atlas waypoint.
+- The trail navigator follows the marked Paperwind–Pulley Yard spur in both directions.
+- Portable placement distance adjusts with scroll or controller D-pad, from 2 to 7 m. Existing orientation and terrain checks remain.
+- Water taps buffer through a normal firing interval up to 0.30 s; disabling or pausing clears pending taps.
+
+Evidence
+- Unity script compilation succeeded, zero current console errors and four existing obsolete-API warnings.
+- Isolated Open Land Controls passed. Direct interactions checked three telescopes, six saved discoveries and atlas selection. Navigation calls checked forward and reverse spur direction.
+- Production input pulses produced one delayed water shot, no repeated shots after release, and no shot after disabling.
+- Portable virtual scroll reached both distance bounds and restored the default. Rotation, camera independence, invalid placement, live launch, saved placement and fresh-kit restoration/removal passed.
+- WebGL Iteration3030-OpenLandControls-WebGL built with 0 errors and warnings, 124760821 bytes, 236.60 s. Headless Chrome reached Arrival, moved, opened atlas and journal without browser exceptions.
+- Telescope sightlines, natural long-distance navigation, physical controller, full Continue and reference FPS remain unreviewed. Browser smoke did not perform the telescope or placement interaction.
+- Preview and isolated Chrome stopped. Unity Editor remains on 7800.
+Scores unchanged: 537/12 = 44.75 (45 rounded). Game Length 10/100; no first-time duration measured.

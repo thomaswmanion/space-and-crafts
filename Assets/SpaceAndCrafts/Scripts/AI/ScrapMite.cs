@@ -38,6 +38,7 @@ namespace SpaceAndCrafts.AI
         private const float AttackThreatCueDurationSeconds = 1.2f;
         private const float AttackThreatCueRefreshSeconds = 0.6f;
         private const float AttackStrikeHalfArcDegrees = 55f;
+        private const float AttackCommitAimToleranceDegrees = 20f;
         private const int CameraOccluderLayer = 31;
         private const string CameraFadeProxyName = "CameraOcclusionFadeProxy";
         private static readonly List<ScrapMite> ActiveMites = new List<ScrapMite>(16);
@@ -137,6 +138,7 @@ namespace SpaceAndCrafts.AI
         private Transform _attackSectorVisual;
         private MeshRenderer _attackSectorRenderer;
         private Mesh _attackSectorMesh;
+        private Mesh _attackRimMesh;
         private Material _attackSectorMaterial;
         private MaterialPropertyBlock _attackSectorProperties;
 
@@ -149,6 +151,7 @@ namespace SpaceAndCrafts.AI
                 _skinnedBoundsScratchMesh = null;
             }
             if (_attackSectorMesh != null) Destroy(_attackSectorMesh);
+            if (_attackRimMesh != null) Destroy(_attackRimMesh);
             if (_attackSectorMaterial != null) Destroy(_attackSectorMaterial);
             if (_attackSectorVisual != null) Destroy(_attackSectorVisual.gameObject);
         }
@@ -177,7 +180,7 @@ namespace SpaceAndCrafts.AI
         {
             get
             {
-                if (!_isAttackTelegraphing || _attackStrokeStartedAt < 0f) return 0f;
+                if (_defeated || IsWaterStaggeredForDiagnostics || _attackStrokeStartedAt < 0f) return 0f;
                 var elapsed = Time.time - _attackStrokeStartedAt;
                 if (elapsed <= AttackStrokeDurationSeconds || elapsed >= AttackStrokeCycleSeconds) return 0f;
                 return 1f - Mathf.SmoothStep(0f, 1f,
@@ -189,6 +192,9 @@ namespace SpaceAndCrafts.AI
         public Vector3 AttackStrikeForwardForDiagnostics => _attackStrikeForward;
         public float AttackContactCooldownRemainingForDiagnostics => Mathf.Max(0f, _nextBumpTime - Time.time);
         public bool IsAttackTelegraphingForDiagnostics => _isAttackTelegraphing;
+        public bool StrikeBoundaryVisibleForDiagnostics => _attackSectorVisual != null
+            && _attackSectorVisual.gameObject.activeInHierarchy
+            && _attackSectorVisual.Find("StrikeBoundary") != null;
         public bool IsAttackStrikeActive => _isAttackTelegraphing
             && _attackTelegraphBlend >= 0.92f
             && _attackStrokeWeight >= 0.45f;
@@ -446,21 +452,19 @@ namespace SpaceAndCrafts.AI
             var recoveringFromAttackCycle = Time.time < _attackRecoveryUntil;
             var supportTelegraph = limitConcurrentPursuers
                 && playerDistance <= AttackTelegraphExitRangeMeters;
-            var telegraphing = !waterStaggered && !recoveringFromContact && startled
+            // A player on a separate ledge should not trigger a ground strike below it.
+            var sameTerrace = _splat != null && Mathf.Abs(_splat.position.y - transform.position.y) <= 2.1f;
+            var telegraphing = sameTerrace && !waterStaggered && !recoveringFromContact && startled
                 && !recoveringFromAttackCycle
                 && (playerDistance <= attackRange || supportTelegraph);
             var enteredAttackTelegraph = telegraphing && !_isAttackTelegraphing;
             _isAttackTelegraphing = telegraphing;
             if (enteredAttackTelegraph)
             {
-                var laneToPlayer = _splat != null
-                    ? Flat(_splat.position - transform.position)
-                    : Vector3.zero;
-                if (laneToPlayer.sqrMagnitude > 0.001f)
-                {
-                    _attackStrikeForward = laneToPlayer.normalized;
-                    _hasAttackStrikeForward = true;
-                }
+                // The ground cue follows the visible body during the brace.
+                // Only the released stroke locks its direction.
+                _attackStrikeForward = Flat(transform.forward).normalized;
+                _hasAttackStrikeForward = _attackStrikeForward.sqrMagnitude > 0.001f;
                 // Pair the visible brace with one warning cue when it begins;
                 // each new stroke re-enters through its own visible tell.
                 TempSfxPlayer.PlayWarn(null, 1.1f, CraftEnemyAudioFamily.Mite);
@@ -485,11 +489,12 @@ namespace SpaceAndCrafts.AI
             // before its tell, then settle into a long frozen-looking lean.
             if (_attackStrokeStartedAt < 0f && telegraphing
                 && _attackTelegraphBlend >= 0.92f
-                && playerDistance <= AttackStrikeStartRangeMeters)
+                && playerDistance <= AttackStrikeStartRangeMeters
+                && IsFacingPlayerForAttack())
             {
                 BeginAttackStroke();
             }
-            else if (_attackTelegraphBlend <= 0.01f)
+            else if (_attackTelegraphBlend <= 0.01f && _attackStrokeStartedAt < 0f)
             {
                 _attackStrokeStartedAt = -1f;
                 _hasAttackStrikeForward = false;
@@ -578,16 +583,28 @@ namespace SpaceAndCrafts.AI
                 facingDelta = Flat(_splat.position - transform.position);
             }
 
+            if (telegraphing && _attackStrokeStartedAt < 0f && _splat != null)
+            {
+                // Track during anticipation so circling the Mite does not leave
+                // its blade aimed along an old approach lane. The release still
+                // commits to a fixed direction, leaving a sidestep window.
+                facingDelta = Flat(_splat.position - transform.position);
+            }
             if (facingDelta.sqrMagnitude > 0.0001f)
             {
                 // Hold the lunge's authored direction during its active strike.
                 // Otherwise the root tracks Splat through the full swing, making
                 // the forward-looking animation apply contact damage all around.
-                var strikeForward = _hasAttackStrikeForward
+                var strikeForward = _hasAttackStrikeForward && _attackStrokeStartedAt >= 0f
                     ? _attackStrikeForward
                     : facingDelta.normalized;
                 var facing = Quaternion.LookRotation(strikeForward, Vector3.up);
                 transform.rotation = Quaternion.RotateTowards(transform.rotation, facing, turnSpeed * Time.deltaTime);
+            }
+            if (telegraphing && _attackStrokeStartedAt < 0f)
+            {
+                _attackStrikeForward = Flat(transform.forward).normalized;
+                _hasAttackStrikeForward = _attackStrikeForward.sqrMagnitude > 0.001f;
             }
 
             AnimateLocomotion(planarSpeed, startled);
@@ -681,6 +698,48 @@ namespace SpaceAndCrafts.AI
             _attackSectorRenderer.shadowCastingMode = ShadowCastingMode.Off;
             _attackSectorRenderer.receiveShadows = false;
             _attackSectorProperties = new MaterialPropertyBlock();
+            // A narrow boundary and three radial ticks preserve the strike direction
+            // even when the translucent fill blends into bright ground.
+            var rimVertices = new System.Collections.Generic.List<Vector3>();
+            var rimIndices = new System.Collections.Generic.List<int>();
+            void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d)
+            {
+                int n = rimVertices.Count;
+                rimVertices.Add(a); rimVertices.Add(b); rimVertices.Add(c); rimVertices.Add(d);
+                rimIndices.Add(n); rimIndices.Add(n + 1); rimIndices.Add(n + 2);
+                rimIndices.Add(n); rimIndices.Add(n + 2); rimIndices.Add(n + 3);
+            }
+            Vector3 Arc(float angle, float radius)
+            {
+                float radians = angle * Mathf.Deg2Rad;
+                return new Vector3(Mathf.Sin(radians) * radius, .008f, Mathf.Cos(radians) * radius);
+            }
+            for (int i = 0; i < segments; i++)
+            {
+                float a = Mathf.Lerp(-AttackStrikeHalfArcDegrees, AttackStrikeHalfArcDegrees, i / (float)segments);
+                float b = Mathf.Lerp(-AttackStrikeHalfArcDegrees, AttackStrikeHalfArcDegrees, (i + 1) / (float)segments);
+                Quad(Arc(a, AttackStrikeSectorRadiusMeters - .075f), Arc(a, AttackStrikeSectorRadiusMeters),
+                    Arc(b, AttackStrikeSectorRadiusMeters), Arc(b, AttackStrikeSectorRadiusMeters - .075f));
+            }
+            foreach (float angle in new[] { -AttackStrikeHalfArcDegrees, 0f, AttackStrikeHalfArcDegrees })
+                Quad(Arc(angle - 1.1f, .48f), Arc(angle - 1.1f, 1.7f),
+                    Arc(angle + 1.1f, 1.7f), Arc(angle + 1.1f, .48f));
+            _attackRimMesh = new Mesh { name = "~MiteStrikeBoundary" };
+            _attackRimMesh.SetVertices(rimVertices);
+            _attackRimMesh.SetTriangles(rimIndices, 0);
+            _attackRimMesh.RecalculateBounds();
+            var rim = new GameObject("StrikeBoundary");
+            rim.transform.SetParent(visual.transform, false);
+            rim.AddComponent<MeshFilter>().sharedMesh = _attackRimMesh;
+            var rimRenderer = rim.AddComponent<MeshRenderer>();
+            rimRenderer.sharedMaterial = _attackSectorMaterial;
+            rimRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            rimRenderer.receiveShadows = false;
+            var rimProperties = new MaterialPropertyBlock();
+            var rimColor = new Color(1f, .72f, .25f, .72f);
+            rimProperties.SetColor("_BaseColor", rimColor);
+            rimProperties.SetColor("_Color", rimColor);
+            rimRenderer.SetPropertyBlock(rimProperties);
             _attackSectorVisual = visual.transform;
             visual.SetActive(false);
         }
@@ -1265,7 +1324,7 @@ namespace SpaceAndCrafts.AI
             // The threat tell stays partially visible, but the Mite no longer
             // holds the same locked brace through every repeated attack cycle.
             var attackSettle = AttackSettleWeightForDiagnostics;
-            var attackBrace = _attackTelegraphBlend * (1f - attackSettle * 0.55f);
+            var attackBrace = Mathf.Max(_attackTelegraphBlend * (1f - attackSettle * 0.55f), attackSettle * 0.45f);
             var stationaryAttackBrace = moving ? 0f : attackBrace;
             if (moving)
             {
@@ -1695,9 +1754,19 @@ namespace SpaceAndCrafts.AI
         private void BeginAttackStroke()
         {
             _attackStrokeStartedAt = Time.time;
-            if (_hasAttackStrikeForward) return;
+            // Commit to the blade's actual facing at the start of the cut.
+            // The earlier alert direction may be stale after a circling dodge.
             _attackStrikeForward = Flat(transform.forward).normalized;
             _hasAttackStrikeForward = _attackStrikeForward.sqrMagnitude > 0.001f;
+        }
+
+        private bool IsFacingPlayerForAttack()
+        {
+            if (_splat == null) return false;
+            var direction = Flat(_splat.position - transform.position);
+            if (direction.sqrMagnitude <= 0.001f) return true;
+            return Vector3.Dot(Flat(transform.forward).normalized, direction.normalized)
+                >= Mathf.Cos(AttackCommitAimToleranceDegrees * Mathf.Deg2Rad);
         }
 
         private bool IsInsideAttackStrikeArc(Transform target)

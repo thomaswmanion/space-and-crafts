@@ -6,6 +6,7 @@ using SpaceAndCrafts.Gameplay;
 using SpaceAndCrafts.UI;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.Rendering;
 
 namespace SpaceAndCrafts.Player
 {
@@ -31,9 +32,14 @@ namespace SpaceAndCrafts.Player
         private float _nextEmergencyToastTime;
         private int _knockbackEventCountForDiagnostics;
         private float _lastKnockbackSpeedForDiagnostics;
+        private LineRenderer _protectionRing;
+        private Material _protectionMaterial;
+        private SplatAbilityController _abilities;
         private const float EmergencySkyMargin = 64f;
 
         public bool IsInvulnerable => Time.time < _invulnerableUntil;
+        /// <summary>Stable saved identity, or null for the initial unnamed spawn.</summary>
+        public string CheckpointId => _checkpointId;
         public Vector3 CheckpointPosition => _checkpointPosition;
         public float EmergencyFallMargin => Mathf.Max(1f, emergencyFallMargin);
         public int KnockbackEventCountForDiagnostics => _knockbackEventCountForDiagnostics;
@@ -43,6 +49,7 @@ namespace SpaceAndCrafts.Player
         {
             _controller = GetComponent<CharacterController>();
             _motor = GetComponent<SplatMotor>();
+            _abilities = GetComponent<SplatAbilityController>();
             _fallVolume = FindAnyObjectByType<FallVolume>();
             // Prefer authored shelf spawn so a bad first-frame overlap never becomes the checkpoint.
             var shelf = GameObject.Find("ART_Checkpoint_Shelf");
@@ -119,6 +126,7 @@ namespace SpaceAndCrafts.Player
 
         private void LateUpdate()
         {
+            UpdateProtectionCue();
             // Keep intended high launches playable, but make the fall rescue relative to
             // the active checkpoint so worlds at any vertical offset recover consistently.
             var y = transform.position.y;
@@ -145,11 +153,61 @@ namespace SpaceAndCrafts.Player
                 RespawnAtCheckpoint();
                 if (Time.time >= _nextEmergencyToastTime)
                 {
-                    GameplayFeedback.Toast("Back on the trail.", playBlip: false);
                     TempSfxPlayer.PlayLand();
                     _nextEmergencyToastTime = Time.time + emergencyToastCooldown;
                 }
             }
+        }
+
+        private void UpdateProtectionCue()
+        {
+            // Keep protection readable on the ground without changing Splat's
+            // materials or revealing the character during stealth and phasing.
+            var visible = IsInvulnerable && _motor != null && _motor.IsGrounded
+                && (_abilities == null || (!_abilities.IsInvisible && !_abilities.IsPhased));
+            if (!visible)
+            {
+                if (_protectionRing != null) _protectionRing.enabled = false;
+                return;
+            }
+
+            if (_protectionRing == null)
+            {
+                var shader = Shader.Find("Sprites/Default");
+                if (shader == null) return;
+                _protectionMaterial = new Material(shader) { name = "Splat Protection Ribbon" };
+                var cue = new GameObject("ProtectionRibbon");
+                cue.transform.SetParent(transform, false);
+                _protectionRing = cue.AddComponent<LineRenderer>();
+                _protectionRing.sharedMaterial = _protectionMaterial;
+                _protectionRing.useWorldSpace = true;
+                _protectionRing.loop = true;
+                _protectionRing.positionCount = 48;
+                _protectionRing.shadowCastingMode = ShadowCastingMode.Off;
+                _protectionRing.receiveShadows = false;
+            }
+
+            _protectionRing.enabled = true;
+            var up = _motor.GroundNormal.normalized;
+            var right = Vector3.Cross(up, Vector3.forward).normalized;
+            if (right.sqrMagnitude < 0.01f) right = Vector3.Cross(up, Vector3.right).normalized;
+            var forward = Vector3.Cross(right, up);
+            var center = _motor.GroundSupportPoint + up * 0.045f;
+            var remaining = Mathf.Clamp01((_invulnerableUntil - Time.time) / Mathf.Max(0.01f, invulnerabilityDuration));
+            var color = new Color(1f, 0.78f, 0.34f, Mathf.SmoothStep(0f, 0.85f, Mathf.Min(1f, remaining * 4f)));
+            _protectionRing.startColor = _protectionRing.endColor = color;
+            _protectionRing.startWidth = _protectionRing.endWidth = 0.04f;
+            var radius = 0.57f + 0.035f * Mathf.Sin(Time.time * 7f);
+            for (var i = 0; i < 48; i++)
+            {
+                var angle = i * Mathf.PI * 2f / 48f;
+                _protectionRing.SetPosition(i, center + radius * (right * Mathf.Cos(angle) + forward * Mathf.Sin(angle)));
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (_protectionMaterial != null) Destroy(_protectionMaterial);
         }
 
         private void OnControllerColliderHit(ControllerColliderHit hit)

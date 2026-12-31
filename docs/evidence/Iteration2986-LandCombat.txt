@@ -1,0 +1,9 @@
+Iteration 2986 — Land craft combat
+Project-local date 2026-12-30
+
+Unity compile: 0 errors, 4 existing deprecation warnings.
+Isolated staged Graphite Ridge patrol: scissors tell, stroke and recovery true; pencil aim lock stable during live movement, fired, water hit, stagger and interruption true.
+Initial runs exposed a short input sampling window and a recovery pose gated on the active tell. Corrected both; passing run recorded in Editor.log.
+WebGL build build_0383c7754609: succeeded, 124642887 bytes, 156841 ms, 0 warnings/errors.
+Limits: staged testing does not establish natural combat feel, actual projectile misses, or human duration.
+Chrome loaded Arrival and rendered the game. Browser combat at Graphite Ridge was not exercised. Screenshot: Iteration2986-WebGL-Arrival.png. Preview closed.

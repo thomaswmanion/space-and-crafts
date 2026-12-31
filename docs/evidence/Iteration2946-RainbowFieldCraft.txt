@@ -1,0 +1,12 @@
+Iteration 2946 - Rainbow field craft and landscape (2026-12-29)
+
+Player action: explore the outer lands, use the atlas to find samples, choose a material pair at the field table and test the resulting invention.
+Pass condition: the atlas and table restore controls, incorrect pairs remain available for retry, valid pairs build and save, and optional craft patrols spawn and reset.
+
+The isolated Play Mode batch passed the hub entrance walk, atlas pause/restore, staged gather and table selection, an invalid pair, both valid recipes in either order, saved restoration, and the staged spawn and retreat reset of three patrols. Combat victory and natural use of the inventions remain unverified. The connected ground grid still estimates 892,500 m²; detailed obstacle coverage remains unmeasured.
+
+Staged render reviews of Ribbon Landing and Paperwind Mesa exposed a dark, sparse first art pass. Terrain pigments, atmospheric distance, landmark structures, sign text, trees and ground shading were revised. The linked captures show the revised world before the final small leaf and ground-fiber adjustments. They are staged camera views in the Editor, not natural play or WebGL captures.
+
+The development performance watcher now scans scene density at a time interval to reduce its own overhead. Reference 60 FPS and browser performance remain unmeasured. Final C# compilation completed without errors. WebGL build build_4e85ebf05327 succeeded with 0 errors and 0 warnings, 124558128 bytes, 192052 ms. Browser smoke reached Arrival after a long software-rendered startup. The task-owned preview was closed. [Arrival capture](Iteration2946-Arrival-WebGL.png) includes the render inspector overlay. Outer-world WebGL rendering and natural control feel remain unverified.
+
+[Landing review](Iteration2946-Landing-Review.png) · [Paperwind review](Iteration2946-Paperwind-Review.png)

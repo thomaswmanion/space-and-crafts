@@ -1,0 +1,71 @@
+{
+  "samples": [
+    {
+      "name": "Idle",
+      "position": {
+        "x": 0,
+        "y": 0.2949999272823334,
+        "z": -1.079999566078186
+      },
+      "grounded": true,
+      "verticalVelocity": -5.5,
+      "cameraYaw": 356.0808410644531
+    },
+    {
+      "name": "Run",
+      "position": {
+        "x": 0,
+        "y": 0.2949999272823334,
+        "z": -0.5741328597068787
+      },
+      "grounded": true,
+      "verticalVelocity": -5.5,
+      "cameraYaw": 356.2691650390625
+    },
+    {
+      "name": "Jump",
+      "position": {
+        "x": 0,
+        "y": 0.8655551671981812,
+        "z": 1.5837339162826538
+      },
+      "grounded": false,
+      "verticalVelocity": 15.316657066345215,
+      "cameraYaw": 356.35552978515625
+    },
+    {
+      "name": "Land",
+      "position": {
+        "x": 0,
+        "y": 0.29500001668930054,
+        "z": 4.590400695800781
+      },
+      "grounded": true,
+      "verticalVelocity": -5.5,
+      "cameraYaw": 356.36505126953125
+    },
+    {
+      "name": "Turn",
+      "position": {
+        "x": -0.06384904682636261,
+        "y": 0.29500001668930054,
+        "z": 6.769505500793457
+      },
+      "grounded": true,
+      "verticalVelocity": -5.5,
+      "cameraYaw": 356.38165283203125
+    },
+    {
+      "name": "Rest",
+      "position": {
+        "x": -1.5797094106674194,
+        "y": 0.29499995708465576,
+        "z": 7.659008979797363
+      },
+      "grounded": true,
+      "verticalVelocity": -5.5,
+      "cameraYaw": 356.24066162109375
+    }
+  ],
+  "errors": []
+}

@@ -1,0 +1,13 @@
+# Iteration 2925 - Rainbow trail circuit and local play clock
+
+Date 2026-12-29
+Unity 6000.5.4f1, main Editor, isolated Arrival save.
+Unity recompile completed with 0 errors and 0 warnings.
+
+ArrivalLandBatchProbe: PASS. Debug steering and production interactions crafted both field inventions, claimed meadow and overlook discoveries, walked the ramp, repaired all three signals, launched from the pinwheel, visited the circuit rings and crossed the bridge. Continue reload restored the circuit and signal rewards. The first direct return route stalled against scenery; the probe was corrected to follow the established land lanes and the retest passed. The circuit start was also corrected to use the overlook deck height.
+
+The isolated save contained version 8 playtime data (about 33 seconds of debug-steered active input) and the circuit reward. This is a harness observation, not a human playthrough or a campaign duration measurement. First-clear completion, old-save migration, pause/focus/idle behavior and the pause label were not independently exercised in this pass.
+
+The Floater visibility and committed dive changes, Doom Orb support-height check, and ability HUD scaling compiled. Their live combat, visual readability and accessibility behavior remain unverified. The probe staged the dive cue only. Natural controls, comfort, audio mix, full slice duration and WebGL remain open. WebGL was deferred under the batch workflow.
+
+The isolated preview was stopped. Port 7800 belongs to the main Editor. Unity's WebGL support wrapper owns its internal 35020/34999 listeners; no separate preview server was started.

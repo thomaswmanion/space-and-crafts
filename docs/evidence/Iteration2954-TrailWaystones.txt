@@ -1,0 +1,10 @@
+Iteration 2954 | 2026-12-29
+Gate: Walk from the hub through the land connector to regional stations and complete Spool Meadow Loom using live motor and interaction inputs.
+
+Unity compiled with zero errors. Existing FindObjectsSortMode obsolete warnings remain. Continuous isolated run passed: four regional stations, 1,994.1 m walked after collecting Rainbow Goo and building the Paper Pinwheel. No player repositioning during the continuous route. Debug steering and fixed captureFramerate were used. An earlier attempt timed out at region 0; connector-aware routing was added before the passing run.
+
+Waystones: staged physical activation at two stones, travel menu, clear-ground return, control restoration and isolated disk reload passed. The staged approach does not verify natural discovery. Trail navigation follows sampled curves and junctions; terrain-aligned chevrons and junction arrows were added.
+
+WebGL build build_8809eb585817 succeeded, 124585260 bytes, 168189 ms, zero errors and warnings. Fresh isolated Chrome reached Arrival in the exact build. Preview port 49435 closed. [Arrival capture](Iteration2954-Arrival-WebGL.png).
+
+Human navigation, controller feel, other complete regional quests without staging, reference FPS and first-time duration remain unverified.

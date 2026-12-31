@@ -165,6 +165,10 @@ namespace SpaceAndCrafts.Player
                 // A small center-distance term gives the actual nearby item focus
                 // without letting an oversized collider dominate the interaction.
                 var dist = surfaceDist + centerDist * 0.2f;
+                // A player standing at a rest marker should be able to set
+                // their checkpoint even beside a large scenery trigger.
+                if (interactable is RainbowExpanseRestStop && centerDist < 1.8f)
+                    dist = -1f + centerDist * .01f;
                 if (dist < bestDist || (Mathf.Approximately(dist, bestDist) && centerDist < bestCenterDist))
                 {
                     bestDist = dist;

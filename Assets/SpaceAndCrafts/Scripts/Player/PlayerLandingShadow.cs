@@ -86,10 +86,14 @@ namespace SpaceAndCrafts.Player
             _groundSurface = nearestHit.collider;
             _shadowTransform.position = nearestHit.point + nearestHit.normal * 0.025f;
             _shadowTransform.rotation = Quaternion.FromToRotation(Vector3.up, nearestHit.normal);
-            var height01 = Mathf.Clamp01(height / maximumVisibleHeight);
-            var size = groundRadius * Mathf.Lerp(1f, 1.7f, height01);
+            // A normal jump should visibly soften the shadow before the
+            // projection reaches its maximum visible distance.
+            var height01 = Mathf.Clamp01(height / Mathf.Min(6f, maximumVisibleHeight));
+            var size = groundRadius * Mathf.Lerp(1f, 1.35f, height01);
             _shadowTransform.localScale = new Vector3(size * 1.25f, 1f, size);
-            var opacity = maximumOpacity * (1f - height01 * 0.68f);
+            var opacity = maximumOpacity * (1f - height01 * 0.55f);
+            opacity *= 1f - Mathf.SmoothStep(0f, 1f,
+                Mathf.InverseLerp(0.7f, 1f, height / maximumVisibleHeight));
             if (_motor.IsGrounded)
             {
                 opacity *= 0.92f;
@@ -160,8 +164,9 @@ namespace SpaceAndCrafts.Player
             for (var i = 0; i <= Segments; i++)
             {
                 var angle = i * Mathf.PI * 2f / Segments;
-                var cos = Mathf.Cos(angle) * 0.5f;
-                var sin = Mathf.Sin(angle) * 0.5f;
+                // Unit-radius disc: local scale specifies the world-space radius.
+                var cos = Mathf.Cos(angle);
+                var sin = Mathf.Sin(angle);
 
                 var innerIdx = 1 + i;
                 var outerIdx = 1 + ringVertCount + i;

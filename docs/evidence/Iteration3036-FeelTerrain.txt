@@ -1,0 +1,19 @@
+Iteration 3036 | Local date 2026-12-30
+
+Delivered
+- Splat landing squash and recovery now scale with impact speed. Imported cap and body surfaces use stronger existing normal maps and slightly adjusted finish.
+- Magnetic pucks follow ground in small steps, stop at walls and ledges, and ignore the player and reel as obstacles.
+- District telescopes display the selected landmark and distance. The interaction prompt names the next survey and marks the atlas.
+
+Verification
+- Unity compilation passed. Isolated Play Mode passed landing weight, styled material slots, terrain/wall/ledge, telescope label, motion and Magnet Garden checks.
+- Motion test moved, jumped and landed. Idle visual step was 0.000 m, head step 0.81 degrees.
+- All three magnetic pucks docked, three portable placements were recorded, and the Garden completion was saved.
+- Initial integrated runs exposed puck movement blocking. Ground queries now exclude the puck collider and prefer the regional terrain; the player and reel do not block horizontal movement. The final retest passed.
+- WebGL built with 0 errors and 0 warnings, 124,766,802 bytes, 169.05 seconds. Headless Chrome boot and smoke completed with no JavaScript errors.
+- Preview and temporary browser profile cleaned up. Unity service remains on 7800.
+
+Limits
+Landing weighting and material property checks do not establish natural motion or final visual quality. The Garden test staged placement and approach. Natural exploration and controller feel remain unreviewed. Browser smoke did not exercise the Garden. No new campaign length was measured.
+
+Score remains 537/12 = 44.75 (45 rounded), game length 10/100.

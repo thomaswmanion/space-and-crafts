@@ -13,13 +13,14 @@ namespace SpaceAndCrafts.Core
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         [SerializeField] private float warnFrameMs = 22f;
         [SerializeField] private int sampleEvery = 30;
-        [SerializeField] private int densityEvery = 180;
+        [SerializeField] private float densityIntervalSeconds = 30f;
 
         private int _frame;
         private float _worstMs;
         private int _spikeCount;
         private int _lastTriEstimate;
         private int _lastRendererCount;
+        private float _nextDensityAt;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void EnsureRuntimeInstance()
@@ -77,8 +78,10 @@ namespace SpaceAndCrafts.Core
                 _worstMs = 0f;
             }
 
-            if (_frame % Mathf.Max(1, densityEvery) == 0)
+            // A full scene scan can itself create a spike in a large kingdom.
+            if (Time.unscaledTime >= _nextDensityAt)
             {
+                _nextDensityAt = Time.unscaledTime + Mathf.Max(5f, densityIntervalSeconds);
                 CaptureDensitySnapshot();
             }
         }

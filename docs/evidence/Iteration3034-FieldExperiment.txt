@@ -1,0 +1,21 @@
+Iteration 3034 | Local date 2026-12-30
+
+Delivered
+- Pulley Yard can be replayed after completion. Players compare 1:1 and 2:1 ratios without duplicate rewards.
+- Button-Bolt Guards turn toward a moving target during the early tell, then lock their shove direction for the final 0.22 seconds.
+- Pressure Jet water beads emerge in sequence, move forward and fade after launch.
+- First-part ground chevrons are smaller, farther apart and less saturated to reduce overlap on the opening road.
+
+Verification
+- Unity compilation and isolated Play Mode passed.
+- Guard helper turned 16.00 degrees over 0.1 seconds and held its direction during the final lock.
+- Staged jet launch showed first/last bead size 0.273/0.144, forward movement and eventual hiding.
+- Direct pulley callbacks completed delivery, replayed the heavy-load outcome and lifted the parcel again.
+- WebGL built with 0 errors and 0 warnings, 124,766,492 bytes, 173.19 seconds. Headless Chrome boot and smoke completed with no JavaScript errors.
+- Compared the moving-camera opening screenshot with 3032. Ground marks appear less dense. Screenshots remain in Temp/Iteration3034-Moving.png and Temp/Iteration3032-Moving.png.
+- Temporary browser profile and preview port cleaned up. Unity remains on 7800.
+
+Limits
+Guard test covers the aim helper, jet test uses a staged launch, and pulley test uses direct callbacks. Natural encounter feel, player-led experimentation, rendered jet quality and trail discoverability remain unreviewed. No new campaign hours or kingdoms were verified.
+
+Score remains 537/12 = 44.75 (45 rounded), game length 10/100.

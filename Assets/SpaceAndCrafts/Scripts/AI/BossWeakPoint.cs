@@ -29,6 +29,12 @@ namespace SpaceAndCrafts.AI
         private float _restColliderRadius;
         private float _restColliderWorldScale = 1f;
         private bool _visualScaleAffectsCollider;
+        private Vector3 _restLocalPosition;
+        private bool _hasRestPosition;
+        private Transform _exposureFacing;
+        private Collider _bodyBlocker;
+        private LineRenderer _relayLink;
+        private Material _relayLinkMaterial;
         private Renderer[] _visualRenderers;
         private MaterialPropertyBlock[] _restPropertyBlocks;
         private MaterialPropertyBlock _propertyBlock;
@@ -36,6 +42,7 @@ namespace SpaceAndCrafts.AI
 
         private void Awake()
         {
+            EnsureRestPosition();
             // Unity objects such as MaterialPropertyBlock must be constructed
             // after MonoBehaviour deserialization, not in an instance initializer.
             _propertyBlock = new MaterialPropertyBlock();
@@ -73,10 +80,12 @@ namespace SpaceAndCrafts.AI
 
         private void Update()
         {
-            if (!IsExposed || visualRoot == null)
+            if (!IsExposed)
             {
                 return;
             }
+            UpdateExposedPosition();
+            if (visualRoot == null) return;
 
             var pulse = 1f + Mathf.Sin(Time.time * pulseSpeed) * pulseScale;
             visualRoot.transform.localScale = _restScale * EffectiveVisualScale * pulse;
@@ -91,7 +100,14 @@ namespace SpaceAndCrafts.AI
 
         public void SetExposed(bool exposed)
         {
+            EnsureRestPosition();
             IsExposed = exposed;
+            if (exposed) UpdateExposedPosition();
+            else
+            {
+                transform.localPosition = _restLocalPosition;
+                if (_relayLink != null) _relayLink.enabled = false;
+            }
             var colliderScale = exposed ? Mathf.Max(1f, exposedColliderScale) : 1f;
             if (visualRoot != null)
             {
@@ -119,6 +135,65 @@ namespace SpaceAndCrafts.AI
             {
                 col.enabled = exposed;
             }
+        }
+
+        /// <summary>Extend the Arrival relay past the solid chassis during its opening.</summary>
+        public void ConfigureReachableExposure(Transform facing, Collider blocker)
+        {
+            if (facing == null || blocker == null || blocker.isTrigger) return;
+            EnsureRestPosition();
+            _exposureFacing = facing;
+            _bodyBlocker = blocker;
+            if (_relayLink != null) return;
+            var shader = Shader.Find("Sprites/Default");
+            if (shader == null) return;
+            var link = new GameObject("ART_RattleRelayExtension");
+            link.transform.SetParent(facing, false);
+            _relayLink = link.AddComponent<LineRenderer>();
+            _relayLinkMaterial = new Material(shader) { name = "Rattle relay extension" };
+            _relayLink.sharedMaterial = _relayLinkMaterial;
+            _relayLink.useWorldSpace = true;
+            _relayLink.positionCount = 3;
+            _relayLink.startWidth = .075f;
+            _relayLink.endWidth = .12f;
+            _relayLink.startColor = new Color(.12f, .65f, .85f, 1f);
+            _relayLink.endColor = new Color(.55f, 1f, 1f, 1f);
+            _relayLink.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            _relayLink.receiveShadows = false;
+            _relayLink.enabled = false;
+        }
+
+        private void EnsureRestPosition()
+        {
+            if (_hasRestPosition) return;
+            _restLocalPosition = transform.localPosition;
+            _hasRestPosition = true;
+        }
+
+        private void UpdateExposedPosition()
+        {
+            if (_exposureFacing == null || _bodyBlocker == null) return;
+            // Recompute from the authored chest anchor, never from the previously
+            // extended position. This also follows the animated parent transform.
+            Vector3 anchor = transform.parent != null
+                ? transform.parent.TransformPoint(_restLocalPosition) : _restLocalPosition;
+            Vector3 forward = Vector3.ProjectOnPlane(_exposureFacing.forward, Vector3.up).normalized;
+            if (forward.sqrMagnitude < .01f) return;
+            Vector3 surface = _bodyBlocker.ClosestPoint(_bodyBlocker.bounds.center + forward * 100f);
+            float extension = Mathf.Max(0f, Vector3.Dot(surface - anchor, forward) + .8f);
+            Vector3 target = anchor + forward * extension;
+            transform.position = target;
+            if (_relayLink == null) return;
+            _relayLink.SetPosition(0, anchor);
+            _relayLink.SetPosition(1, Vector3.Lerp(anchor, target, .55f) + Vector3.up * .06f);
+            _relayLink.SetPosition(2, target);
+            _relayLink.enabled = extension > .05f;
+        }
+
+        private void OnDestroy()
+        {
+            if (_relayLinkMaterial != null) Destroy(_relayLinkMaterial);
+            if (_relayLink != null) Destroy(_relayLink.gameObject);
         }
 
         private float EffectiveVisualScale => Mathf.Min(

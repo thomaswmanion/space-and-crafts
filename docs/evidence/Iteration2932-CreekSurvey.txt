@@ -1,0 +1,15 @@
+Iteration 2932 - Creek survey and continuous route (2026-12-29)
+
+Implemented
+- Optional Creek Survey at the lookout. Interact with the compass to sweep the needle and record a persistent discovery. A supported approach sign points toward it.
+- West trail paint now follows the center of the footbridge through the far bank.
+- Water aim distinguishes a boss from water-reactive craft with an amber instruction to use a crafted relay hit.
+- Rattle's expanding ground warning reaches the damage boundary at impact. The telegraph uses the included vertex-color shader.
+- Added an isolated virtual-keyboard route probe and menu. It sends production Input System keyboard events without player position writes.
+
+Verification
+- The final isolated route collected all three parts, crafted Boing, interacted with the survey, walked the west bridge, earned GulchFar and reached Castle approach without a warp. Automated input elapsed 14.5 seconds. The isolated save contains boing_o_matic, arrival_creek_survey and Checkpoint_GulchFar.
+- Earlier attempts used an uncrafted east bridge, then a west path that left the bridge and a cross-courtyard path that hit a blocker. The final route follows the supported west deck and central approach.
+- Release WebGL build succeeded, 124426565 bytes, 164.2 seconds, 0 errors and 0 warnings. Compile and whitespace checks passed.
+- Survey reload, rendered HUD/telegraph appearance, full continuous boss rescue and human first-clear duration remain unverified. Automated route time does not establish game length.
+- Play Mode stopped, run-in-background restored to false. No preview opened; Editor remains on 7800.

@@ -1,3 +1,4 @@
+using SpaceAndCrafts.Rendering;
 using SpaceAndCrafts.AI;
 using SpaceAndCrafts.Art;
 using SpaceAndCrafts.Audio;
@@ -27,9 +28,18 @@ namespace SpaceAndCrafts.Crafting
         private bool _unlocked;
         private float _nextReadyTime;
         private float _spinSpeed = 180f;
+        private SplatMotor _lastBoostedMotor;
+        private float _lastBoostTime = -100f;
 
         public bool IsUnlocked => _unlocked;
+        public event System.Action<SplatMotor> Boosted;
+        public bool WasBoostedRecentlyBy(SplatMotor motor) => motor != null && _lastBoostedMotor == motor
+            && Time.time - _lastBoostTime < 1f;
         public string InventionId => inventionId;
+        public void SetInventionId(string id)
+        {
+            if (!string.IsNullOrWhiteSpace(id)) inventionId = id;
+        }
 
         private void Reset()
         {
@@ -106,11 +116,20 @@ namespace SpaceAndCrafts.Crafting
                 return;
             }
 
-            var launchVel = Vector3.up * liftSpeed + transform.forward * forwardBoost;
-            motor.ApplyCraftedLaunch(launchVel, floatDuration);
-            if (floatDuration > 0.1f)
+            // The sling trades height for distance. Windcloth and fixed pinwheels
+            // retain their vertical lift, so the two field recipes serve different routes.
+            bool sling = inventionId == SpaceAndCrafts.Gameplay.RainbowFieldPairInventions.SlingId;
+            float launchLift = sling ? 8.5f : liftSpeed;
+            float launchForward = sling ? 12f : forwardBoost;
+            float carryDuration = sling ? 0.42f : floatDuration;
+            var launchVel = Vector3.up * launchLift + transform.forward * launchForward;
+            motor.ApplyCraftedLaunch(launchVel, carryDuration);
+            _lastBoostedMotor = motor;
+            _lastBoostTime = Time.time;
+            Boosted?.Invoke(motor);
+            if (carryDuration > 0.1f)
             {
-                motor.ApplyTemporaryMoveBoost(1.25f, floatDuration);
+                motor.ApplyTemporaryMoveBoost(1.25f, carryDuration);
             }
 
             _spinSpeed = 760f;
@@ -119,19 +138,19 @@ namespace SpaceAndCrafts.Crafting
             TempSfxPlayer.PlayBoing();
             var cam = FindAnyObjectByType<PlatformingCameraRig>();
             cam?.Punch(0.12f);
-            GameplayFeedback.Toast("Whoosh — pinwheel updraft!");
+            GameplayFeedback.Toast(sling ? "Elastic sling! Launch across the gap." : "Wind lift! Rise along the arrow.");
         }
 
         private void BuildPinwheelVisual()
         {
-            var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-            if (shader == null) return;
+            var template = RuntimeSurfaceMaterials.OpaqueTemplate;
+            if (template == null) return;
 
             var post = RuntimeCylinderVisual.Create("PinwheelStick");
             post.transform.SetParent(transform, false);
             post.transform.localPosition = new Vector3(0f, 0.7f, 0f);
             post.transform.localScale = new Vector3(0.12f, 0.7f, 0.12f);
-            var woodMat = new Material(shader) { name = "Mat_PinwheelStick" };
+            var woodMat = new Material(template) { name = "Mat_PinwheelStick" };
             var woodCol = new Color(0.76f, 0.55f, 0.34f);
             if (woodMat.HasProperty("_BaseColor")) woodMat.SetColor("_BaseColor", woodCol);
             else woodMat.color = woodCol;
@@ -161,7 +180,7 @@ namespace SpaceAndCrafts.Crafting
                 blade.transform.localPosition = Quaternion.Euler(0f, 0f, angle) * new Vector3(0.34f, 0.1f, 0f);
                 blade.transform.localScale = new Vector3(0.62f, 0.24f, 0.04f);
 
-                var bMat = new Material(shader) { name = $"Mat_PinwheelBlade_{i}" };
+                var bMat = new Material(template) { name = $"Mat_PinwheelBlade_{i}" };
                 if (bMat.HasProperty("_BaseColor")) bMat.SetColor("_BaseColor", bladeColors[i]);
                 else bMat.color = bladeColors[i];
                 blade.GetComponent<Renderer>().sharedMaterial = bMat;

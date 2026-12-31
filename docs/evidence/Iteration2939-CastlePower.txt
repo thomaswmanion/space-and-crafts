@@ -1,0 +1,8 @@
+Iteration 2939 - Castle craft power (2026-12-29)
+Player action: craft a pinwheel or bridge, repair its signal, then approach Castle.
+Pass: a fresh gate blocks passage; a repaired signal opens its panels and collider, and Rattle and rescue remain reachable.
+
+Implemented: hinged two-sided Castle gate, power lamps, route instructions, persistent signal power and boss start guard. Objective coach and field journal direct the player to either craft route. Isolated probes now exercise the craft and signal before the rescue.
+C# recompile completed with no errors. Isolated land batch passed its fresh-closed and pinwheel-open collider assertions along with existing crafts, signals and reload. Continuous virtual-keyboard route crafted Boing and pinwheel, surveyed, powered the signal, crossed Gulch, defeated Rattle, rescued the King and restored save state. No position writes or warp detected. Automated active time 36.5s is not human duration.
+Earlier probe runs hit a bad return waypoint and a false discontinuity after an interaction wait. The return path now follows walkable waypoints and sampling uses elapsed time since the previous sample. The final continuous run passed.
+WebGL build build_4f052c415893 succeeded, 0 errors and 0 warnings, 124471267 bytes, 170430 ms. Browser reached Arrival and displayed Splat and the opening route. The known URP FSR shader warning recurred. The Castle gate was not visually inspected in WebGL. Preview closed; only Unity port 7800 remains.

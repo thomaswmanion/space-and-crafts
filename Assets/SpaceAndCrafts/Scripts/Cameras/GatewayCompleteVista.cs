@@ -10,6 +10,30 @@ namespace SpaceAndCrafts.Cameras
     /// <summary>Briefly stages Splat and the revealed gateways together after the boss.</summary>
     public sealed class GatewayCompleteVista : MonoBehaviour
     {
+        private string _rescueCaption;
+        private GUIStyle _rescueCaptionStyle;
+        private GUIStyle _rescuePanelStyle;
+
+        private void OnGUI()
+        {
+            if (string.IsNullOrEmpty(_rescueCaption)) return;
+            if (_rescueCaptionStyle == null)
+            {
+                _rescueCaptionStyle = new GUIStyle(GUI.skin.label) {
+                    alignment = TextAnchor.MiddleCenter, wordWrap = true, fontStyle = FontStyle.Bold
+                };
+                _rescueCaptionStyle.normal.textColor = Color.white;
+                _rescuePanelStyle = new GUIStyle(GUI.skin.box);
+            }
+            float scale = Mathf.Min(Screen.width / 900f, Screen.height / 560f);
+            if (scale <= 0f) return;
+            float width = Mathf.Min(Screen.width * .82f, 620f * scale);
+            float height = 58f * scale;
+            var rect = new Rect((Screen.width - width) * .5f, Screen.height * .83f, width, height);
+            _rescueCaptionStyle.fontSize = Mathf.Max(14, Mathf.RoundToInt(22f * scale));
+            GUI.Box(rect, GUIContent.none, _rescuePanelStyle);
+            GUI.Label(rect, _rescueCaption, _rescueCaptionStyle);
+        }
         [SerializeField] private PlatformingCameraRig cameraRig;
         [SerializeField] private Transform gatewayFocus;
         [SerializeField] private float holdSeconds = 8.0f;
@@ -42,6 +66,8 @@ namespace SpaceAndCrafts.Cameras
         private bool _cinematicHudLeaseActive;
 
         public bool RescueShotsCompleteForDiagnostics { get; private set; }
+        public bool KingCloseupFacesSplatForDiagnostics { get; private set; }
+        public bool SplatCloseupFacesKingForDiagnostics { get; private set; }
         public bool HeroShotSubjectsInSafeFrameForDiagnostics { get; private set; }
         public bool RewardShotSubjectsInSafeFrameForDiagnostics { get; private set; }
         public bool RoadPanoramaInSafeFrameForDiagnostics { get; private set; }
@@ -89,6 +115,7 @@ namespace SpaceAndCrafts.Cameras
 
         private void OnDisable()
         {
+            _rescueCaption = null;
             GameEvents.LevelCompleted -= HandleLevelCompleted;
             StopAllCoroutines();
             RestoreCinematicHud();
@@ -147,6 +174,8 @@ namespace SpaceAndCrafts.Cameras
                     out splatShot, out kingShot, out rewardShot, out shipRevealShot,
                     out panoramaShot, out revealRoadBounds);
             RescueShotsCompleteForDiagnostics = false;
+            KingCloseupFacesSplatForDiagnostics = false;
+            SplatCloseupFacesKingForDiagnostics = false;
             HeroShotSubjectsInSafeFrameForDiagnostics = false;
             RewardShotSubjectsInSafeFrameForDiagnostics = false;
             RoadPanoramaInSafeFrameForDiagnostics = false;
@@ -451,6 +480,7 @@ namespace SpaceAndCrafts.Cameras
                     foreach (var subject in readabilitySubjects)
                         framingScore += ScoreMinimumViewportHeight(shot, subject,
                             minimumReadableHeight, aspect);
+                    framingScore += ScoreSubjectSeparation(shot, readabilitySubjects, aspect);
                 }
                 var candidate = new ShotCandidate(shot, framingScore);
                 allCandidates.Add(candidate);
@@ -487,6 +517,49 @@ namespace SpaceAndCrafts.Cameras
             }
             Debug.Log($"[ArrivalRescueVista] selected camera={bestShot.Position:F2}, fov={fieldOfView:F1}, framingScore={bestScore:F1}, safeFrame={safeCandidates.Count > 0}, unobstructed={lineOfSightCandidates.Count > 0}.");
             return bestShot;
+        }
+
+        // Both characters can be inside the safe frame while one hides the other.
+        // Prefer a portrait angle that separates their projected silhouettes.
+        private static float ScoreSubjectSeparation(ShotComposition shot, Bounds[] subjects, float aspect)
+        {
+            if (subjects == null || subjects.Length < 2) return 0f;
+            float halfHeight = Mathf.Tan(shot.FieldOfView * Mathf.Deg2Rad * 0.5f);
+            float penalty = 0f;
+            for (int i = 0; i < subjects.Length; i++)
+            for (int j = i + 1; j < subjects.Length; j++)
+            {
+                if (!TryProjectBounds(shot, subjects[i], halfHeight, aspect, out var a)
+                    || !TryProjectBounds(shot, subjects[j], halfHeight, aspect, out var b))
+                {
+                    penalty += 10000f;
+                    continue;
+                }
+                float width = Mathf.Max(0f, Mathf.Min(a.xMax, b.xMax) - Mathf.Max(a.xMin, b.xMin));
+                float height = Mathf.Max(0f, Mathf.Min(a.yMax, b.yMax) - Mathf.Max(a.yMin, b.yMin));
+                float smallerArea = Mathf.Max(0.0001f, Mathf.Min(a.width * a.height, b.width * b.height));
+                penalty += 900f * width * height / smallerArea;
+            }
+            return penalty;
+        }
+
+        private static bool TryProjectBounds(ShotComposition shot, Bounds bounds, float halfHeight,
+            float aspect, out Rect rect)
+        {
+            float minX = float.PositiveInfinity, minY = float.PositiveInfinity;
+            float maxX = float.NegativeInfinity, maxY = float.NegativeInfinity;
+            for (int corner = 0; corner < 8; corner++)
+            {
+                var point = new Vector3((corner & 1) == 0 ? bounds.min.x : bounds.max.x,
+                    (corner & 2) == 0 ? bounds.min.y : bounds.max.y,
+                    (corner & 4) == 0 ? bounds.min.z : bounds.max.z);
+                var viewport = ProjectToViewport(shot, point, halfHeight, aspect);
+                if (viewport.z <= 0.01f) { rect = default; return false; }
+                minX = Mathf.Min(minX, viewport.x); maxX = Mathf.Max(maxX, viewport.x);
+                minY = Mathf.Min(minY, viewport.y); maxY = Mathf.Max(maxY, viewport.y);
+            }
+            rect = Rect.MinMaxRect(minX, minY, maxX, maxY);
+            return true;
         }
 
         private static float ScoreMinimumViewportHeight(ShotComposition shot, Bounds subject,
@@ -885,14 +958,19 @@ namespace SpaceAndCrafts.Cameras
             const int beatCount = 5;
             var beatHold = Mathf.Max(0.9f, (holdSeconds - transition * beatCount) / beatCount);
             yield return BlendToShot(splatShot, transition);
-            FaceCamera(_rescuePlayer);
+            _rescueCaption = "Splat and the Rainbow King";
+            FaceToward(_rescuePlayer, _rescueKingActorRoot);
+            SplatCloseupFacesKingForDiagnostics = FacesToward(_rescuePlayer, _rescueKingActorRoot);
             SplatCloseupSafeForDiagnostics = CurrentRescueSubjectInSafeFrame(_rescuePlayer, includePlayerCollider: true);
             HeroSplatVisualHeightForDiagnostics = CurrentVisualSubjectViewportHeight(_rescuePlayer);
             Debug.Log($"[ArrivalRescueVista] Splat close-up safeFrame={SplatCloseupSafeForDiagnostics}, visualHeight={HeroSplatVisualHeightForDiagnostics:F2}.");
             yield return new WaitForSecondsRealtime(beatHold);
 
             yield return BlendToShot(kingShot, transition);
-            FaceCamera(_rescueKingActorRoot);
+            _rescueCaption = "The Rainbow King is free!";
+            if (_rescuePlayer != null)
+                RainbowKingdomEndingDirector.FaceKingToward(_rescueKingActorRoot, _rescuePlayer.position);
+            KingCloseupFacesSplatForDiagnostics = FacesToward(_rescueKingActorRoot, _rescuePlayer);
             KingCloseupSafeForDiagnostics = CurrentRescueSubjectInSafeFrame(_rescueKing, includePlayerCollider: false);
             HeroKingVisualHeightForDiagnostics = CurrentVisualSubjectViewportHeight(_rescueKing);
             HeroShotSubjectsInSafeFrameForDiagnostics = SplatCloseupSafeForDiagnostics && KingCloseupSafeForDiagnostics;
@@ -900,8 +978,10 @@ namespace SpaceAndCrafts.Cameras
             yield return new WaitForSecondsRealtime(beatHold);
 
             yield return BlendToShot(rewardShot, transition);
-            FaceCamera(_rescuePlayer);
-            FaceCamera(_rescueKingActorRoot);
+            _rescueCaption = "Together, you restored the colors.";
+            FaceToward(_rescuePlayer, _rescueKingActorRoot);
+            if (_rescuePlayer != null)
+                RainbowKingdomEndingDirector.FaceKingToward(_rescueKingActorRoot, _rescuePlayer.position);
             RewardShotSubjectsInSafeFrameForDiagnostics = CurrentRescueRewardGroupInSafeFrame();
             RewardSplatVisualHeightForDiagnostics = CurrentVisualSubjectViewportHeight(_rescuePlayer);
             RewardKingVisualHeightForDiagnostics = CurrentVisualSubjectViewportHeight(_rescueKing);
@@ -909,18 +989,25 @@ namespace SpaceAndCrafts.Cameras
             yield return new WaitForSecondsRealtime(beatHold);
 
             yield return BlendToShot(shipRevealShot, transition);
+            _rescueCaption = "Scoutship unlocked";
             ShipRevealSafeForDiagnostics = CurrentRescueSubjectInSafeFrame(_rescueShip, includePlayerCollider: false);
             RewardShipVisualHeightForDiagnostics = CurrentVisualSubjectViewportHeight(_rescueShip);
             Debug.Log($"[ArrivalRescueVista] dedicated ship reveal safeFrame={ShipRevealSafeForDiagnostics}, visualHeight={RewardShipVisualHeightForDiagnostics:F2}.");
             yield return new WaitForSecondsRealtime(beatHold);
 
             yield return BlendToShot(panoramaShot, transition);
+            _rescueCaption = "Nine rainbow roads open through space";
             RoadPanoramaInSafeFrameForDiagnostics = CurrentRoadPanoramaInSafeFrame(revealRoadBounds);
             Debug.Log($"[ArrivalRescueVista] nine-road panorama safeFrame={RoadPanoramaInSafeFrameForDiagnostics}, roads={revealRoadBounds.center:F2}/{revealRoadBounds.size:F2}.");
             yield return new WaitForSecondsRealtime(beatHold);
             RescueShotsCompleteForDiagnostics = true;
+            _rescueCaption = null;
             RestoreCinematicHud();
             RestoreShot();
+            var firstClear = LocalPlayClock.RainbowFirstClearTime;
+            GameplayFeedback.Toast(string.IsNullOrEmpty(firstClear)
+                ? "Rainbow roads are open! Browse the star-road board."
+                : "Rainbow complete! First clear " + firstClear + ". Browse the star-road board.", 5f);
         }
 
         private void SuppressCinematicHud()
@@ -1011,13 +1098,24 @@ namespace SpaceAndCrafts.Cameras
             return HasClearPhysicsLineOfSight(shot, new[] { visibleBounds }, roots);
         }
 
-        private void FaceCamera(Transform actorRoot)
+        private static void FaceToward(Transform actorRoot, Transform target)
         {
-            if (_shotCamera == null || actorRoot == null) return;
-            var towardCamera = _shotCamera.transform.position - actorRoot.position;
-            towardCamera.y = 0f;
-            if (towardCamera.sqrMagnitude > 0.001f)
-                actorRoot.rotation = Quaternion.LookRotation(towardCamera.normalized, Vector3.up);
+            if (actorRoot == null || target == null) return;
+            var direction = target.position - actorRoot.position;
+            direction.y = 0f;
+            if (direction.sqrMagnitude > 0.001f)
+                actorRoot.rotation = Quaternion.LookRotation(direction.normalized, Vector3.up);
+        }
+
+        private static bool FacesToward(Transform actorRoot, Transform target)
+        {
+            if (actorRoot == null || target == null) return false;
+            var direction = target.position - actorRoot.position;
+            direction.y = 0f;
+            var forward = actorRoot.forward;
+            forward.y = 0f;
+            return direction.sqrMagnitude > 0.001f && forward.sqrMagnitude > 0.001f
+                && Vector3.Dot(forward.normalized, direction.normalized) >= 0.75f;
         }
 
         private bool IsBoundsInsideSafeFrame(Bounds subject, float margin)

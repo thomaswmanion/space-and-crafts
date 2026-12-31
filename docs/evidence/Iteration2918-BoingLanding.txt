@@ -1,0 +1,11 @@
+Iteration 2918 - Boing landing guidance
+Unity compile: 0 errors, 0 warnings.
+Isolated Play Mode: production motor with debug steering collected all three parts,
+focused and interacted with the workshop, built Boing and interacted with the pad.
+Crafted launch verified; travel 15.85 m, rise 3.68 m, 75 airborne frames.
+A new landing sequence and walkable support were observed without a frame warp.
+Release WebGL: 124293133 bytes, 181.7 s, 0 errors, 0 warnings.
+Fresh browser reached the menu; isolated preview closed.
+Landing marker uses an approximate level-ground trajectory. Air steering and variable
+gravity may change the landing. Natural device input, visual accuracy and camera
+comfort remain unverified.

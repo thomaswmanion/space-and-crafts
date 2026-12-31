@@ -185,6 +185,9 @@
         createUnityInstance(canvas, config, (progress) => {
           document.querySelector("#unity-progress-bar-full").style.width = 100 * progress + "%";
               }).then((unityInstance) => {
+                if (new URLSearchParams(window.location.search).get("renderprobe") === "1") {
+                  window.__spaceCraftsRenderProbe = unityInstance;
+                }
                 document.querySelector("#unity-loading-bar").style.display = "none";
 #if SHOW_DIAGNOSTICS
                 document.getElementById("diagnostics-icon").onclick = () => {

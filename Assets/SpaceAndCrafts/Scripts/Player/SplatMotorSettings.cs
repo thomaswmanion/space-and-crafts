@@ -14,6 +14,10 @@ namespace SpaceAndCrafts.Player
         [Range(1f, 3f)] public float TurnAroundBoost = 1.85f;
         public float AirControlPercent = 0.78f;
         public float TurnSpeedDegrees = 840f;
+        [Tooltip("Airborne speed lost per second with the stick released.")]
+        [Min(0f)] public float AirDriftDeceleration = 3.5f;
+        [Tooltip("Airborne steering rate in degrees per second.")]
+        [Min(0f)] public float AirSteeringDegrees = 260f;
 
         [Header("Jump")]
         public float JumpHeight = 2.55f;

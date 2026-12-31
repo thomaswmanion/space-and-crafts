@@ -6,6 +6,55 @@ Only implementation and evidence belong here. Planned work is not a completed fe
 
 | Date | Iteration | Feature delivered | Evidence and status |
 |---|---:|---|---|
+| 2026-12-31 | 3106 | Added the optional Starloom Summit Wind Survey with three animated instruments, craft-use validation, saved readings and reward. Integrated atlas and field-journal tracking and added isolated movement/save and browser journal checks. Files include `RainbowSummitWindSurvey.cs`, `RainbowSummitWindSurveyArt.cs`, `RainbowSummitWindSurveyProbe.cs`, and the Arrival director, atlas, journal and telemetry. | Isolated staged span/lift/span, rejection, persistence and reward checks passed. WebGL built cleanly and browser journal tracking passed. Natural summit discovery and full player-led traversal remain open. [Evidence](evidence/Iteration3106-SummitWindSurvey.md). |
+| 2026-12-31 | 3104 | Improved courier traversal beside low plank edges. Added isolated deck-orientation, save reconstruction and virtual gamepad checks, plus browser Continue verification. | Isolated Play Mode passed; fresh WebGL delivery and reload restored stage 3. Physical controller feel and wider placement coverage remain open. [Evidence](evidence/Iteration3104-CourierPersistence.md). |
+| 2026-12-31 | 3098 | Added eased socket-directed interaction framing, respawn guide reset and water-hit telemetry. Updated browser aiming and traces. | Fresh WebGL keyboard/mouse play completed courier water repair, crafted placement, escort and delivery. Reload and controller feel remain open. [Evidence](evidence/Iteration3098-CourierDelivery.md). |
+| 2026-12-31 | 3096 | Added grounded, region-tinted paper-mineral shelves and alternate courier steering with blocker telemetry. The isolated courier probe now exercises production Update with a staged nearby player. Updated browser water aiming. | Unity isolated follow and checkpoint passed; release WebGL built cleanly. Browser reached the courier but water targeting did not converge, leaving natural delivery and visual review open. [Evidence](evidence/Iteration3096-EscortAndLand.md). |
+| 2026-12-31 | 3094 | Added animated regional paper flocks, courier inspection framing and separate interaction/water targets. Added throttled escort checkpoints, blocked-only restart, leader binding and ground filtering. Extended normal-input courier playtest and read-only telemetry. Files include `RainbowPaperFlocks.cs`, `RainbowLostCourier.cs`, `PlayerProgressSave.cs`, `PlatformingCameraRig.cs`, `WebGLPlaytestTelemetry.cs` and the courier runner. | Staged flock, framing, placement, checkpoint and delivery checks passed; clean WebGL built. Browser gathered, crafted, placed and fitted the courier but escort remained blocked at the start. [Evidence](evidence/Iteration3094-FieldLife.md). |
+| 2026-12-31 | 3086 | Required a nearby managed Windcloth Lift or Spring Span for courier repair. Added material-aware atlas and journal guidance, motion-driven courier articulation, and improved regional keyboard routing. Files: `RainbowLostCourier.cs`, `RainbowCourierGuide.cs`, `RainbowLostCourierVisual.cs`, `RainbowPortableCraftKit.cs`, `RainbowLostCourierProbe.cs`, atlas and journal tracker, courier walk runner. | Staged placement validation and delivery passed; WebGL built cleanly and the browser reached the nominal regional approach. Full natural repair and escort remain unverified. [Evidence](evidence/Iteration3086-CourierRepair.md). |
+| 2026-12-31 | 3084 | Added the Lost Courier regional encounter with water repair, field-craft fitting, supported-ground escort, depot delivery and saved reward. Added articulated courier visuals, atlas/journal tracking and isolated acceptance tooling. Files include `RainbowLostCourier.cs`, `RainbowLostCourierVisual.cs`, `RainbowLostCourierProbe.cs`, `RainbowExpanseAtlas.cs`, `ArrivalFieldJournal.cs` and `ArrivalJournalTracker.cs`. | Staged handlers and saved reward passed; clean WebGL and browser story/journal checks passed. Physical walk timed out before reaching the courier, so natural completion remains open. [Evidence](evidence/Iteration3084-LostCourier.md). |
+| 2026-12-31 | 3082 | Extended Rattle’s exposed Arrival relay beyond his solid chassis, with a cyan connection to the chest and retraction after exposure. Updated the staged probe’s failure diagnostics. Files: `BossWeakPoint.cs`, `ScrapStormSentinel.cs`, `ArrivalBossEndingAcceptanceProbe.cs`. | Browser keyboard route landed three hits, rescued the King and unlocked the hub in 265 seconds. Staged retest reached rescue/reload but failed because no destination is playable. WebGL built cleanly. [Evidence](evidence/Iteration3082-ReachableRelay.md). |
+| 2026-12-31 | 3080 | Moved Arrival Rattle’s engagement range closer to the courtyard. Added movement collision telemetry and a four-lane bridge walk probe. Files: `ScrapStormSentinel.cs`, `SplatMotor.cs`, `WebGLPlaytestTelemetry.cs`, `RainbowCastleBridgeWalkProbe.cs` and isolated test dispatch. | Four staged lanes crossed without jumping; WebGL built cleanly. Browser still stalled at two hits and recorded Rattle as the last obstruction. [Evidence](evidence/Iteration3080-BridgeApproach.md). |
+| 2026-12-31 | 3078 | Differentiated Elastic Sling launch physics, added return guidance on the Creekside spur, ground-following guard shove warnings and subject-separation scoring for rescue portraits. Files: `CraftPinwheelBoost.cs`, `RainbowTrailNavigator.cs`, `GuardShoveCue.cs`, `ScrapButtonBoltGuard.cs`, `GatewayCompleteVista.cs`. Extended field-pair probe and story runner. | Isolated pair assembly, launch velocity, creek directions and prism save/restore passed. WebGL built with zero errors or warnings. Two browser routes stalled at two boss hits; guard cue and rescue framing still need visual review. [Evidence](evidence/Iteration3078-OpenLandCrafts.md). |
+| 2026-12-31 | 3076 | Added selectable field-journal discoveries with tracked targets, Spectrum channel sounds, urgent combat captions, depth-tested junction signs and staged rescue captions. Files: `ArrivalFieldJournal.cs`, `ArrivalJournalTracker.cs`, `RainbowSpectrumTerrace.cs`, `TempSfxPlayer.cs`, `GameEvents.cs`, `GameplayCaptionHud.cs`, `RainbowJunctionSigns.cs`, `GatewayCompleteVista.cs`. | Isolated Spectrum completion and save passed. WebGL built with zero errors or warnings. Browser keyboard story reached rescue and hub unlock; journal selection and tracking were captured. Captures do not establish audio mix, controller feel or natural discovery. [Evidence](evidence/Iteration3076-JournalRescue.md). |
+| 2026-12-31 | 3074 | Added shape-coded Spectrum collectors, progress and next-collector atlas tracking. Bounded camera stick smoothing, filtered Splat sole correction and marked committed pencil impacts. Files: `RainbowSpectrumTerrace.cs`, `RainbowExpanseAtlas.cs`, `SpectrumTerraceAcceptance.cs`, `PlatformingCameraRig.cs`, `SplatMeshyAnimatorDriver.cs`, `PencilAimCue.cs`. | Isolated Spectrum completion and next waypoint passed. WebGL built cleanly and browser keyboard motion samples passed. Controller feel, continuous visual stability and pencil cue remain unreviewed. [Evidence](evidence/Iteration3074-PlayerReadability.md). |
+| 2026-12-31 | 3072 | Added Spectrum Terrace, a three-collector portable Prism Beacon experiment, saved reward and atlas tracking. Moving a lit prism preserves its state. Added five summit approach waystones. Files: `RainbowSpectrumTerrace.cs`, `RainbowExpanseAtlas.cs`, `RainbowExpanseLandmarks.cs`, `RainbowPortableCraftKit.cs`, `ArrivalTrailCraftsDirector.cs`, `SpectrumTerraceAcceptance.cs`. | Isolated staged water, relocation and saved reward checks passed. Release WebGL and browser atlas smoke passed. Natural discovery and visual review remain open. [Evidence](evidence/Iteration3072-SpectrumTerrace.md). |
+| 2026-12-30 | 3070 | Added paginated management of any placed craft and regional waypoint arrival feedback. Added the connected-land sampling probe. Files: `RainbowPortableCraftKit.cs`, `PortableCraftSelection.cs`, `RainbowExpanseAtlas.cs`, `RainbowConnectedLandProbe.cs`. | Browser selected and moved the first craft and restored it through Continue. WebGL built cleanly. A sampled flood fill estimated 962,725 m² connected. Removal, pagination and natural region arrival remain unreviewed. [Evidence](evidence/Iteration3070-ConnectedLand.md). |
+| 2026-12-30 | 3068 | Added Move Last for portable crafts, including preview, cancellation and saved replacement of span endpoints. Starloom Springs valves and water animate and partial progress gives a bearing. Files: `RainbowPortableCraftKit.cs`, `PortableCraftSelection.cs`, `PlayerProgressSave.cs`, `RainbowExpanseDiscoveryQuest.cs`. | Isolated save replacement and reload passed. Browser moved a Pressure Jet, cancelled a preview and restored it through Continue. Starloom natural traversal remains unreviewed. [Evidence](evidence/Iteration3068-OpenWorldCrafts.md). |
+| 2026-12-30 | 3066 | Added Rattle slam ticks, warning tone and caption, camera framing, depth-tested trail sign text and waypoint layout fixes. Files: `BossSlamGroundTelegraph.cs`, `TempSfxPlayer.cs`, `ScrapStormSentinel.cs`, `PlatformingCameraRig.cs`, `WorldSignText.shader`, `RainbowKingdomLandTrail.cs`, `RainbowExpanseAtlas.cs`. | Compile and WebGL passed. Browser rescue and hub unlock passed. The isolated travel probe stopped because all nine destination systems remain marked unfinished. [Evidence](evidence/Iteration3066-RattleReadability.md). |
+| 2026-12-30 | 3064 | Added atlas zoom, player centering and reset. Moved waypoint guidance away from the field kit and fitted trail labels to boards. Added a physical-input Splat motion capture runner. | Zoom geometry and WebGL passed. Browser input zoomed and reset the atlas. Motion captures showed airborne and grounded states. Some mirrored sign text remained. [Evidence](evidence/Iteration3064-AtlasZoom.md). |
+| 2026-12-30 | 3060 | Smoothed Splat’s release from personality into locomotion and added exact-match duplicate skin suppression. | Isolated movement and renderer checks passed over 90 frames. One skin remained stable, with a 0.033 m maximum bounds-center step. WebGL built cleanly. Browser atlas waypoint smoke passed. Pixel flicker and natural feel remain unreviewed. [Evidence](evidence/Iteration3060-SplatContinuity.md). |
+| 2026-12-30 | 3058 | Added a hub experiment guide and atlas waypoint, including a live landing target and completed-waypoint clearing. A newly fired eligible Jet switches the active marker. | Staged atlas targets and saved landing passed. WebGL built cleanly. Natural map navigation and sign readability remain unreviewed. [Evidence](evidence/Iteration3058-HubJetAtlas.md). |
+| 2026-12-30 | 3056 | Added an optional hub Pressure Jet landing experiment with a saved observation. Portable jets are distinguished from fixed workshop jets. | Staged water launch, landing and save passed after correcting the marker distance. WebGL built cleanly. Physical browser input placed the Jet and restored it through Continue. [Evidence](evidence/Iteration3056-HubJet.md). |
+| 2026-12-30 | 3054 | Added animated starter material cues, Pressure Jet pairing and usage guidance, and a launch-direction arrow. Hardened the field browser runner. | Unity and WebGL passed. Physical input gathered both materials; the runner selected Spring Span instead of Pressure Jet. Corrected comparison input for the next retest. [Evidence](evidence/Iteration3054-FieldDiscovery.md). |
+| 2026-12-30 | 3052 | Connected the western hub approach with a walkable meadow shoulder and moved starter Resin and Coil onto connected ground. | 315 isolated ground samples passed. Browser traversal reached Resin and approached Coil. WebGL built cleanly. [Evidence](evidence/Iteration3052-HubConnection.md). |
+| 2026-12-30 | 3050 | Persisted field assembly origin, restored portable inventions without distant bench demos, and added a physical field-crafting browser runner. | Isolated origin and progression checks passed. WebGL built cleanly. Browser gathering timed out before placement or Continue. [Evidence](evidence/Iteration3050-FieldPersistence.md). |
+| 2026-12-30 | 3048 | Added field access to material combinations and portable assembly without a distant bench deployment. Installed keyboard and gamepad access in Rainbow. | Staged assembly, duplicate rejection and progression passed. WebGL built cleanly. Browser B and Escape opened and closed the table after a startup timing correction. The story route stopped before the gate. [Evidence](evidence/Iteration3048-FieldCrafting.md). |
+| 2026-12-30 | 3046 | Added two-sided trail sign labels, nearby-player acknowledgement by the rescued King, and cached Splat rig resolution. Extended route captures. | Isolated sign geometry and visitor direction passed. WebGL built with zero errors or warnings. Browser attempts reached two and one boss hits without rescue. Visual and performance acceptance remain open. [Evidence](evidence/Iteration3046-Presentation.md). |
+| 2026-12-30 | 3044 | Added an offscreen Rattle relay direction marker, opt-in camera sightline diagnostics and a configurable browser keyboard route runner. | Isolated direction math and staged checks passed. WebGL built with zero errors or warnings. One browser route completed three hits, rescue and hub unlock in 266 seconds. Natural play remains unreviewed. [Evidence](evidence/Iteration3044-StoryRoute.md). |
+| 2026-12-30 | 3042 | Added Rattle relay countdown and hit guidance, independent craft-result comparison, and boss visual occlusion handling. Extended opt-in browser story telemetry and keyboard route coverage. | Isolated countdown, craft UI callbacks and visual bounds checks passed. WebGL built with zero errors and four toolchain warnings. Browser reached the rescue and hub unlock on an earlier run, but its boss-state reporting was faulty. Later runs stalled at one or two hits. Natural camera and combat acceptance remain open. [Evidence](evidence/Iteration3042-StoryRoute.md). |
+| 2026-12-30 | 3040 | Added opt-in local WebGL playtest snapshots and a keyboard route runner, improved Spitter cover recovery, regional terrain brushwork and rescue-to-hub directions. | Browser keyboard input collected all three parts and built Boing-O-Matic. Spitter helper passed in Unity. Final WebGL build passed after correcting a shader error. [Evidence](evidence/Iteration3040-PlayerRoute.txt). |
+| 2026-12-30 | 3038 | Added the Homecoming Beacon for three regional discoveries, Doom Orb cover protection, Pressure Jet trajectory previews and manual camera ownership grace. | Isolated staged checks passed after correcting the jet probe unlock. WebGL built cleanly and booted. Full scene reload and natural feel remain unreviewed. [Evidence](evidence/Iteration3038-HomecomingCombat.txt). |
+| 2026-12-30 | 3036 | Added impact-weighted Splat landings, adjusted imported surface finish, made magnetic pucks terrain-aware, and named telescope survey targets and distances. | Isolated motion, terrain, label and full Magnet Garden checks passed after correcting puck collision handling. WebGL built cleanly and booted. [Evidence](evidence/Iteration3036-FeelTerrain.txt). |
+| 2026-12-30 | 3034 | Added repeatable Pulley Yard experiments, guard aim tracking and locking, sequential Pressure Jet water, and sparser opening trail paint. | Staged guard, jet and pulley checks passed. WebGL built cleanly and booted. Natural play remains unreviewed. [Evidence](evidence/Iteration3034-FieldExperiment.txt). |
+| 2026-12-30 | 3032 | Expanded Splat’s imported skinned bounds, added cover-aware Spitter shot checks, spatial cloth and pulley audio, and post-rescue hub-board guidance. | Isolated staged checks passed after correcting the probe invocation. WebGL built with zero errors or warnings and booted without JavaScript errors. Natural visual, combat and listening review remain open. [Evidence](evidence/Iteration3032-RescueCraft.txt). |
+| 2026-12-30 | 3030 | Added district telescopes that mark regional landmarks, bidirectional Pulley Yard spur guidance, adjustable portable placement distance, and longer water-tap buffering with disable clearing. Files include RainbowVistaStations.cs, RainbowTrailNavigator.cs, RainbowExpanseAtlas.cs, RainbowPortableCraftKit.cs and SplatAbilityController.cs. | Isolated telescope claims, waypoint and spur direction, water input and portable placement checks passed. WebGL built cleanly and reached moving Arrival, atlas and journal. Natural sightlines, physical controller and full Continue remain unreviewed. [Evidence](evidence/Iteration3030-OpenLandControls.txt). |
+| 2026-12-30 | 3028 | Added grounded acceleration/braking lean to Splat, fixed portable placement heading and added Z/X or D-pad rotation, and connected Paperwind to Pulley Yard with grounded waymarks and posts. Files include SplatMeshyAnimatorDriver.cs, RainbowPortableCraftKit.cs and RainbowPulleyTrail.cs. | Isolated motion passed pose and camera checks. Portable acceptance passed after fixing an R/restart input conflict and correcting a stale preview position in the test. WebGL built cleanly and headless movement, atlas and journal opened. Natural feel, controller and yard traversal remain unreviewed. [Evidence](evidence/Iteration3028-CraftMotion.txt). |
+| 2026-12-30 | 3026 | Added the optional Pulley Yard with selectable mechanical ratio, water-driven parcel lift and saved completion. Added five animated district wind markers and continuous Magnet Reel attraction with directional pulses. Integrated the yard with the atlas and journal. Files include RainbowPulleyYard.cs, RainbowWindMarkers.cs, RainbowMagnetReel.cs and ArrivalTrailCraftsDirector.cs. | Isolated pulley callbacks and claim passed; staged Magnet Garden placements, docking and save passed. WebGL built cleanly and reached Arrival, atlas and journal. Yard aiming, full Continue and distant marker appearance remain unreviewed. [Evidence](evidence/Iteration3026-FieldSystems.txt). |
+| 2026-12-30 | 3024 | Added adaptive camera stick smoothing, visible and unobstructed Button-Bolt shove tells, live hub-board bearing after rescue, a separate clickable atlas entry, and journal pages for regional experiments and craft discoveries with expanded tracking. Files include PlatformingCameraRig.cs, ScrapButtonBoltGuard.cs, RainbowKingdomEndingDirector.cs, RainbowExpanseAtlas.cs, ArrivalFieldJournal.cs and ArrivalJournalTracker.cs. | Unity compiled. Isolated Guard patrol, tell, water counters and stomp passed. WebGL built cleanly and headless Chrome opened the atlas and regional journal. Natural control feel, live tracking and rescue guidance remain unreviewed. [Evidence](evidence/Iteration3024-RouteReadability.txt). |
+| 2026-12-30 | 3022 | Expanded the atlas to include the hub, sampled its authored ground and joined the hub path to the outer map. Migrated version 9 survey cells to version 10 and show coverage below 1%. Added shallow district ridges and swales, corrected imported Splat material classification and reduced surface normal strength, and seated turbine pads on local slopes. Files include RainbowExplorationMap.cs, RainbowAtlasTerrainMap.cs, RainbowExpanseAtlas.cs, PlayerProgressSave.cs, RainbowExpanseTerrain.cs, SplatMeshyVisualMode.cs and RainbowTurbineSurvey.cs. | The isolated map and migration checks passed. Water input activated two turbines and a staged motor launch landed on the third. Connected clearance measured 945,800 m² on a 10 m grid. WebGL built with zero errors or warnings and the hub atlas opened in headless Chrome. Natural motion, device-driven launches and full Continue remain unreviewed. [Evidence](evidence/Iteration3022-OpenLand.txt). |
+| 2026-12-30 | 3020 | Added persistent surveyed atlas cells and shading, paired regional approach markers, and the optional Turbine Survey with water and crafted-landing solutions and saved partial progress. Splat retains deliberate airborne turn direction through reversals. Files include RainbowExplorationMap.cs, RainbowExpanseAtlas.cs, PlayerProgressSave.cs, RainbowRegionalTrailMarkers.cs, RainbowTurbineSurvey.cs and SplatMotor.cs. | The isolated map grid and copied-list restore passed, including the final edge reveal correction. Staged turbine activation verified supported ground, masks 4/5/7, duplicate rejection and claim. WebGL built with zero errors or warnings and the atlas opened in headless Chrome. Physical water/launch input, full Continue, natural navigation and motion feel remain unreviewed. [Evidence](evidence/Iteration3020-Exploration.txt). |
+| 2026-12-30 | 3018 | Field table exposes multiple results for a shared pair with practical previews and placement status. Portable launch placement shows an arrow and device-specific guidance. Water taps buffer near cooldown. Ground guards check leading-foot support and attack spacing follows moving owners on the same elevation. The rescue shows a colored relay release trail. Files include RainbowCombinationTable.cs, RainbowPortableCraftKit.cs, SplatAbilityController.cs, LandAttackSpacing.cs, ScrapButtonBoltGuard.cs and RainbowKingdomEndingDirector.cs. | Unity script compilation succeeded with existing obsolete API warnings. Isolated scissors and pencil combat passed with staged input. WebGL built with 0 errors and 0 warnings and reached Arrival in headless Chrome. Table selection, placement arrows, tap feel and rescue presentation remain unreviewed in natural play. [Evidence](evidence/Iteration3018-CraftLand.txt). |
+| 2026-12-30 | 3016 | Smoothed active Splat locomotion with separate start and stop thresholds. Camera collision retains and revalidates its last safe alternate across brief gaps. Softened the hub-facing terrain shoulder and added visual foothills. Expanded the star field and added depth-tested, shaded celestial bodies. Files include SplatMeshyAnimatorDriver.cs, CameraCollision.cs, RainbowExpanseTerrain.cs, ArrivalAmbientStarfield.cs, ArrivalStarMesh.cs and the celestial shaders. | Staged traversal and camera recovery passed before the final terrain adjustment. WebGL reached Arrival and the sky was visually inspected. Natural control feel and full-region traversal remain unreviewed. [Evidence](evidence/Iteration3016-HorizonMotion.txt). |
+| 2026-12-30 | 3014 | Added the Field Supply Expedition with hub assembly, three free-order regional deliveries, a carried parcel, state labels and atlas guidance. Files include RainbowFieldSupplyExpedition.cs, RainbowFieldSupplyVisual.cs, RainbowFieldSupplyParcel.cs, RainbowExpanseAtlas.cs and ArrivalTrailCraftsDirector.cs. | Isolated production interactions rejected an invalid delivery, assembled the kit, completed all three depots and saved the claim. Ground rays passed. Travel was staged. WebGL succeeded with one toolchain warning. Natural play and parcel fit remain unreviewed. [Evidence](evidence/Iteration3014-FieldSupply.txt). |
+| 2026-12-30 | 3012 | Added the optional hub Pressure Routing Lab, three selectable valves, water routing feedback and saved completion. Integrated the destination in the atlas. Files include RainbowPressureLab.cs, RainbowPressureLabVisual.cs, ArrivalTrailCraftsDirector.cs and RainbowExpanseAtlas.cs. | Staged live interactions and water shots verified wrong-route rejection, three stages and persisted claim. WebGL built cleanly and reached Arrival. Natural discovery and visual acceptance remain open. [Evidence](evidence/Iteration3012-PressureLab.txt). |
+| 2026-12-30 | 3010 | Added the Ribbon Landing sculpture and central junction direction boards, integrated through `ArrivalTrailCraftsDirector.cs`. The atlas now targets the sculpture for Ribbon Landing. Files include `RainbowRibbonSculpture.cs`, `RainbowJunctionSigns.cs` and `RainbowExpanseAtlas.cs`. | Guided live motor reached 2.7 m from the sculpture with 389/400 supported samples. Signs and landmark renderers existed; WebGL reached Arrival. Natural visibility and readability remain unreviewed. [Evidence](evidence/Iteration3010-HubLandmarks.txt). |
+| 2026-12-30 | 3008 | Refined grounded turn head and arm counterbalance in `SplatMeshyAnimatorDriver.cs`. Added intent-aligned forward lens framing in `PlatformingCameraRig.cs` and a strike boundary with radial ticks in `ScrapMite.cs`. Extended motion and combat probes. | Isolated motion measured 0.444 m forward lens offset, 5.65 degrees turn bank and 0.028 m settled offset. Staged combat verified the boundary, stable pencil lock, movement and water stagger. WebGL reached Arrival. Natural visual feel remains unreviewed. [Evidence](evidence/Iteration3008-Readability.txt). |
+| 2026-12-30 | 3006 | Added grounded hub-to-Castle chevrons, raised signal symbols and readiness flags. Updated `ArrivalObjectiveCoach.cs` to direct players to the relevant craft bench or signal. Updated `RainbowCastleApproach.cs`, `RainbowSignalPost.cs` and isolated choice probes/menu. | Separate fresh-save live gather, craft and repair tests passed for Pinwheel and Ribbon Bridge. Each opened the gate with the other signal unclaimed. WebGL reached Arrival. Natural route and visual acceptance remain open. [Evidence](evidence/Iteration3006-CastleChoices.txt). |
+| 2026-12-30 | 3004 | Added a painted west Castle approach and courtyard banners in `RainbowCastleApproach.cs`. Updated `CastlePowerGate.cs` reminders and `ArrivalObjectiveCoach.cs` to guide either signal choice and allow entry without Boing-O-Matic. Added `RainbowCastleLandProbe.cs` and isolated menu coverage. | Corrected west route crossed the gate with live motor steering and a staged signal, 1563/1627 supported samples, max step 0.27 m. WebGL built with 0 errors/warnings and reached Arrival. Natural play and east approach remain unreviewed. [Evidence](evidence/Iteration3004-CastleLand.txt). |
+| 2026-12-30 | 3002 | Rescue now suspends and restores Splat's actions alongside movement. Rainbow roads use stable gate origins, and completed kingdoms return Splat to supported, clear ground near the hub route board. Updated `RainbowKingdomEndingDirector.cs`, `GatewayRevealPresenter.cs` and `LevelFlowController.cs`. Added isolated return coverage. | Rattle fight and rescue reached the hub reload checks; the full travel probe stopped at the catalog gate because no later kingdom is enabled for release. A separate editor-loaded destination and staged completion verified safe hub placement, saved rewards and nine routes. WebGL startup passed. [Evidence](evidence/Iteration3002-HubReturn.txt). |
+| 2026-12-30 | 3000 | Added Iron Pebbles, Coil + Iron Magnet Reels, portable magnetic attraction and a three-socket Magnet Garden. Added atlas tracking, grounded trail marks and a sixth portable-craft menu choice. Updated `RainbowMaterialWorkshop.cs`, `RainbowCombinationTable.cs`, `RainbowMagnetReel.cs`, `RainbowMagnetGarden.cs`, `RainbowMagnetGardenTrail.cs` and craft integration. | Isolated table selection, assembly, three live placements, docking and saved claim passed after correcting competing reels. WebGL built and reached Arrival. Water-only solving and natural discovery remain unreviewed. [Evidence](evidence/Iteration3000-MagnetGarden.txt). |
+| 2026-12-30 | 2998 | Refined active Splat rig travel lean and material property handling in `SplatMeshyAnimatorDriver.cs` and `SplatMeshyVisualMode.cs`. Improved procedural fallback shell, face, paw and cap geometry in `OrganicSplatBuilder.cs` and `OrganicMeshFactory.cs`, and time-based foot recovery in `SplatSkeletonAnimator.cs`. Added regional ground pigments and brush bands in `RainbowExpanseTerrain.cs` and `RainbowExpanseGround.shader`. | Isolated active-rig movement, jump and landing passed. WebGL built without warnings or errors and reached Arrival. The Arrival scene uses the imported rig; fallback geometry and regional terrain appearance were not visually accepted. [Evidence](evidence/Iteration2998-SplatTerrain.txt). |
 | 2026-12-28 | Wave 11 polish | Visually verified W11/W12 sightline & bridge polish (`World11OpenLandBuilder.cs`, `World12OpenLandBuilder.cs`) and `SpaceAndCraftsDevConsole.cs` responsive wrapping + `CS0618` cleanup. | Live Unity Editor (port 7800): `unity recompile` 0 errors / 0 warnings; all 5 W11/W12/Splat rebuild/install steps exited 0. Re-captured & inspected 5 PlayMode screenshots (`wave11_*`): *Origami Astrolabe Owl* and *Spool-Weaver Titan* are both 100% unobstructed, W11/W12 side bridges now display textured wood/gold rails, and full-res 1600×900 `SpaceAndCraftsDevConsole` renders cleanly with zero clipping/horizontal scrollbar. W11/W12 gameplay smokes, WebGL rebuild, and human play remain open. See [TODO Wave 10/11](../TODO.md). |
 | 2026-12-28 | Wave 10 | Added two continuous open-land bonus realms with Blender-sculpted craft bosses and Odyssey Splat rollout: `World11_PaperSkiesObservatory.unity` (*Origami Astrolabe Owl*, `CraftPaperObservatoryBoss.fbx`) and `World12_RibbonRidgeCanyon.unity` (*Spool-Weaver Titan*, `CraftRibbonCanyonBoss.fbx`). Files: `World11OpenLandBuilder.cs`, `World12OpenLandBuilder.cs`, `World11CraftEnemiesInstaller.cs`, `World12CraftEnemiesInstaller.cs`, `CampaignWorldCraftBossInstaller.cs`, `CraftEnemyAnimator.cs`, `InstallSplatHeroOdyssey.cs`, bonus `WorldDefinition` assets under `ScriptableObjects/Worlds/BonusRealms/`. | Live Unity Editor (port 7800): `unity recompile` 0 errors/0 warnings; both builders, enemy installers, `InstallCampaignWorldsOnly`, `TenWorldsReadinessValidator`, and `ArrivalSceneValidator` all passed. PlayMode screenshots captured & inspected (`Wave10CaptureCli.RunCaptureSuite`, exit 0): Origami Astrolabe Owl reads clearly, but inherited W09 cloud puff overlaps lower-left boss view, W11/W12 side bridges read flat untextured, and inherited W10 arch blocks W12 boss closeup sightline. No W11/W12 smoke tests, Windows/WebGL rebuild, or human play yet. See [TODO Wave 10](../TODO.md) and [scorecard](ODYSSEY_SCORECARD.md). |
 | 2026-12-28 | Wave 10 | Added developer experience tooling & warning cleanup: `SpaceAndCraftsControlCenterWindow.cs` (`Space & Crafts/Dev Control Center` tabbed EditorWindow for Scenes, Validate & Smoke, Saves, Builds), `SpaceAndCraftsDevConsole.cs` (auto-bootstrapped `#if UNITY_EDITOR || DEVELOPMENT_BUILD` `F1`/`` ` `` runtime console with telemetry, actions, time scale, checkpoints, world switcher), `Wave10CaptureCli.cs`, and `PerformanceBudgetGate.cs` `CS0414` cleanup. | Live Unity Editor (port 7800): compiled with 0 errors/0 warnings (note `SpaceAndCraftsDevConsole.cs:490` had 1 `CS0618` deprecation warning on initial compile before `Wave10CaptureCli` fix). PlayMode `ScreenCapture` confirmed `SpaceAndCraftsDevConsole` opens cleanly via `SetOpen(true)` and displays live telemetry over `RainbowWorld_Arrival`; narrow GameView (~320px) causes horizontal scrollbar/button clipping (responsive width follow-up logged in TODO). |
@@ -179,3 +228,355 @@ Added a non-colliding full-span blueprint, ribbon bindings and wood grain to the
 ## 2026-12-28 — Rattle ground slam (implementation pending acceptance)
 
 - Changed Rattle's slam to check the player's grounded footprint, corrected the danger ring scale, and added an expanding ground ripple. Files: `Assets/SpaceAndCrafts/Scripts/AI/ScrapStormSentinel.cs` and `Assets/SpaceAndCrafts/VFX/CraftVfxDirector.cs`. Grounded hit, airborne dodge, and live encounter verification remain pending.
+
+## Iteration 2914 - Rattle ground slam verification (2026-12-28)
+
+Controlled Play Mode invoked the production slam hit check inside the radius: grounded knockback count +1, airborne count +0. The player position and invulnerability were restored. Release WebGL built with 0 errors/warnings and a fresh browser reached the menu. This verifies the staged hit rule, including the changes in `ScrapStormSentinel.cs` and `CraftVfxDirector.cs`. Live attack timing, ripple appearance and human dodge feel remain unverified. [Evidence](evidence/Iteration2914-RattleGroundSlam-PlayMode.txt).
+
+## Iteration 2915 - Rattle terrain telegraph (2026-12-28)
+
+Added a terrain-projected persistent danger boundary and smoothly expanding inner warning edge. The impact ripple samples nearby ground heights. Files: `ScrapStormSentinel.cs`, `BossSlamGroundTelegraph.cs`, `CraftVfxDirector.cs`. Staged Play Mode verified the edge moved from 0.34 m to 2.44 m, produced 576 indices, and hid correctly. Unity compiled cleanly; Release WebGL built with 0 errors/warnings and reached the menu. Natural slope readability and live dodge feel remain unaccepted. [Evidence](evidence/Iteration2915-RattleTerrainTelegraph.txt).
+
+## Iteration 2916 - Arrival craft-part trails (2026-12-28)
+
+Added ground-projected painted trails to the three first craft parts, with branches hidden on collection. Nearby and elevation HUD hints clarify the route. Files: `ArrivalCraftTrailMarkers.cs`, `ArrivalTrailCraftsDirector.cs`, `ArrivalObjectiveCoach.cs`; isolated test: `ArrivalFirstPartsRouteProbe.cs`. The production motor collected all three continuously with debug steering, and all branches hid. The final outline contrast was adjusted after a browser capture. Final Release WebGL built with 0 errors/warnings and reached story card 2/4. Natural device traversal and final visual readability remain unverified. [Evidence](evidence/Iteration2916-ArrivalPartsTrails.txt).
+
+## Iteration 2917 - Boing workshop assembly (2026-12-28)
+
+Added a rising coil and colored paper tabs on successful Boing assembly, plus a launch instruction in the completion toast. Files: `BuildSite.cs`, `BoingAssemblyFlourish.cs`. Extended `ArrivalFirstPartsRouteProbe.cs` to steer continuously from the three pickups to workshop focus and interact. Isolated Play Mode confirmed the unlock and flourish spawn. Release WebGL built with 0 errors/warnings and reached the menu. Human control feel and rendered assembly timing remain unverified. [Evidence](evidence/Iteration2917-BoingAssembly.txt).
+## Iteration 2918 - Boing landing guidance (2026-12-28)
+
+Boing projects an estimated landing ellipse onto nearby walkable ground. The camera eases outward during crafted flight and returns on landing. Files: `BoingOMatic.cs`, `PlatformingCameraRig.cs`, `ArrivalFirstPartsRouteProbe.cs`. Isolated Play Mode with debug steering collected three parts, crafted Boing, launched and landed on support after 15.85 m travel and 3.68 m rise. Release WebGL built with 0 errors/warnings and reached the menu. Natural controls, camera comfort and marker accuracy with air steering remain unverified. [Evidence](evidence/Iteration2918-BoingLanding.txt).
+
+## Iteration 2919 - Landing guidance and Doom Orb warning (2026-12-28)
+
+Added a brief objective cue after supported crafted landings in `ArrivalObjectiveCoach.cs`. Doom Orbs now project a fixed blast boundary and advancing fuse edge using `ScrapDoomOrb.cs` and the terrain telegraph. Extended `ArrivalFirstPartsRouteProbe.cs` to check GulchFar after launch. Isolated Play Mode collected the parts, crafted, launched 15.57 m with 3.67 m rise, landed and earned the checkpoint. A staged Orb showed 576 mesh indices and hid correctly. Release WebGL built with 0 errors/warnings and reached the menu. Natural cue timing, live combat readability and device feel remain unverified. [Evidence](evidence/Iteration2919-LandingRoute.txt).
+
+## Iteration 2920 - King rescue and rainbow roads (2026-12-28)
+
+Added an eased King wave and one-shot restraint-release sparks in `RainbowKingdomEndingDirector.cs`. The roads now light from each gate outward with staggered timing in `GatewayRevealPresenter.cs`; the hub plaque identifies road and level numbers in `RainbowHubRouteBoard.cs`. Extended `ArrivalBossEndingAcceptanceProbe.cs` to observe both waves. Isolated Play Mode passed the three staged production relay hits, rescue camera beats, waves, ship/world save and reload. The final road shader adjustment compiled and built in WebGL. Final WebGL road appearance and human feel remain unverified. [Evidence](evidence/Iteration2920-RescueRoads.txt).
+
+## Iteration 2921 - Rainbow land exploration and field crafts (2026-12-29)
+
+- Added the walkable Paperwind Overlook, its broad ramp and a persistent discovery in `MeadowCraftOverlook.cs`. Added meadow and Gulch windwheel landmarks in `RainbowTrailDiscovery.cs` and `ArrivalTrailCraftsDirector.cs`. Runtime-configured beacons now restore their configured IDs in `SecretWonderBeacon.cs`.
+- Added field-craft result plans, material sockets and supported-ground arrows in `FieldCraftBlueprintDisplay.cs` and `FieldCraftStation.cs`. Added committed Floater dive lanes and landing footprints in `ScrapFloater.cs` and `CraftDiveCue.cs`. Splat gains bounded lateral lean and a speed-scaled landing brace in `SplatMeshyAnimatorDriver.cs`.
+- Isolated `ArrivalLandBatchProbe.cs` used debug steering and production interactions to craft both inventions, claim the meadow discovery, walk the overlook ramp and claim its discovery. It checked staged dive cue creation. Unity compiled with zero errors or warnings. Natural input, live Floater combat, animation appearance and WebGL rendering remain unverified. WebGL was deferred under the updated batch workflow. [Evidence](evidence/Iteration2921-RainbowLandBatch.txt).
+
+## Iteration 2922 - Rainbow Castle finale and approach (2026-12-29)
+
+- Rattle alternates single and paired slams in phase two and pairs strikes in phase three with a longer follow-up pause. `ScrapStormSentinel.cs` exposes the relay window to the new `RattleEncounterHud.cs` display, installed by `GameplayPauseMenu.cs`.
+- `RainbowCastleApproach.cs` adds ground-painted lanes, courtyard banners and a west-side discovery. `ArrivalTrailCraftsDirector.cs` now installs its systems on scene load, including after reload. `RainbowKingdomEndingDirector.cs` adds ribbon pulses, audio and story feedback during rescue and ship reveal.
+- `ArrivalBossEndingAcceptanceProbe.cs` passed staged production keyboard hits, HUD dodge/strike/window, King and road waves, rescue camera beats, ship/world save and reload, plus Castle approach mesh and beacon restoration. Unity compile reported 0 errors and warnings. Natural encounter feel, full approach traversal and WebGL appearance remain unverified. WebGL build deferred to a release milestone. [Evidence](evidence/Iteration2922-CastleFinale.txt).
+
+## Iteration 2923 - Movement and Vesper signals (2026-12-29)
+
+- `SplatMotor.cs` adds grounded response and impact-scaled landing steering. `PlatformingCameraRig.cs` smooths lead and adds bounded landing and combat framing. `SplatMeshyAnimatorDriver.cs` restores its pre-overlay pose and smooths travel lean and landing brace.
+- `RainbowSignalPost.cs` and `ArrivalTrailCraftsDirector.cs` add three optional signal repairs linking the field crafts to Castle. `SecretWonderBeacon.cs` supports manual claims. `RainbowCastleApproach.cs` routes paint around solid arch decking.
+- `ArrivalLandBatchProbe.cs` completed both crafts, discoveries and all three repairs with debug steering and production interactions. A separate Continue-mode reload restored all three IDs. The initial fresh-session reload assertion was corrected in the probe. Compile passed with 0 errors and warnings. Natural feel, visual review and WebGL remain open. [Evidence](evidence/Iteration2923-MovementSignals.txt).
+
+## Iteration 2924 - Rainbow field kit and land activity (2026-12-29)
+
+- Splat's authored rig adds turn banking and ordinary-jump reach. Grounded footsteps follow travel and landing camera feedback scales with impact. Camera recovery validates blended occlusion poses.
+- Splat gains a translucent ability echo, ground ring and body-mounted paper field pack. The meadow gains three ordered water-reactive blooms with a persistent reward.
+- Scissors commit their strike facing. Pencil Poppers lock aim, show a short cue and fire toward the locked point. Castle signal lines became local rings after visual review.
+- Controlled Play Mode passed the craft/signal route and reload, garden shots and reload, Shimmer and Phase input, and locked pencil aim followed by a shot. Unity compiled with 0 errors and warnings. Close screenshots preceded final pack straps and signal rings. Natural play, audio mix, live scissors dodge and WebGL remain open. [Evidence](evidence/Iteration2924-RainbowFieldKit.txt).
+
+## Iteration 2925 - Rainbow trail circuit and local playtime (2026-12-29)
+
+- Added an optional timed trail circuit in `RainbowTrailCircuit.cs` and `ArrivalTrailCraftsDirector.cs`. It starts with the actual pinwheel boost, visits the overlook and deployed bridge, and saves the reward. The pinwheel now identifies the boosted player.
+- Added a local per-save active-play clock in `LocalPlayClock.cs`, save version 8 in `PlayerProgressSave.cs`, and a pause-screen summary in `GameplayPauseMenu.cs`. The clock separates first-clear time and revisits, excludes pauses and idle time after a grace period, and leaves historical first-clear times unknown.
+- Floaters now require a visible attack start and face their committed dive target. Doom Orb pulses check support height. `SplatAbilityHud.cs` improves water and phase cues and adjusts text layout when accessibility scale changes.
+- Isolated debug-steered Play Mode passed both crafts, discoveries, ramp traversal, signals, the circuit and Continue reward restoration. The save contained local playtime. A blocked direct probe route was corrected to follow existing lanes. Compile passed with 0 errors and warnings. Live enemy behavior, HUD appearance, natural play, clock edge cases and WebGL remain unverified. [Evidence](evidence/Iteration2925-RainbowCircuit.txt).
+
+## Iteration 2926 - Field journal, meadow folds and combat response (2026-12-29)
+
+- Added a three-page Rainbow field journal to the pause menu in `ArrivalFieldJournal.cs` and `GameplayPauseMenu.cs`. It shows the current route, field crafts and discoveries, with controller navigation and responsive layout.
+- Added the sequential Meadow Fold Trail in `MeadowFoldTrail.cs` and `ArrivalTrailCraftsDirector.cs`. Three supported-ground signs unfold a persistent map reward. The trail circuit now binds the specific Arrival pinwheel and bridge and receives the boost event directly.
+- Grounded broad turns retain speed and camera lead follows movement alignment in `SplatMotor.cs` and `PlatformingCameraRig.cs`. Button Bolt Guards check visibility and ground support; Pencil Popper shots sweep solid cover in `ScrapButtonBoltGuard.cs` and `ScrapSpitter.cs`. `TempSfxPlayer.cs` adds six synthesized enemy warning cues.
+- Isolated debug-steered Play Mode passed the crafts, ramp, signals, folds, circuit, journal paging and Continue restoration. The initial circuit attempt selected a different pinwheel with the same invention ID; explicit scene references fixed it. Compile passed with 0 errors and warnings. Natural controls, live combat, audio listening, visual accessibility and WebGL remain open. [Evidence](evidence/Iteration2926-FieldJournal.txt).
+
+## Iteration 2927 - Rainbow land, recovery and finale (2026-12-29)
+
+- Added ground-conforming trail paint and signs, and a supported west Gulch footbridge in `RainbowKingdomLandTrail.cs`, `GulchFootbridge.cs` and `ArrivalTrailCraftsDirector.cs`.
+- Added reactive field-pack details in `SplatFieldPack.cs` and checkpoint/respawn feedback in `CheckpointRecoveryHud.cs`, `PlayerRespawn.cs`, `CheckpointVolume.cs` and `GameplayPauseMenu.cs`.
+- Rattle now varies phase strikes and recovery windows in `ScrapStormSentinel.cs`. `CraftEnemyAnimator.cs` strengthens Scissors and Pencil attack poses.
+- Added local first-clear milestone splits to `LocalPlayClock.cs`, `PlayerProgressSave.cs` and `ArrivalFieldJournal.cs`. Old saves retain unknown splits.
+- Added a serialized URP surface template and `RuntimeSurfaceMaterials.cs` for signs and bridge surfaces. `RainbowImportedMaterialGuard.cs` provides a scoped legacy-material fallback. Magenta-looking props remained in the final WebGL view.
+- Isolated debug-steered land and staged Rattle-to-hub checks passed before final presentation changes. Final WebGL build succeeded with one toolchain warning and reached Arrival. Split timing, natural feel, live enemy pose readability and full duration remain unverified. [Evidence](evidence/Iteration2927-RainbowSlice.txt).
+
+## Iteration 2928 - Creek lookout, terrain response and runtime surfaces (2026-12-29)
+
+- Added bounded slope response to Splat's skeleton and follow camera in `SplatSkeletonAnimator.cs` and `PlatformingCameraRig.cs`.
+- Added a ground-sampled creek craft branch and supported lookout ramp/deck in `RainbowKingdomLandTrail.cs` and `CraftCreekLookout.cs`. Extended `ArrivalGulchLandRouteProbe.cs` to check support.
+- Constrained Doom Orb fuse and blast damage to the supported terrace in `ScrapDoomOrb.cs`.
+- Added `TrailPaint.shader` and assigned serialized URP surface materials to runtime signal, fold, discovery, garden, castle and field craft primitives. Added opt-in renderer inspection in `WebGLRenderInspector.cs`, the WebGL template and `tools/webgl-held-input.mjs`.
+- The isolated debug-steered land probe passed before render-only changes. Original WebGL telemetry identified an error shader on the signal wheel. Final Release WebGL built with 0 errors and 2 toolchain warnings. Final browser inspection remained at the title scene, so the visual repair remains unverified. Natural play, live combat, full duration and 60 FPS remain open. [Evidence](evidence/Iteration2928-RainbowLand.txt).
+
+## Iteration 2929 - Arrival controls, encounters and craft payoff (2026-12-29)
+
+- `SplatMotor.cs` preserves a minimum 85 ms hold for buffered descending jump taps.
+- `ScrapMite.cs` checks vertical separation for ground telegraphs. `ScrapFloater.cs` anchors committed dive targets to sampled walkable ground.
+- `FieldCraftStation.cs` directs players to the crafted pinwheel or unfolding bridge. `CraftBridgeContraption.cs` signals the settled crossing with a far-bank spark and guidance, without replaying it on restore.
+- `WebGLRenderInspector.cs` and `tools/webgl-held-input.mjs` add opt-in Arrival inspection.
+- The initial build exposed an inspector compile error, corrected before the final build. The isolated debug-steered Gulch route passed. Final Release WebGL succeeded with 0 errors and warnings. Arrival telemetry confirmed supported URP on the previously failing signal wheel. Natural feel, live combat, craft cue timing and full duration remain unverified. [Evidence](evidence/Iteration2929-Arrival.txt).
+
+## Iteration 2930 - Castle approach and rescue (2026-12-29)
+
+- `ArrivalObjectiveCoach.cs` adds a camera-relative Castle bearing and distance before the encounter, then returns to relay guidance.
+- `SplatMeshyAnimatorDriver.cs` adds a grounded idle settle and blend with smaller yaw and roll.
+- `ScrapStormSentinel.cs` gives phase-specific slam and relay instructions.
+- `LocalPlayClock.cs` exposes a recorded first-clear time for the post-rescue guidance in `GatewayCompleteVista.cs`.
+- Compilation passed after correcting local-name collisions. Staged Rattle-to-hub passed production hits, rescue shots, routes and persistence. King-facing-Splat remained false. Release WebGL succeeded with 0 errors and warnings. Natural feel, visual cue review and full duration remain unverified. [Evidence](evidence/Iteration2930-CastleArrival.txt).
+
+## Iteration 2931 - Rescue facing and checkpoint guidance (2026-12-29)
+
+- `RainbowKingdomEndingDirector.cs` turns the King toward Splat's planar position. `GatewayCompleteVista.cs` directs both actors toward each other during the close-ups and restores their rotations afterward.
+- `ArrivalBossEndingAcceptanceProbe.cs` requires mutual close-up facing alongside framing. The staged fight, rescue, routes and reload passed.
+- `CheckpointVolume.cs` explains a missed Gulch approach once and gives Castle guidance after valid activation. Other checkpoints retain their confirmation.
+- The isolated debug-steered Gulch route passed with 41/42 grounded samples and 42/42 deck rays. Release WebGL succeeded with 0 errors and warnings. Rendered FBX face readability and natural full-clear play remain unverified. [Evidence](evidence/Iteration2931-RescueFacing.txt).
+
+## Iteration 2932 - Creek survey and continuous route (2026-12-29)
+
+- `CreekSurveyStation.cs` adds an interactable compass survey and persistent discovery. `RainbowKingdomLandTrail.cs` places it on the supported lookout, adds a sign and aligns the west paint with the footbridge. `SecretWonderRegistry.cs` restores the saved activity ID.
+- `SplatAbilityController.cs` and `SplatAbilityHud.cs` distinguish boss water aim from reactive craft. `ScrapStormSentinel.cs` synchronizes its expanding warning with impact, and `BossSlamGroundTelegraph.cs` uses the included vertex-color shader.
+- `ArrivalContinuousRouteProbe.cs` and the isolated Editor menu send virtual keyboard events through production actions. The final run collected parts, crafted Boing, claimed the survey, earned GulchFar and reached Castle approach without a warp. The isolated save contains all three milestones.
+- Release WebGL succeeded with 0 errors and warnings. Full continuous rescue, survey reload, visual cue review and human duration remain unverified. [Evidence](evidence/Iteration2932-CreekSurvey.txt).
+
+## Iteration 2933 - Continuous rescue and Splat feedback (2026-12-29)
+
+- `SplatShimmerPresentation.cs` and `Resources/Rendering/SplatShimmer.shader` use an included URP rim shader for the ability echo and a separate vertex-color ring material. `SplatAbilityController.cs` adds short water nozzle recoil.
+- `ArrivalFieldJournal.cs` separates trail repairs into a fifth page and lists the Creek Survey discovery.
+- `CreekSurveyStation.cs` restores the needle on load and handles duplicate claims. `SecretWonderRegistry.cs` handles missing saved lists.
+- `ArrivalContinuousRouteProbe.cs` drives the production keyboard route through three Rattle hits, rescue and Continue reload. The final Editor run restored the survey, nine roads and ship without a warp. Automated time was 31.9 seconds and does not measure human duration.
+- Compile and Release WebGL build passed with 0 errors and warnings. Browser smoke reached the splash only. Rendered ability and journal appearance remain unreviewed. [Evidence](evidence/Iteration2933-RescueRoute.txt).
+
+## Iteration 2934 - Land crafts, tracking and response (2026-12-29)
+
+- `CreekWindChart.cs` and `RainbowKingdomLandTrail.cs` add a supported lookout activity powered by the Paper Pinwheel, with a persistent wind reading.
+- `ArrivalFieldJournal.cs`, `ArrivalJournalTracker.cs` and `GameplayPauseMenu.cs` add discovery tracking, live bearing and distance, and return to play after pinning.
+- `ScrapButtonBoltGuard.cs` settles the guard after a shove. `ScrapSpitter.cs` extends recovery after water interrupts a locked charge.
+- `SplatMotor.cs` removes inward velocity on vertical wall contact while retaining tangential movement.
+- `ArrivalLandBatchProbe.cs` and `ArrivalPlayModeSmokeMenu.cs` add the isolated land-batch route and checks for the chart, journal tracking and restored progress.
+- The debug-steered Editor route passed crafts, chart, discoveries, signals, circuit, folds, bridge, recovery, journal, tracking and reload. Compile and Release WebGL passed with 0 errors and warnings. Browser smoke reached the splash only. Live combat and movement feel remain unreviewed. [Evidence](evidence/Iteration2934-LandCraft.txt).
+
+## Iteration 2935 - Meadow Kite and celestial sky (2026-12-29)
+
+- `MeadowKiteExcursion.cs` and `RainbowKingdomLandTrail.cs` add a supported ridge excursion with three workbenches, pinwheel and bridge requirements, a kite launch and a persistent discovery.
+- `ArrivalFieldJournal.cs` and `ArrivalJournalTracker.cs` list and track the kite project.
+- `SplatMeshyAnimatorDriver.cs` adds turn-weighted arm counterbalance. `CraftEnemyAnimator.cs` adds asymmetric Scissors follow-through and Pencil spring return.
+- `ArrivalStarMesh.cs`, `ArrivalAmbientStarfield.cs` and `Resources/Rendering/ArrivalStarField.shader` provide a 4,600-star mesh, GPU twinkle and open planetary rings.
+- `webgl-held-input.mjs` captures recent browser diagnostics. The isolated land batch passed the new kite and star-mesh checks plus existing craft, tracking and reload checks. Release WebGL built with 0 errors and warnings. Browser capture showed planets and stars; a URP FSR shader warning remains. Live motion feel and human duration remain unverified. [Evidence](evidence/Iteration2935-KiteSpace.txt).
+
+# Iteration 2936 - Castle banners and counterplay (2026-12-29)
+
+Added three persistent Boing-powered Castle banner presses, tapered water and surface-aligned impacts, a Guard water-interrupt counter window and a restrained grounded camera lift. The journal tracks the banner project.
+
+The isolated land batch and Guard stomp acceptance passed. Release WebGL built with 0 errors and warnings. Natural feel and rendered camera/water appearance remain unreviewed. The browser reported the optional URP FSR shader warning. [Evidence](docs/evidence/Iteration2936-BannerCounterplay.txt).
+
+Browser smoke reached Arrival; the opening view is captured in [WebGL evidence](evidence/Iteration2936-Arrival-WebGL.png). New effects were not reviewed in the browser. Preview closed.
+
+# Iteration 2937 - Wind, traversal and combat (2026-12-29)
+
+Splat now retains and steers airborne momentum. Rattle turns between committed attacks and uses distinct phase follow-ups. Nearby Guards and Spitters coordinate their attack tells, releasing their reservation on water interruption. Wind-responsive sewn pennants mark the Rainbow routes.
+
+The isolated land batch passed with the new cloth shader. A staged Rattle-to-hub run passed three keyboard pound hits, phase pattern gates, rescue facing, ship and road persistence, and reload. The test now sends explicit down-plus-jump input. Natural combat, movement feel and human duration remain unreviewed. [Evidence](docs/evidence/Iteration2937-WindCombat.txt).
+
+WebGL built with 0 errors and warnings and reached Arrival in the browser. The known URP FSR warning recurred. The preview was closed. [Capture](evidence/Iteration2937-Arrival-WebGL.png).
+
+# Iteration 2938 - Splat readability and contact (2026-12-29)
+
+Splat's skinned hero gained bounded pose overlays and conservative culling bounds. Broad surfaces use a softer normal response, with a fallback for unsupported materials. The organic cap fallback gained fitted seams and a button. Camera framing eases through turns, landings and Rattle combat. Pooled contact ripples and distance-based footsteps provide action feedback.
+
+The isolated land route passed the active hero and contact-pool checks. The first visual gate expected the organic fallback and was corrected for the promoted hero. C# compiled cleanly. Natural feel and rendered motion remain unreviewed. [Evidence](docs/evidence/Iteration2938-SplatReadability.txt).
+
+WebGL built cleanly and reached Arrival. Opening and travel captures show the promoted hero. The known URP FSR warning recurred. Preview closed. [Capture](evidence/Iteration2938-Splat-WebGL.png).
+
+# Iteration 2939 - Castle craft power (2026-12-29)
+
+Castle now has a hinged gate powered by either the pinwheel or bridge signal. The objective coach and field journal explain the route, and Rattle waits for power. The land batch verified the closed gate and pinwheel opening; a continuous virtual-keyboard run crafted, repaired the signal, defeated Rattle, rescued the King and restored progress. A sampling correction removed a false warp report after interaction waits.
+
+WebGL built with zero errors and warnings and reached Arrival. The browser reported the known URP FSR warning; gate appearance, natural feel and human duration remain unreviewed. Game Length stays 10/100. [Evidence](evidence/Iteration2939-CastlePower.txt).
+
+# Iteration 2940 - Castle entry (2026-12-29)
+
+Rattle now waits for a forward crossing of the powered center gate. Hinge wheels, sequential studs, perimeter paint and coach guidance lead through the doorway. The continuous virtual-keyboard route crossed the gate and completed the rescue and reload. A staged probe received an explicit editor-only passage bypass.
+
+The final WebGL build succeeded with zero errors and warnings and reached Arrival. The first build warned of uncompiled changes; the second ran after the Editor reported up to date. Gate appearance and human duration remain unreviewed. Game Length stays 10/100. [Evidence](evidence/Iteration2940-CastleEntry.txt).
+
+# Iteration 2941 - Castle Mosaic (2026-12-29)
+
+Added an optional courtyard restoration activity. Water cleans the first tile, a repaired field signal powers the second dial, and a ground pound restores the final tile. Ceramic motifs and a rainbow seal show progress. The journal explains the steps and tracking follows the next station. The reward saves through the wonder registry.
+
+The isolated land batch completed the activity with debug steering, production water and interaction, and a ground pound. Continue reload restored the reward. WebGL built with zero errors and warnings and reached Arrival. The known URP FSR warning recurred. Mosaic appearance in WebGL and natural feel remain unreviewed. Game Length stays 10/100. [Evidence](evidence/Iteration2941-CastleMosaic.txt).
+
+# Iteration 2942 - Gulch Salvage Yard and optional timing (2026-12-29)
+
+Added the optional Gulch patrol, grounded cover, signal prerequisite, reset and saved reward in GulchSalvageEncounter and GulchSalvageYardVisual. The field journal tracks the yard. LocalPlayClock and OptionalPlaytimeLedger classify first-clear optional activity time and preserve splits across saves.
+
+The isolated land batch walked the bridge and yard, staged gravity stomps against the three enemy handlers, verified reload and ran the timing probe. WebGL built with zero errors and warnings. Human pacing and yard appearance remain unverified. [Evidence](evidence/Iteration2942-GulchSalvage.txt).
+
+# Iteration 2944 - Rainbow open world and material crafting (2026-12-29)
+
+Saved the open-world and STEM direction in GOAL, AGENTS, the world vision and related plans. RainbowExpanseTerrain adds connected rolling land and a graded entrance. RainbowExpanseLandmarks, RainbowExpanseWayfinding and RainbowExpanseAtlas provide six landmarks, optional marked routes and selectable waypoints. RainbowExpanseQuests adds four independent regional activities. RainbowFieldExperiments adds two observation-to-invention activities. RainbowMaterialWorkshop adds four gatherable materials and two selectable recipes for a bridge and wind lift. ArrivalTrailCraftsDirector integrates the systems.
+
+The isolated land batch passed the motor-driven entrance walk, staged material gathering and both craft handlers, and verified saved materials and inventions on reload. Collider flood fill estimated 892,500 m² of connected ground. Detailed obstacle coverage, all regional quests, map usability, natural play and human duration remain unverified. WebGL built with zero errors and warnings and reached Arrival. Outer-land rendering remains unreviewed. [Evidence](evidence/Iteration2944-RainbowOpenWorld.txt).
+
+# Iteration 2946 - Field combinations and landscape (2026-12-29)
+
+The Rainbow atlas now lists regional quests, material locations and recipes with live progress and waypoints. It pauses and restores controls. RainbowCombinationTable lets players choose two gathered materials, test combinations, read property feedback and assemble matching inventions. RainbowExpansePatrols adds three optional craft-enemy patrols with retreat resets and saved rewards.
+
+RainbowExpanseEcology and RainbowExpanseGroves add varied paper flora, trees and rock formations. RainbowExpanseLandmarks now uses framed craft structures and connected rotating sails. Terrain pigments, atmospheric distance, ground shading and sign labels were revised. The development performance watcher scans density less often.
+
+The isolated land batch passed the entrance walk, staged atlas and table control restoration, invalid and valid material pairs, save reload, and staged patrol spawn/reset. Captures reviewed the landscape in the Editor before the final minor leaf and ground-fiber changes. WebGL built with zero errors and warnings and reached Arrival. Full regional quests, combat victory, natural invention use, outer-world browser rendering and reference FPS remain unverified. [Evidence](evidence/Iteration2946-RainbowFieldCraft.txt).
+
+# Iteration 2948 - Field discoveries and inventions (2026-12-29)
+
+RainbowAdvancedFieldCrafts adds Windcloth Lift and Spring Span recipes with material lessons. RainbowMaterialWorkshop registers them with the combination table and atlas. RainbowExpanseDiscoveryQuest adds three independently watered Starloom valves and a flowering fountain. RainbowExpanseQuestPayoffs adds visible animated restorations for the four regional routes. RainbowExpanseQuests and PlayerProgressSave retain partial route steps and valve states on Continue.
+
+The isolated land batch passed four staged recipe builds, partial quest reload, staged Orchard and Starloom completion, reward claims and the Orchard restoration. Water handlers were invoked directly, so aiming, natural travel and the other route actions remain unverified. Unity compiled and WebGL built with zero errors or warnings and reached Arrival in a fresh browser profile. Outer-land activities remain unreviewed in WebGL. [Evidence](evidence/Iteration2948-FieldDiscovery.txt).
+
+# Iteration 2950 - Field invention trials (2026-12-29)
+
+RainbowFieldInventionTrials adds a supported Windcloth landing and a Spring Span crossing. RainbowFieldLearning records physical observations with short explanations of air and load distribution. FieldInventionMotion adds woven-sail and spring motion. The workshop assigns unique invention IDs and samples ground for the span. The atlas lists both trials with waypoints.
+
+The focused use check and integrated land batch passed with debug-steered movement and staged placement. Both physical trials, observation claims and save reload passed. WebGL built with zero errors or warnings and reached Arrival. Natural navigation and control feel remain unreviewed. [Evidence](evidence/Iteration2950-FieldInventionTrials.txt).
+
+# Iteration 2952 - Regional quest actions and atlas (2026-12-29)
+
+RainbowExpanseQuests now fits local pinwheels and bridges and requires a boost or supported crossing. Lantern Basin has a physical phase barrier. Ground checks use the motor's support point. RainbowQuestGroundGuides adds terrain-aligned rings and local direction arrows.
+
+RainbowAtlasTerrainMap draws land elevation and the existing trail network. RainbowWaypointIndicator adds a camera-relative waypoint marker. The atlas displays the next quest action. Its panels and buttons now have opaque backgrounds, and the terrain texture and trails are clearer. RainbowRegionalQuestProbe exercises the regional actions with staged approaches.
+
+The focused and integrated isolated checks passed all four routes with motor movement, camera-aimed water, phase and pound inputs. Fitting used the station handler. Partial progress and field rewards survived Continue. WebGL built with zero errors or warnings; Chrome reached Arrival and displayed the atlas. Natural travel remains unverified. [Evidence](evidence/Iteration2952-RegionalQuests.txt).
+
+# Iteration 2954 - Connected trails and waystones (2026-12-29)
+
+RainbowTrailNavigator routes long waypoints through the trail network and hub connector. RainbowExpanseWayfinding adds junction arrows. RainbowQuestGroundGuides uses terrain-aligned chevrons. RainbowWaystones adds six physically activated return points with safe landing checks and per-slot persistence. RainbowExpanseAtlas follows trail lookahead points.
+
+The isolated continuous motor run reached four regional stations and completed Spool Meadow Loom, walking 1,994.1 m after collecting Goo and building the Pinwheel. The staged waystone check passed activation, return, control restoration and isolated disk reload. WebGL built cleanly and Chrome reached Arrival. Human navigation and timing remain unreviewed. [Evidence](evidence/Iteration2954-TrailWaystones.txt).
+
+# Iteration 2956 - Continuous regional quests (2026-12-29)
+
+RainbowContinuousRouteProbe now gathers materials, builds the Pinwheel and Ribbon Bridge, and completes all four regional quests with live inputs. RainbowWaterRouteActions and RainbowLanternRouteActions exercise aiming, fitted crafts, phase and ground pound without repositioning the player or camera. RainbowExpanseQuests accepts a phased crossing without requiring an Update sample inside the gate center. RainbowQuestGroundGuides adds nearby action-specific hints and hides them while paused.
+
+The isolated continuous run passed all four quests and walked 2,070.6 m between regions. The first run stopped at Lantern phase; the crossing detection and approach were corrected before the passing rerun. Debug steering and fixed capture timing were used. Unity compiled with four existing obsolete-API warnings. WebGL built cleanly and Chrome reached Arrival. Human navigation, controller feel and duration remain unreviewed. [Evidence](evidence/Iteration2956-ContinuousQuests.txt).
+
+# Iteration 2958 - Controller-aware world guidance (2026-12-29)
+
+Regional hints now follow active bindings and text scale. Atlas and waystones show controller selection and guard against overlapping menus. Added isolated prompt and atlas controller probes in Scripts/Debug and the editor smoke menu. Files include RainbowActionPrompts.cs, RainbowQuestGroundGuides.cs, RainbowExpanseAtlas.cs and RainbowWaystones.cs.
+
+Unity virtual-device binding and atlas navigation checks passed. WebGL built with zero errors or warnings and Chrome reached Arrival. Physical controls and enlarged station hint layout remain unreviewed. [Evidence](evidence/Iteration2958-ControlPrompts.txt).
+
+# Iteration 2960 - Field sites (2026-12-29)
+
+Added Water Wheel Lab with directional water turns and saved dial position, plus reusable Spring Span sockets with terrain checks, blueprint gating and persistent deployment. Atlas quests now include these sites and scroll when the list grows. Files include RainbowWaterWheelLab.cs, RainbowPortableSpanSites.cs, RainbowExpanseAtlas.cs and PlayerProgressSave.cs.
+
+Isolated staged water inputs calibrated the wheel; a locked socket rejected interaction, then unlocked interaction deployed a raycast-supported deck and its claim survived disk reload. The first run exposed a dial save bug, which was fixed. WebGL built cleanly and Chrome reached Arrival. Natural discovery, all socket routes and scene reconstruction remain unverified. [Evidence](evidence/Iteration2960-FieldSites.txt).
+
+# Iteration 2962 - Regional material gathering (2026-12-29)
+
+Added five grounded regional deposits with distinct material shapes. Gathering synchronizes duplicate sources and workshop nodes. The atlas tracks the nearest available source; the combination table explains material properties and offers Track sample. Files include RainbowFieldDeposits.cs, RainbowMaterialWorkshop.cs, RainbowExpanseAtlas.cs and RainbowCombinationTable.cs.
+
+Isolated staged interaction collected Ribbon Fiber, synchronized nodes, cleared its waypoint and survived disk reload. All five sites grounded and four material types had sources. WebGL built cleanly and Chrome reached Arrival. Natural travel, other individual pickups and physical UI navigation remain unreviewed. [Evidence](evidence/Iteration2962-FieldDeposits.txt).
+
+# Iteration 2964 - Open-land craft encounters (2026-12-29)
+
+Rainbow patrols now show terrain-following warning arcs, alternate scissors routes and appear in the atlas. A lit Doom Orb can be cooled and then disarmed with water, with visible cooling droplets. Files include RainbowExpansePatrols.cs, ScrapDoomOrb.cs and RainbowExpanseAtlas.cs.
+
+Isolated staged play cooled and disarmed the orb, cleared the scissors with jump/pound inputs, and verified the patrol claim and resin reward on disk. WebGL built cleanly and Chrome reached Arrival. Natural approaches and rendered combat readability remain unreviewed. [Evidence](evidence/Iteration2964-CraftEncounters.txt).
+
+# Iteration 2966 - Breezewick crossing (2026-12-29)
+
+Added an optional keeper request with a choice of Windcloth Lift or Spring Span. Players must own the chosen invention and physically use it. The keeper's mill restores with distinct fittings; the choice and reward are saved. Files include RainbowBreezewickQuest.cs, RainbowBreezewickPresentation.cs, RainbowExpanseAtlas.cs and ArrivalTrailCraftsDirector.cs.
+
+Both isolated branches passed live interaction and movement with staged approaches and blueprint ownership. Disk choice, claim and registry restoration passed. Scene reconstruction and natural discovery remain unverified. WebGL built with one uncompiled-code warning and reached Arrival in Chrome. [Evidence](evidence/Iteration2966-Breezewick.txt).
+
+# Iteration 2968 - Breezewick trail and guidance (2026-12-29)
+
+Added a ground-conforming optional trail from the regional path network to Breezewick. The atlas now names the keeper request, craft choice, physical use or restored crossing. Files include RainbowBreezewickTrail.cs, RainbowExpanseAtlas.cs and ArrivalTrailCraftsDirector.cs.
+
+An isolated probe found ground at all 41 samples with a maximum terrain offset of 0.00 m and verified the atlas target. WebGL built without warnings or errors and Chrome reached Arrival. Walking the route and visual readability remain unreviewed. [Evidence](evidence/Iteration2968-BreezewickTrail.txt).
+
+# Iteration 2970 - Splat motion stability (2026-12-29)
+
+Restored the head's pre-overlay rotation alongside the body and arms before animation evaluation. Camera pitch assistance fades during manual look and returns smoothly. Files include SplatMeshyAnimatorDriver.cs and PlatformingCameraRig.cs.
+
+An isolated input run moved, jumped and landed. Idle head step peaked at 1.12 degrees and camera arm distance stayed at 5.45–5.57 m. The first probe selected the wrong visual; resolving the active driver fixed the harness. WebGL built cleanly and reached Arrival. Human animation and camera feel remain unreviewed. [Evidence](evidence/Iteration2970-SplatMotion.txt).
+
+# Iteration 2972 - Field material pairs (2026-12-29)
+
+Added the Elastic Sling and Prism Beacon recipes, with distinct handmade fittings. Fiber and Coil launch Splat; Resin and Petal make a beacon lit by water. The combination table explains the selected pair and matching invention. Files include RainbowFieldPairInventions.cs, RainbowFieldPairPresentation.cs, RainbowMaterialWorkshop.cs and RainbowCombinationTable.cs.
+
+Isolated staged gathering and bench inputs built both inventions. Movement triggered the sling, a water shot lit the beacon, and the claim and registry restoration passed. WebGL built cleanly and Chrome reached Arrival. Natural discovery and visual quality remain unreviewed. [Evidence](evidence/Iteration2972-FieldPairs.txt).
+
+# Iteration 2974 - Portable field crafts (2026-12-29)
+
+Players can place assembled Windcloth Lifts, Spring Spans and Elastic Slings on suitable ground from the pause menu or combination table. A live preview indicates placement validity. The last placement can be removed with confirmation. Positions and orientations persist in the save. Files include RainbowPortableCraftKit.cs, PortableCraftSelection.cs, GameplayPauseMenu.cs, RainbowCombinationTable.cs and PlayerProgressSave.cs.
+
+Isolated play rejected locked and unsupported placement, confirmed a sling, triggered its launch, restored it in a fresh kit and saved removal. The initial unsupported-ground probe hit the respawn safety net; checking immediately corrected the harness. WebGL built cleanly and Chrome reached Arrival. Full scene reload, natural placement and controller UI remain unreviewed. [Evidence](evidence/Iteration2974-PortableCraft.txt).
+
+# Iteration 2976 - Creekside Span Crossing (2026-12-29)
+
+Added a land-based creek crossing that recognizes a player-placed Spring Span, restores pennants on completion and records the discovery. The atlas provides a target and instructions. Span placement now accepts depressed terrain between supported banks and preserves the endpoints in the save. Files include RainbowPortableCrossing.cs, RainbowPortableCraftKit.cs, RainbowExpanseAtlas.cs and the Arrival director and isolated probe.
+
+Unity compiled with zero errors. The first probe exposed interference from the supporting banks in the clearance check. After correcting the check, staged placement, grounded deck traversal and the disk claim passed. WebGL built with zero errors or warnings and Chrome reached Arrival. Natural discovery, the crossing in WebGL and full-scene Continue remain unreviewed. [Evidence](evidence/Iteration2976-PortableCrossing.txt).
+
+# Iteration 2978 - Creekside trail and guidance (2026-12-29)
+
+Connected Creekside to the regional trail network with ground-conforming paint marks. Atlas lookahead follows the creek spur from its junction. Painted ripples and stitched bank markings add handmade detail to the crossing. Files include RainbowCreekTrail.cs, RainbowTrailNavigator.cs and RainbowPortableCrossing.cs, with the isolated trail probe and Arrival integration.
+
+Unity compiled with zero errors. The isolated probe sampled 41 ground points and used atlas steering and live motor input to walk 132.4 m to the crossing from a staged start. WebGL built cleanly and Chrome reached Arrival. Natural navigation, the creek view in WebGL and human playtime remain unreviewed. [Evidence](evidence/Iteration2978-CreekTrail.txt).
+
+# Iteration 2980 - Creekside field survey and return travel (2026-12-29)
+
+Added three freely ordered creek measurements covering roots, water flow and wetland plants. Each measurement restores a flower; completing all three restores the field garden and saves the claim. A Creekside waystone can be awakened for return travel. The atlas tracks the next survey station. Files include RainbowCreekSurveyQuest.cs, RainbowWaystones.cs, RainbowExpanseAtlas.cs and RainbowTrailNavigator.cs, with Arrival integration and an isolated probe.
+
+Unity compiled with zero errors. The isolated probe crossed the creek, interacted with stations in reverse order, checked the disk claim, awakened waystones and returned safely. Approaches were staged. WebGL built cleanly and Chrome reached Arrival. Natural discovery, survey visuals in WebGL and full-scene Continue remain unreviewed. [Evidence](evidence/Iteration2980-CreekSurvey.txt).
+
+# Iteration 2982 - Splat traversal presentation (2026-12-29)
+
+Landing bracing now follows the motor's impact speed and peaks earlier. Splat's visual root is cached between periodic checks to avoid repeated rig searches. The camera eases back from an alternate orbit when its return path is safe and yields to manual look. Files include SplatMeshyAnimatorDriver.cs, SplatFeelPresenter.cs, PlatformingCameraRig.cs and CameraCollision.cs, with a new isolated presentation probe.
+
+Unity compiled with zero errors. The probe observed movement, jump, landing and bank, then inserted and removed a camera blocker. Displacement and recovery passed; clear arm distance returned to 5.45 m. Three Game view frames were reviewed. WebGL built cleanly and browser jump input rendered in Arrival. Human feel and a broader scenery review remain unverified. [Evidence](evidence/Iteration2982-SplatTraversal.txt).
+
+# Iteration 2984 - Splat idle pose and grounding (2026-12-29)
+
+Splat lowers his arms into a relaxed idle pose using the active rig's hand directions. The contact shadow now uses its configured radius and softens during ordinary jumps. Files include SplatMeshyAnimatorDriver.cs and PlayerLandingShadow.cs, with expanded traversal probe checks.
+
+Unity compiled with zero errors. The isolated probe measured arm-down alignment of 0.966, shadow alignment error of 0.025 m, and settled motion weights of zero. Forced camera obstruction and recovery passed. The first probe incorrectly treated the stored impact strength as the active pose weight; the diagnostic now reports the evaluated pulse. WebGL built cleanly and Chrome displayed the new idle pose. Static frames cannot establish natural animation feel. [Evidence](evidence/Iteration2984-SplatGrounding.txt).
+
+# Iteration 2986 - Land craft combat (2026-12-30)
+
+Graphite Ridge adds an optional mixed scissors and pencil patrol with an atlas instruction and material reward. Scissors track during the brace and commit their strike direction. Pencil warnings trace the launch arc, and water interrupts a committed charge. Files include RainbowExpansePatrols.cs, ScrapMite.cs, ScrapSpitter.cs and PencilAimCue.cs.
+
+Unity compiled with zero errors. An isolated staged patrol passed scissors tell, stroke and recovery, pencil lock stability during movement, firing, and water hit, stagger and interruption. The first checks exposed a movement sampling issue and a recovery pose that disappeared when the tell ended; both were corrected before the passing run. WebGL built with zero warnings and errors; Chrome rendered Arrival. Natural combat feel and projectile dodge outcomes remain unverified. [Evidence](evidence/Iteration2986-LandCombat.txt).
+
+# Iteration 2988 - Field exploration (2026-12-30)
+
+Six regional rest stops set session checkpoints on clear ground. Interaction focus prioritizes a nearby rest marker. Portable invention placement explains ground, obstacle and span-bank requirements in its HUD. Files include RainbowExpanseRestStops.cs, SplatInteractor.cs, RainbowPortableCraftKit.cs and ArrivalTrailCraftsDirector.cs.
+
+Unity compiled with zero errors. Isolated staged input activated all six checkpoints and checked supported and unsupported placement guidance. A synthetic projectile on a temporary flat floor hit the stationary player and missed the moving player. Earlier runs exposed interaction conflicts and scenery interference in the probe; placement and test staging were corrected. WebGL built with zero warnings and errors; Chrome rendered Arrival. Natural exploration, physical controller use and real-world projectile dodging remain unreviewed. [Evidence](evidence/Iteration2988-FieldExploration.txt).
+
+# Iteration 2990 - Pressure Jet and connected clearance (2026-12-30)
+
+Resin and Coil unlock a reusable Pressure Jet. Water drives a directional launch, and a marked landing pad records a crafted landing. Players can place and remove jets through the portable craft menu. The motor records crafted landing provenance; saved portable records can be removed after a disk reload. Files include RainbowPressureJet.cs, RainbowPressureTrial.cs, RainbowFieldPairInventions.cs, RainbowPortableCraftKit.cs, PortableCraftSelection.cs, SplatMotor.cs and PlayerProgressSave.cs.
+
+Unity compiled with zero errors. Isolated live water input completed the landing, and portable placement, disk record and removal passed. Earlier runs found a blocking wheel collider, missing landing provenance and stale save references; these were corrected. A 10 m grid with capsule clearance and neighbor sweeps estimated 941,500 m² connected to the entrance. This excludes fine obstacles, curved paths and actual motor traversal. WebGL built cleanly and Chrome rendered Arrival. Natural feel and activity density remain unreviewed. [Evidence](evidence/Iteration2990-PressureJet.txt).
+
+# Iteration 2992 - Balance Garden (2026-12-30)
+
+Balance Garden adds a water-weighted lever with reversible buckets and a raised landing for the crafted Pressure Jet. A grounded trail links it to the regional network, and the atlas tracks its next action. Files include RainbowBalanceGarden.cs, RainbowBalanceTrail.cs, RainbowExpanseAtlas.cs and ArrivalTrailCraftsDirector.cs.
+
+Unity compiled with zero errors. Staged live water raised, lowered and raised the pad, then a crafted launch landed on it and saved the claim. The trail generated 18 ground marks. The first run missed the pad; it was moved to the observed landing range and retested. WebGL built cleanly and Chrome rendered Arrival. Natural discovery, the complete trail walk and visual feel remain unreviewed. [Evidence](evidence/Iteration2992-BalanceGarden.txt).
+
+# Iteration 2994 - Signal Meadow (2026-12-30)
+
+Signal Meadow offers a choice between a Prism Beacon signal and a Pressure Jet launch. The chosen signal remains visible and the choice is saved. A grounded trail and atlas entry guide exploration. Files include RainbowSignalRelay.cs, RainbowSignalRelayTrail.cs, RainbowExpanseAtlas.cs and ArrivalTrailCraftsDirector.cs.
+
+Unity compiled with zero errors. Separate isolated staged live-input runs completed and saved both choices, including one jet launch. The first probe excluded an inactive jet; it was corrected. WebGL built with zero warnings and errors, and Chrome reached Arrival. Natural discovery and visual feel remain unreviewed. [Evidence](evidence/Iteration2994-SignalMeadow.txt).
+
+# Iteration 2996 - Placed Prism Beacons (2026-12-30)
+
+Prism Beacons can be placed through the field kit and pause menu. Each placed beacon stores its own lit state. A lit beacon powers Signal Meadow and the new Prism Survey Dial, which records an illuminated compass. Signal Meadow retains its Pressure Jet alternative. Files include RainbowPortableCraftKit.cs, PortableCraftSelection.cs, RainbowFieldPairInventions.cs, PlayerProgressSave.cs, RainbowPlacedBeaconUtility.cs, RainbowPrismSurveyDial.cs, RainbowSignalRelay.cs and RainbowExpanseAtlas.cs.
+
+Unity compiled with zero errors. Staged live placement and water input lit two distinct beacons and saved both records and receiver claims. The jet alternative also passed. The initial probe compared an earlier preview position and was corrected. WebGL built cleanly and Chrome reached Arrival. Natural navigation, controller feel and full-scene Continue reconstruction remain unreviewed. [Evidence](evidence/Iteration2996-PlacedPrism.txt).

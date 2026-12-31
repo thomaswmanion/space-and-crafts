@@ -15,6 +15,10 @@ namespace SpaceAndCrafts.UI
         private Text _label;
         private float _shownAt;
         private float _until;
+        private bool _urgent;
+        private string _current, _pending;
+        private float _pendingDuration, _pendingAt;
+        private float _lastTextScale;
         private int _lastLayoutWidth = -1;
         private int _lastLayoutHeight = -1;
 
@@ -26,11 +30,14 @@ namespace SpaceAndCrafts.UI
         private void OnEnable()
         {
             GameEvents.PlayerCaptionRequested += Show;
+            GameEvents.UrgentPlayerCaptionRequested += ShowUrgent;
         }
 
         private void OnDisable()
         {
             GameEvents.PlayerCaptionRequested -= Show;
+            GameEvents.UrgentPlayerCaptionRequested -= ShowUrgent;
+            Clear();
         }
 
         private void BuildUi()
@@ -62,28 +69,71 @@ namespace SpaceAndCrafts.UI
                 _root,
                 "CaptionText",
                 string.Empty,
-                16,
+                20,
                 FontStyle.Bold,
                 RuntimeUiFactory.InkLight,
                 TextAnchor.MiddleCenter);
             RuntimeUiFactory.Stretch(_label.rectTransform, 14f, 3f, 14f, 3f);
-            RuntimeUiFactory.SetBestFit(_label, 13, 16);
+            RuntimeUiFactory.SetBestFit(_label, 17, 20);
             _label.raycastTarget = false;
             _root.gameObject.SetActive(false);
         }
 
         private void Show(string text, float duration)
+            => Receive(text, duration, false);
+
+        private void ShowUrgent(string text, float duration)
+            => Receive(text, duration, true);
+
+        private void Receive(string text, float duration, bool urgent)
         {
-            if (!AccessibilityPreferences.CaptionsEnabled || string.IsNullOrWhiteSpace(text))
+            if (!AccessibilityPreferences.CaptionsEnabled || GameplayPauseMenu.IsPaused || string.IsNullOrWhiteSpace(text))
             {
                 return;
             }
-
             BuildUi();
+            text = text.Trim();
+            if (_root.gameObject.activeSelf && text == _current)
+            {
+                _until = Mathf.Max(_until, Time.unscaledTime + ReadingTime(text, duration));
+                _urgent |= urgent;
+                return;
+            }
+            // Routine movement sounds must not replace a combat warning while
+            // the player is reading it. Keep only the newest short-lived cue.
+            if (_root.gameObject.activeSelf && _urgent && !urgent)
+            {
+                _pending = text;
+                _pendingDuration = duration;
+                _pendingAt = Time.unscaledTime;
+                return;
+            }
+            Display(text, duration, urgent);
+        }
+
+        private static float ReadingTime(string text, float duration)
+        {
+            int words = text.Split(' ').Length;
+            return Mathf.Clamp(Mathf.Max(duration, .65f + words * .30f), 1.5f, 5f);
+        }
+
+        private void Display(string text, float duration, bool urgent)
+        {
+            _current = text;
+            _urgent = urgent;
+            if (urgent) _pending = null;
             _label.text = text;
             _shownAt = Time.unscaledTime;
-            _until = _shownAt + Mathf.Clamp(duration, 0.5f, 3f);
+            _until = _shownAt + ReadingTime(text, duration);
+            _group.alpha = 1f;
             _root.gameObject.SetActive(true);
+        }
+
+        private void Clear()
+        {
+            _current = _pending = null;
+            _urgent = false;
+            if (_root != null) _root.gameObject.SetActive(false);
         }
 
         private void Update()
@@ -93,7 +143,8 @@ namespace SpaceAndCrafts.UI
                 return;
             }
 
-            if (Screen.width != _lastLayoutWidth || Screen.height != _lastLayoutHeight)
+            if (Screen.width != _lastLayoutWidth || Screen.height != _lastLayoutHeight
+                || !Mathf.Approximately(_lastTextScale, AccessibilityPreferences.TextScale))
             {
                 ApplyResponsiveLayout();
             }
@@ -102,14 +153,21 @@ namespace SpaceAndCrafts.UI
 
             if (!AccessibilityPreferences.CaptionsEnabled || GameplayPauseMenu.IsPaused)
             {
-                _root.gameObject.SetActive(false);
+                Clear();
                 return;
             }
 
             var remaining = _until - Time.unscaledTime;
             if (remaining <= 0f)
             {
-                _root.gameObject.SetActive(false);
+                if (_pending != null && Time.unscaledTime - _pendingAt < 2f)
+                {
+                    var text = _pending;
+                    var duration = _pendingDuration;
+                    _pending = null;
+                    Display(text, duration, false);
+                }
+                else Clear();
                 return;
             }
 
@@ -123,21 +181,23 @@ namespace SpaceAndCrafts.UI
         {
             _lastLayoutWidth = Screen.width;
             _lastLayoutHeight = Screen.height;
+            _lastTextScale = AccessibilityPreferences.TextScale;
             if (_root == null) return;
 
             // Captions can be full attack descriptions rather than one-word cues.
             // Reserve bands that stay clear of the action prompt, movement hint,
             // and objective/toast panels instead of stacking them at the bottom.
+            float scale = Mathf.Clamp(_lastTextScale, 1f, 2f);
             if (Screen.height > Screen.width * 1.15f)
             {
-                _root.anchorMin = new Vector2(0.08f, 0.61f);
-                _root.anchorMax = new Vector2(0.92f, 0.655f);
+                _root.anchorMin = new Vector2(0.04f, 0.54f);
+                _root.anchorMax = new Vector2(0.96f, 0.54f + .085f * scale);
             }
             else
             {
-                // Use the open band above the lower HUD, below the main character.
-                _root.anchorMin = new Vector2(0.39f, 0.20f);
-                _root.anchorMax = new Vector2(0.61f, 0.245f);
+                float halfWidth = .24f + .10f * (scale - 1f);
+                _root.anchorMin = new Vector2(.5f - halfWidth, .20f);
+                _root.anchorMax = new Vector2(.5f + halfWidth, .20f + .085f * scale);
             }
         }
     }

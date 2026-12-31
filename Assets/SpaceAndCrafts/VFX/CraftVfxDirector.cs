@@ -362,6 +362,9 @@ namespace SpaceAndCrafts.VFX
         private Vector3 _origin;
         private const float Duration = 0.42f;
         private const int Segments = 64;
+        private const int GroundSamples = 16;
+        private readonly RaycastHit[] _groundHits = new RaycastHit[12];
+        private readonly float[] _heights = new float[GroundSamples];
 
         public static void Spawn(Vector3 origin, float radius)
         {
@@ -397,10 +400,33 @@ namespace SpaceAndCrafts.VFX
             // Reach the supplied danger radius quickly, then fade in place.
             var expansion = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 0.65f));
             var r = Mathf.Lerp(_radius * 0.12f, _radius, expansion);
+            for (var i = 0; i < GroundSamples; i++)
+            {
+                var a = i * Mathf.PI * 2f / GroundSamples;
+                var point = _origin + new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
+                var count = Physics.RaycastNonAlloc(point + Vector3.up * 1.1f,
+                    Vector3.down, _groundHits, 2.3f, Physics.DefaultRaycastLayers,
+                    QueryTriggerInteraction.Ignore);
+                var nearest = float.PositiveInfinity;
+                _heights[i] = _origin.y;
+                for (var j = 0; j < count; j++)
+                {
+                    var hit = _groundHits[j];
+                    if (hit.collider == null || hit.normal.y < 0.65f || hit.distance >= nearest
+                        || hit.collider.GetComponentInParent<SpaceAndCrafts.AI.ScrapStormSentinel>() != null
+                        || hit.collider.GetComponentInParent<SpaceAndCrafts.Player.SplatMotor>() != null)
+                        continue;
+                    nearest = hit.distance;
+                    _heights[i] = hit.point.y + 0.045f;
+                }
+            }
             for (var i = 0; i < Segments; i++)
             {
                 var a = i * Mathf.PI * 2f / Segments;
-                _line.SetPosition(i, _origin + new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r));
+                var sample = i * GroundSamples / (float)Segments;
+                var index = (int)sample;
+                var y = Mathf.Lerp(_heights[index], _heights[(index + 1) % GroundSamples], sample - index);
+                _line.SetPosition(i, new Vector3(_origin.x + Mathf.Cos(a) * r, y, _origin.z + Mathf.Sin(a) * r));
             }
             _line.startWidth = _line.endWidth = Mathf.Lerp(0.16f, 0.035f, t);
             var color = new Color(1f, 0.56f, 0.25f, 0.9f * (1f - t));

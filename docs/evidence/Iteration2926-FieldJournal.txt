@@ -1,0 +1,14 @@
+# Iteration 2926 - Rainbow field journal and combat routes
+
+Date 2026-12-29
+Unity 6000.5.4f1, isolated Arrival save. Recompile completed with 0 errors and 0 warnings.
+
+ArrivalLandBatchProbe passed with debug steering and production interactions. It crafted both field inventions, claimed meadow and overlook discoveries, walked the ramp, repaired the three signals, folded all three meadow signs, completed the pinwheel-to-bridge circuit, opened the pause journal, paged to discoveries and closed it. Continue reload restored the fold map, circuit and signal rewards.
+
+The first circuit attempt failed because an ID lookup selected a different CreekRescue pinwheel. The circuit now binds the specific Arrival wheel and bridge and listens to the wheel's boost event. The corrected integrated run passed. This also removes ambiguity between identical invention IDs.
+
+Movement and camera changes compiled. Guard support checks and spitter projectile cover sweeps compiled. Six synthesized enemy warning cues were created at startup. Their live combat behavior, listening quality, natural movement and camera comfort remain unverified. The probe staged the dive cue and used programmatic journal clicks. It does not measure human playtime or accessibility usability. WebGL remains deferred to a milestone.
+
+The isolated preview was stopped. Port 7800 remains the main Editor service. Unity owns its internal WebGL support listeners. No separate preview server was started.
+
+Workflow references read: unity-cli/SKILL.md, unity-cli/references/build-run-test.md, unity-cli/references/diagnostics-maintenance.md, unity-cli/references/playmode-verification-loop.md, unity-pipeline/SKILL.md and ui-ugui/SKILL.md.

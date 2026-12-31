@@ -1,0 +1,1118 @@
+using System.Collections.Generic;
+using SpaceAndCrafts.Core;
+using SpaceAndCrafts.Crafting;
+using SpaceAndCrafts.Gameplay;
+using SpaceAndCrafts.Player;
+using Unity.Profiling;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
+
+namespace SpaceAndCrafts.UI
+{
+    /// <summary>
+    /// Persistent Mario-Odyssey-style Rainbow Kingdom field note: shows next goal,
+    /// high-contrast craft part medallions with collect pop animations, side trails,
+    /// and an auto-fading bottom-left control pill.
+    /// </summary>
+    public sealed class ArrivalObjectiveCoach : MonoBehaviour
+    {
+        public const string ArrivalCompleteGoalCopy = "King free! Nine rainbow roads open.";
+        private const string BoingUnlockedRattleGoalLine = "Cross Gulch by the lantern trail; Boing-O-Matic is an optional shortcut.";
+        private const string RattleRelayObjectiveLine = "Jump and land on Rattle's glowing relay from above! Ground pound works too.";
+        private static readonly ProfilerMarker UpdateMarker = new("ArrivalObjectiveCoach.Update");
+        private Text _goal;
+        private Text _tip;
+        private Text _sideQuestLine;
+        private Text _partCounter;
+        private CanvasGroup _tipCanvasGroup;
+        private SplatMotor _splatMotor;
+        private SplatInputReader _inputReader;
+        private string _lastControlHintGroup;
+        private RectTransform _uiRoot;
+        private RectTransform _objectiveCard;
+        private RectTransform _tipPanel;
+        private int _lastLayoutWidth = -1;
+        private int _lastLayoutHeight = -1;
+        private readonly Image[] _partPips = new Image[3];
+        private readonly Image[] _partRings = new Image[3];
+        private readonly float[] _partPopTimers = new float[3];
+        private static readonly string[] RequiredPartIds =
+        {
+            "component_spring",
+            "component_metal_dish",
+            "component_power_crystal"
+        };
+        private static readonly string[] RequiredPartIconResources =
+        {
+            "UI/arrival-part-spring",
+            "UI/arrival-part-dish",
+            "UI/arrival-part-crystal"
+        };
+        private static Sprite[] _requiredPartSprites;
+        private readonly HashSet<string> _collectedPartIds = new();
+        private int _parts;
+        private bool _hasSecretBadge;
+        private bool _ribbonBridgeBuilt;
+        private float _ribbonBridgeCompletionCueUntil;
+        private bool _crafted;
+        private WorldQuestDirector _questDirector;
+        private bool _tipDismissalStarted;
+        private float _tipMovementDuration;
+        private float _tipDismissDelay;
+        private float _routeHintRefreshAt;
+        private Transform _gulchCheckpoint;
+        private Transform _arrivalBuildSite;
+        private string _lastPartWaypointTargetId;
+        private int _partWaypointSector = int.MinValue;
+        private const float PartWaypointSectorHysteresisDegrees = 8f;
+
+        public string GoalCopyForDiagnostics => _goal != null ? _goal.text : string.Empty;
+
+        private void OnEnable()
+        {
+            InputRebindPanel.BindingsChanged -= RefreshControlHint;
+            InputRebindPanel.BindingsChanged += RefreshControlHint;
+            GameEvents.CollectibleAcquired += OnPickup;
+            GameEvents.BuildCompleted += OnCrafted;
+            GameEvents.QuestBoardChanged += RefreshCopy;
+            SyncInventory();
+            BuildUi();
+            RefreshCopy();
+        }
+
+        private void OnDisable()
+        {
+            InputRebindPanel.BindingsChanged -= RefreshControlHint;
+            GameEvents.CollectibleAcquired -= OnPickup;
+            GameEvents.BuildCompleted -= OnCrafted;
+            GameEvents.QuestBoardChanged -= RefreshCopy;
+            if (_uiRoot != null)
+            {
+                Object.Destroy(_uiRoot.gameObject);
+                _uiRoot = null;
+            }
+        }
+
+        private void OnPickup(CollectibleDefinition def)
+        {
+            if (def == null)
+            {
+                return;
+            }
+
+            if (def.Id == "discovery_badge_secret_nook")
+            {
+                if (_hasSecretBadge)
+                {
+                    return;
+                }
+
+                _hasSecretBadge = true;
+                GameplayFeedback.Toast(_ribbonBridgeBuilt
+                    ? "Ribbon Bridge complete — Secret Nook reached!"
+                    : "Secret badge found — it unlocks Turbo Boing at the Workshop!", 2.8f);
+                if (_ribbonBridgeBuilt)
+                {
+                    _ribbonBridgeCompletionCueUntil = Time.unscaledTime + 4f;
+                }
+
+                RefreshCopy();
+                return;
+            }
+
+            if (def.Category != CollectibleCategory.Component)
+            {
+                return;
+            }
+
+            if (!IsRequiredArrivalPart(def.Id) || !_collectedPartIds.Add(def.Id))
+            {
+                return;
+            }
+
+            _parts = _collectedPartIds.Count;
+            for (var i = 0; i < RequiredPartIds.Length; i++)
+            {
+                if (RequiredPartIds[i] == def.Id)
+                {
+                    _partPopTimers[i] = 0.65f;
+                }
+            }
+
+            RefreshCopy();
+        }
+
+        private void SyncInventory()
+        {
+            var session = Object.FindAnyObjectByType<LevelSession>();
+            if (session != null)
+            {
+                _crafted = session.HasInvention("boing_o_matic");
+                _ribbonBridgeBuilt = session.HasInvention("craft_ribbon_bridge");
+            }
+
+            var inventory = Object.FindAnyObjectByType<InventoryComponent>();
+            if (inventory == null)
+            {
+                return;
+            }
+
+            foreach (var id in inventory.OwnedIds)
+            {
+                if (id == "discovery_badge_secret_nook")
+                {
+                    _hasSecretBadge = true;
+                }
+                else if (IsRequiredArrivalPart(id))
+                {
+                    _collectedPartIds.Add(id);
+                }
+            }
+
+            _parts = _collectedPartIds.Count;
+        }
+
+        private static bool IsRequiredArrivalPart(string id)
+        {
+            return id == "component_spring"
+                || id == "component_metal_dish"
+                || id == "component_power_crystal";
+        }
+
+        private void OnCrafted(string inventionId)
+        {
+            if (inventionId == "craft_ribbon_bridge")
+            {
+                _ribbonBridgeBuilt = true;
+                if (_hasSecretBadge)
+                {
+                    _ribbonBridgeCompletionCueUntil = Time.unscaledTime + 4f;
+                }
+
+                RefreshSideQuestCopy();
+                return;
+            }
+
+            if (!InventionCompatibility.Satisfies("boing_o_matic", inventionId))
+            {
+                return;
+            }
+
+            _crafted = true;
+
+            for (var i = 0; i < _partPopTimers.Length; i++)
+            {
+                _partPopTimers[i] = 0.65f;
+            }
+
+            RefreshCopy();
+        }
+
+        private void BuildUi()
+        {
+            var canvas = RuntimeUiFactory.EnsureGameplayHudCanvas("UI_ArrivalObjectiveCoach", 80);
+            var rootObject = new GameObject("ArrivalObjectiveCoachRoot", typeof(RectTransform));
+            _uiRoot = rootObject.GetComponent<RectTransform>();
+            _uiRoot.SetParent(canvas.transform, false);
+            _uiRoot.anchorMin = Vector2.zero;
+            _uiRoot.anchorMax = Vector2.one;
+            _uiRoot.offsetMin = Vector2.zero;
+            _uiRoot.offsetMax = Vector2.zero;
+            var root = _uiRoot.transform;
+
+            var card = RuntimeUiFactory.Panel(
+                root,
+                "ObjectiveCard",
+                new Vector2(0.018f, 0.855f),
+                new Vector2(0.325f, 0.975f),
+                Vector2.zero,
+                Vector2.zero,
+                Color.white);
+            _objectiveCard = card;
+            RuntimeUiFactory.ApplyNordicHudFrame(card.GetComponent<Image>(), 0.88f, 0.44f);
+            AddSideAccent(card, RuntimeUiFactory.WarmGold);
+
+            var header = RuntimeUiFactory.Label(
+                card,
+                "Header",
+                "RAINBOW KINGDOM",
+                15,
+                FontStyle.Bold,
+                RuntimeUiFactory.WarmGold,
+                TextAnchor.MiddleLeft);
+            RuntimeUiFactory.Stretch(header.rectTransform, 22f, 0f, 12f, 0f);
+            header.rectTransform.anchorMin = new Vector2(0f, 0.64f);
+            header.rectTransform.anchorMax = new Vector2(0.50f, 0.96f);
+            RuntimeUiFactory.SetBestFit(header, 13, 15);
+            RuntimeUiFactory.AddTextShadow(header, -1.5f, 0.6f);
+
+            _partCounter = RuntimeUiFactory.Label(
+                card,
+                "PartCounter",
+                "0/3",
+                14,
+                FontStyle.Bold,
+                RuntimeUiFactory.SkyCyan,
+                TextAnchor.MiddleRight);
+            RuntimeUiFactory.Stretch(_partCounter.rectTransform, 0f, 0f, 126f, 0f);
+            _partCounter.rectTransform.anchorMin = new Vector2(0.46f, 0.64f);
+            _partCounter.rectTransform.anchorMax = new Vector2(1f, 0.96f);
+            RuntimeUiFactory.SetBestFit(_partCounter, 12, 14);
+
+            _goal = RuntimeUiFactory.Label(
+                card,
+                "Goal",
+                "",
+                16,
+                FontStyle.Bold,
+                RuntimeUiFactory.InkLight,
+                TextAnchor.MiddleLeft);
+            RuntimeUiFactory.Stretch(_goal.rectTransform, 22f, 2f, 14f, 2f);
+            _goal.rectTransform.anchorMin = new Vector2(0f, 0.25f);
+            _goal.rectTransform.anchorMax = new Vector2(1f, 0.63f);
+            RuntimeUiFactory.SetBestFit(_goal, 13, 16);
+            RuntimeUiFactory.AddTextShadow(_goal, -1.5f, 0.55f);
+
+            // Bright, tactile 32x32 craft part medallions tucked neatly in the header bar.
+            for (var i = 0; i < 3; i++)
+            {
+                var ring = RuntimeUiFactory.Panel(
+                    card,
+                    $"PartRing_{i}",
+                    new Vector2(1f, 0.80f),
+                    new Vector2(1f, 0.80f),
+                    Vector2.zero,
+                    Vector2.zero,
+                    new Color(0.32f, 0.44f, 0.66f, 0.85f));
+                ring.sizeDelta = new Vector2(32f, 32f);
+                ring.anchoredPosition = new Vector2(-102f + i * 36f, -1f);
+                var ringImg = ring.GetComponent<Image>();
+                RuntimeUiFactory.SetCircleImage(ringImg);
+                ringImg.raycastTarget = false;
+                _partRings[i] = ringImg;
+
+                var pip = RuntimeUiFactory.Panel(
+                    ring,
+                    $"PartIcon_{i}",
+                    new Vector2(0.08f, 0.08f),
+                    new Vector2(0.92f, 0.92f),
+                    Vector2.zero,
+                    Vector2.zero,
+                    Color.white);
+                _partPips[i] = pip.GetComponent<Image>();
+                _partPips[i].sprite = LoadRequiredPartSprite(i);
+                _partPips[i].preserveAspect = true;
+                _partPips[i].raycastTarget = false;
+            }
+
+            _sideQuestLine = RuntimeUiFactory.Label(
+                card,
+                "SideTrails",
+                string.Empty,
+                13,
+                FontStyle.Bold,
+                new Color(0.84f, 0.94f, 1f, 0.96f),
+                TextAnchor.MiddleLeft);
+            RuntimeUiFactory.Stretch(_sideQuestLine.rectTransform, 22f, 2f, 14f, 2f);
+            _sideQuestLine.rectTransform.anchorMin = new Vector2(0f, 0.04f);
+            _sideQuestLine.rectTransform.anchorMax = new Vector2(1f, 0.25f);
+            RuntimeUiFactory.SetBestFit(_sideQuestLine, 11, 13);
+            _sideQuestLine.verticalOverflow = VerticalWrapMode.Truncate;
+            RefreshSideQuestCopy();
+
+            // Clean rounded bottom-center controls pill (zero overlap with Field Kit or Toast!).
+            var tipPanel = RuntimeUiFactory.Panel(
+                root,
+                "TipStrip",
+                new Vector2(0.315f, 0.018f),
+                new Vector2(0.675f, 0.062f),
+                Vector2.zero,
+                Vector2.zero,
+                Color.white);
+            _tipPanel = tipPanel;
+            _tipCanvasGroup = tipPanel.gameObject.AddComponent<CanvasGroup>();
+            _tipCanvasGroup.interactable = false;
+            _tipCanvasGroup.blocksRaycasts = false;
+            _splatMotor = Object.FindAnyObjectByType<SplatMotor>();
+            RuntimeUiFactory.ApplyCompactHudFrame(tipPanel.GetComponent<Image>(), 0.86f);
+            _tip = RuntimeUiFactory.Label(
+                tipPanel,
+                "Tip",
+                ControlHintCopy(),
+                15,
+                FontStyle.Bold,
+                RuntimeUiFactory.InkLight,
+                TextAnchor.MiddleCenter);
+            RuntimeUiFactory.Stretch(_tip.rectTransform, 14f, 2f, 14f, 2f);
+            RuntimeUiFactory.SetBestFit(_tip, 12, 15);
+            ApplyResponsiveLayout();
+        }
+
+        private static void AddSideAccent(RectTransform parent, Color color)
+        {
+            var accent = RuntimeUiFactory.Panel(
+                parent,
+                "HudAccentRail",
+                new Vector2(0f, 0.16f),
+                new Vector2(0f, 0.84f),
+                new Vector2(10f, 0f),
+                new Vector2(15f, 0f),
+                color);
+            var img = accent.GetComponent<Image>();
+            RuntimeUiFactory.ApplyRoundedSprite(img, pill: true);
+            img.raycastTarget = false;
+        }
+
+        private string ControlHintCopy()
+        {
+            _inputReader = Object.FindAnyObjectByType<SplatInputReader>();
+            var group = _inputReader != null ? _inputReader.ActiveBindingGroup : "Keyboard&Mouse";
+            var gamepad = group == "Gamepad";
+            var move = _inputReader != null
+                ? _inputReader.GetBindingHint("Move", group)
+                : string.Empty;
+            var jump = _inputReader != null
+                ? _inputReader.GetBindingHint("Jump", group)
+                : string.Empty;
+            if (string.IsNullOrWhiteSpace(move))
+            {
+                move = gamepad ? "Left Stick" : "WASD";
+            }
+            else if (!gamepad && move.Length > 14)
+            {
+                move = "WASD / Arrows";
+            }
+
+            if (string.IsNullOrWhiteSpace(jump)) jump = gamepad ? "South" : "Space";
+            _lastControlHintGroup = group;
+            var recenter = _inputReader != null
+                ? _inputReader.GetBindingHint("RecenterCamera", group)
+                : string.Empty;
+            if (string.IsNullOrWhiteSpace(recenter)) recenter = gamepad ? "R3" : "C / MMB";
+            var cameraLook = gamepad ? "Right Stick" : "Mouse";
+            return $"MOVE {move}  ·  JUMP {jump}  ·  LOOK {cameraLook}  ·  RECENTER {recenter}";
+        }
+
+        private void RefreshControlHint()
+        {
+            if (_tip != null)
+            {
+                _tip.text = ControlHintCopy();
+            }
+        }
+
+        private void RefreshCopy()
+        {
+            RefreshGoalCopy();
+
+            if (_tip != null)
+            {
+                _tip.text = ControlHintCopy();
+            }
+
+            RefreshSideQuestCopy();
+
+            if (_partCounter != null)
+            {
+                _partCounter.text = _crafted ? "BUILT!" : $"{_parts}/3";
+                _partCounter.color = _crafted || _parts >= 3 ? RuntimeUiFactory.WarmGold : RuntimeUiFactory.SkyCyan;
+            }
+
+            for (var i = 0; i < _partPips.Length; i++)
+            {
+                if (_partPips[i] == null)
+                {
+                    continue;
+                }
+
+                var collected = _collectedPartIds.Contains(RequiredPartIds[i]);
+                _partPips[i].color = collected
+                    ? Color.white
+                    : new Color(0.84f, 0.90f, 1f, 0.72f);
+                if (_partRings[i] != null)
+                {
+                    _partRings[i].color = collected
+                        ? RuntimeUiFactory.WarmGold
+                        : new Color(0.28f, 0.38f, 0.60f, 0.78f);
+                }
+            }
+
+            ApplyResponsiveLayout();
+        }
+
+        private void RefreshGoalCopy()
+        {
+            if (_goal == null)
+            {
+                return;
+            }
+
+            var nextGoal = NextGoal();
+            if (_goal.text == nextGoal)
+            {
+                return;
+            }
+
+            _goal.text = nextGoal;
+            ApplyResponsiveLayout();
+        }
+
+        private void RefreshSideQuestCopy()
+        {
+            if (_questDirector == null)
+            {
+                _questDirector = Object.FindAnyObjectByType<WorldQuestDirector>();
+            }
+
+            if (_sideQuestLine == null)
+            {
+                return;
+            }
+
+            // The three parts do not auto-build the invention. Point back to the
+            // actual Workshop bench so the player can finish the crafting loop
+            // before entering Rattle's arena.
+            if (_parts >= 3 && !_crafted)
+            {
+                RefreshWorkshopWayfinder(force: true);
+                return;
+            }
+
+            if (_parts < 3)
+            {
+                RefreshPartWayfinder(force: true);
+                return;
+            }
+
+            // Keep the required route recoverable after the player leaves the main
+            // path. The optional-trail row is temporarily reused so this adds no
+            // competing HUD panel or sky marker; optional content returns at the
+            // checkpoint and after the main crossing objective is complete.
+            if (_crafted && _questDirector != null
+                && !_questDirector.HasReachedCheckpoint("Checkpoint_GulchFar"))
+            {
+                RefreshGulchWayfinder(force: true);
+                return;
+            }
+
+            if (_ribbonBridgeBuilt && _hasSecretBadge
+                && Time.unscaledTime < _ribbonBridgeCompletionCueUntil)
+            {
+                _sideQuestLine.text = "Bridge complete · Nook reached";
+                _sideQuestLine.gameObject.SetActive(true);
+                return;
+            }
+
+            if (!_ribbonBridgeBuilt || !_hasSecretBadge)
+            {
+                _sideQuestLine.text = !_ribbonBridgeBuilt
+                    ? (_hasSecretBadge
+                        ? "Nook found · Ribbon Bridge optional"
+                        : "Optional: Ribbon Bridge → Nook")
+                    : "Built · Cross to Secret Nook";
+                _sideQuestLine.gameObject.SetActive(true);
+                return;
+            }
+
+            var lines = _questDirector != null ? _questDirector.GetActiveSideQuestLines() : string.Empty;
+            _sideQuestLine.text = lines
+                .Replace("Find two hidden rainbow wonders", "Wonders")
+                .Replace("Collect the Secret Nook badge too", "Nook badge")
+                .Replace("Secret Nook badge", "Nook badge")
+                .Replace("\n", "   •   ");
+            var hasSideTrails = !string.IsNullOrWhiteSpace(_sideQuestLine.text);
+            _sideQuestLine.gameObject.SetActive(hasSideTrails);
+        }
+
+        private static Sprite LoadRequiredPartSprite(int index)
+        {
+            if (_requiredPartSprites == null)
+            {
+                _requiredPartSprites = new Sprite[RequiredPartIconResources.Length];
+                for (var i = 0; i < RequiredPartIconResources.Length; i++)
+                {
+                    var texture = Resources.Load<Texture2D>(RequiredPartIconResources[i]);
+                    if (texture != null)
+                    {
+                        _requiredPartSprites[i] = Sprite.Create(
+                            texture,
+                            new Rect(0f, 0f, texture.width, texture.height),
+                            new Vector2(0.5f, 0.5f),
+                            100f);
+                    }
+                }
+            }
+
+            return index >= 0 && index < _requiredPartSprites.Length ? _requiredPartSprites[index] : null;
+        }
+
+        private void Update()
+        {
+            if (Screen.width != _lastLayoutWidth || Screen.height != _lastLayoutHeight)
+            {
+                ApplyResponsiveLayout();
+            }
+
+            using (UpdateMarker.Auto()) UpdateCore();
+        }
+
+        private void ApplyResponsiveLayout()
+        {
+            _lastLayoutWidth = Screen.width;
+            _lastLayoutHeight = Screen.height;
+            if (_objectiveCard == null || _tipPanel == null)
+            {
+                return;
+            }
+
+            var portrait = Screen.height > Screen.width * 1.15f;
+            if (portrait)
+            {
+                _objectiveCard.anchorMin = new Vector2(0.02f, 0.78f);
+                _objectiveCard.anchorMax = new Vector2(0.98f, 0.98f);
+                _tipPanel.anchorMin = new Vector2(0.02f, 0.255f);
+                _tipPanel.anchorMax = new Vector2(0.98f, 0.315f);
+            }
+            else
+            {
+                // Keep the combat reminder's three wrapped lines inside the card.
+                // Its lower edge still clears the lower-left Field Kit by ~30 px.
+                var expandedGoal = _goal != null
+                    && (_goal.text.StartsWith(RattleRelayObjectiveLine)
+                        || _goal.text.StartsWith(BoingUnlockedRattleGoalLine));
+                _objectiveCard.anchorMin = new Vector2(0.018f, expandedGoal ? 0.80f : 0.855f);
+                _objectiveCard.anchorMax = new Vector2(0.325f, 0.975f);
+                _tipPanel.anchorMin = new Vector2(0.315f, 0.018f);
+                _tipPanel.anchorMax = new Vector2(0.675f, 0.062f);
+            }
+        }
+
+        private void UpdateCore()
+        {
+            RefreshPartWayfinder();
+            RefreshWorkshopWayfinder();
+            RefreshGulchWayfinder();
+
+            if (_ribbonBridgeCompletionCueUntil > 0f
+                && Time.unscaledTime >= _ribbonBridgeCompletionCueUntil)
+            {
+                _ribbonBridgeCompletionCueUntil = 0f;
+                RefreshSideQuestCopy();
+            }
+
+            for (var i = 0; i < _partPopTimers.Length; i++)
+            {
+                if (_partPopTimers[i] > 0f && _partRings[i] != null)
+                {
+                    _partPopTimers[i] = Mathf.Max(0f, _partPopTimers[i] - Time.unscaledDeltaTime);
+                    var u = _partPopTimers[i] / 0.65f;
+                    var scale = 1f + Mathf.Sin(u * Mathf.PI) * 0.34f;
+                    _partRings[i].rectTransform.localScale = new Vector3(scale, scale, 1f);
+                }
+            }
+
+            var foundInputReader = false;
+            if (_inputReader == null)
+            {
+                _inputReader = Object.FindAnyObjectByType<SplatInputReader>();
+                foundInputReader = _inputReader != null;
+            }
+
+            var activeGroup = _inputReader != null ? _inputReader.ActiveBindingGroup : "Keyboard&Mouse";
+            var bindingGroupChanged = !foundInputReader
+                && _inputReader != null
+                && activeGroup != _lastControlHintGroup;
+            if (_tip != null && (foundInputReader || bindingGroupChanged))
+            {
+                _tip.text = ControlHintCopy();
+            }
+
+            if (_goal != null && (foundInputReader || bindingGroupChanged))
+            {
+                RefreshGoalCopy();
+            }
+
+            if (bindingGroupChanged && _tipCanvasGroup != null)
+            {
+                _tipCanvasGroup.gameObject.SetActive(true);
+                _tipCanvasGroup.alpha = 1f;
+                _tipDismissalStarted = false;
+                _tipMovementDuration = 0f;
+                _tipDismissDelay = 0f;
+            }
+
+            if (_tipCanvasGroup == null || _tipCanvasGroup.alpha <= 0f)
+            {
+                return;
+            }
+
+            if (!_tipDismissalStarted)
+            {
+                if (_splatMotor == null || !_splatMotor.IsGrounded || _splatMotor.PlanarVelocity.magnitude < 1.4f)
+                {
+                    _tipMovementDuration = 0f;
+                    return;
+                }
+
+                _tipMovementDuration += Time.unscaledDeltaTime;
+                if (_tipMovementDuration < 4f)
+                {
+                    return;
+                }
+
+                _tipDismissalStarted = true;
+                _tipDismissDelay = 4f;
+            }
+
+            if (_tipDismissDelay > 0f)
+            {
+                _tipDismissDelay -= Time.unscaledDeltaTime;
+                return;
+            }
+
+            _tipCanvasGroup.alpha = Mathf.MoveTowards(_tipCanvasGroup.alpha, 0f, Time.unscaledDeltaTime * 1.8f);
+            if (_tipCanvasGroup.alpha <= 0f)
+            {
+                _tipCanvasGroup.gameObject.SetActive(false);
+            }
+        }
+
+        private void RefreshPartWayfinder(bool force = false)
+        {
+            if (_parts >= 3 || _crafted || _sideQuestLine == null)
+            {
+                return;
+            }
+
+            if (!force && Time.unscaledTime < _routeHintRefreshAt)
+            {
+                return;
+            }
+
+            _routeHintRefreshAt = Time.unscaledTime + 0.25f;
+            if (_splatMotor == null)
+            {
+                _splatMotor = Object.FindAnyObjectByType<SplatMotor>();
+            }
+
+            var nextPartId = NextMissingPartId();
+            if (_splatMotor == null)
+            {
+                SetSideQuestHint($"Find {ArrivalPartName(nextPartId)}");
+                return;
+            }
+
+            CollectiblePickup targetPickup = null;
+            var pickups = Object.FindObjectsByType<CollectiblePickup>();
+            var bestDistanceSquared = float.PositiveInfinity;
+            for (var partIndex = 0; partIndex < RequiredPartIds.Length; partIndex++)
+            {
+                var partId = RequiredPartIds[partIndex];
+                if (_collectedPartIds.Contains(partId))
+                {
+                    continue;
+                }
+
+                foreach (var pickup in pickups)
+                {
+                    if (pickup == null || !pickup.isActiveAndEnabled
+                        || pickup.Definition == null || pickup.Definition.Id != partId)
+                    {
+                        continue;
+                    }
+
+                    var pickupDelta = pickup.transform.position - _splatMotor.transform.position;
+                    pickupDelta.y = 0f;
+                    var distanceSquared = pickupDelta.sqrMagnitude;
+                    // Strict comparison preserves RequiredPartIds order when distances tie.
+                    if (targetPickup == null || distanceSquared < bestDistanceSquared)
+                    {
+                        targetPickup = pickup;
+                        nextPartId = partId;
+                        bestDistanceSquared = distanceSquared;
+                    }
+                }
+            }
+
+            var partName = ArrivalPartName(nextPartId);
+            if (_splatMotor == null || targetPickup == null)
+            {
+                SetSideQuestHint($"Find {partName}");
+                return;
+            }
+
+            var targetId = targetPickup.Definition.Id;
+            if (_lastPartWaypointTargetId != targetId)
+            {
+                _lastPartWaypointTargetId = targetId;
+                _partWaypointSector = int.MinValue;
+            }
+
+            var delta = targetPickup.transform.position - _splatMotor.transform.position;
+            delta.y = 0f;
+            var distance = delta.magnitude;
+            var camera = Camera.main;
+            var forward = camera != null ? camera.transform.forward : _splatMotor.transform.forward;
+            forward.y = 0f;
+            forward.Normalize();
+            if (forward.sqrMagnitude < 0.01f)
+            {
+                forward = _splatMotor.transform.forward;
+                forward.y = 0f;
+                forward.Normalize();
+            }
+
+            var right = Vector3.Cross(Vector3.up, forward).normalized;
+            var direction = delta.sqrMagnitude > 0.01f ? delta.normalized : forward;
+            var angle = Mathf.Atan2(Vector3.Dot(direction, right), Vector3.Dot(direction, forward))
+                * Mathf.Rad2Deg;
+            var candidateSector = Mathf.RoundToInt(angle / 45f);
+            if (_partWaypointSector == int.MinValue
+                || Mathf.Abs(Mathf.DeltaAngle(_partWaypointSector * 45f, angle))
+                    > 22.5f + PartWaypointSectorHysteresisDegrees)
+            {
+                _partWaypointSector = candidateSector;
+            }
+
+            var sector = _partWaypointSector;
+            var bearing = BearingForSector(sector);
+            var group = _inputReader != null ? _inputReader.ActiveBindingGroup : "Keyboard&Mouse";
+            var controls = group.IndexOf("Gamepad", System.StringComparison.OrdinalIgnoreCase) >= 0
+                ? "Left Stick"
+                : KeysForSector(sector);
+            SetSideQuestHint($"{partName} {bearing} {controls} {distance:0.0}m");
+        }
+
+        private string NextMissingPartId()
+        {
+            for (var i = 0; i < RequiredPartIds.Length; i++)
+            {
+                if (!_collectedPartIds.Contains(RequiredPartIds[i]))
+                {
+                    return RequiredPartIds[i];
+                }
+            }
+
+            return RequiredPartIds[0];
+        }
+
+        private static string ArrivalPartName(string id)
+        {
+            return id switch
+            {
+                "component_spring" => "Spring",
+                "component_metal_dish" => "Metal dish",
+                "component_power_crystal" => "Power crystal",
+                _ => "Craft part"
+            };
+        }
+
+        private static string BearingForSector(int sector)
+        {
+            return sector switch
+            {
+                -4 or 4 => "back",
+                -3 => "back-left",
+                -2 => "left",
+                -1 => "ahead-left",
+                0 => "ahead",
+                1 => "ahead-right",
+                2 => "right",
+                3 => "back-right",
+                _ => "back"
+            };
+        }
+
+        private static string KeysForSector(int sector)
+        {
+            return sector switch
+            {
+                -4 or 4 => "S",
+                -3 => "S+A",
+                -2 => "A",
+                -1 => "W+A",
+                0 => "W",
+                1 => "W+D",
+                2 => "D",
+                3 => "S+D",
+                _ => "S"
+            };
+        }
+
+        private void SetSideQuestHint(string hint)
+        {
+            if (_sideQuestLine.text != hint || !_sideQuestLine.gameObject.activeSelf)
+            {
+                _sideQuestLine.text = hint;
+                _sideQuestLine.gameObject.SetActive(true);
+            }
+        }
+
+        private void RefreshWorkshopWayfinder(bool force = false)
+        {
+            if (_parts < 3 || _crafted || _sideQuestLine == null)
+            {
+                return;
+            }
+
+            if (!force && Time.unscaledTime < _routeHintRefreshAt)
+            {
+                return;
+            }
+
+            _routeHintRefreshAt = Time.unscaledTime + 0.25f;
+            if (_splatMotor == null)
+            {
+                _splatMotor = Object.FindAnyObjectByType<SplatMotor>();
+            }
+
+            if (_arrivalBuildSite == null)
+            {
+                var buildSite = Object.FindAnyObjectByType<BuildSite>();
+                _arrivalBuildSite = buildSite != null ? buildSite.transform : null;
+            }
+
+            if (_splatMotor == null || _arrivalBuildSite == null)
+            {
+                return;
+            }
+
+            var delta = _arrivalBuildSite.position - _splatMotor.transform.position;
+            delta.y = 0f;
+            var distance = delta.magnitude;
+            var camera = Camera.main;
+            var forward = camera != null ? camera.transform.forward : _splatMotor.transform.forward;
+            forward.y = 0f;
+            forward.Normalize();
+            if (forward.sqrMagnitude < 0.01f)
+            {
+                forward = _splatMotor.transform.forward;
+                forward.y = 0f;
+                forward.Normalize();
+            }
+
+            var right = Vector3.Cross(Vector3.up, forward).normalized;
+            var direction = delta.sqrMagnitude > 0.01f ? delta.normalized : forward;
+            var angle = Mathf.Atan2(Vector3.Dot(direction, right), Vector3.Dot(direction, forward))
+                * Mathf.Rad2Deg;
+            var sector = Mathf.RoundToInt(angle / 45f);
+            var bearing = sector switch
+            {
+                -4 or 4 => "back",
+                -3 => "back-left",
+                -2 => "left",
+                -1 => "ahead-left",
+                0 => "ahead",
+                1 => "ahead-right",
+                2 => "right",
+                3 => "back-right",
+                _ => "back"
+            };
+
+            var group = _inputReader != null ? _inputReader.ActiveBindingGroup : "Keyboard&Mouse";
+            var interact = _inputReader != null ? _inputReader.GetBindingHint("Interact", group) : string.Empty;
+            if (string.IsNullOrWhiteSpace(interact))
+            {
+                interact = group.IndexOf("Gamepad", System.StringComparison.OrdinalIgnoreCase) >= 0
+                    ? "A"
+                    : "E";
+            }
+
+            var hint = $"Workshop {bearing} {Mathf.CeilToInt(distance)}m  ·  {interact} to build";
+            if (_sideQuestLine.text != hint || !_sideQuestLine.gameObject.activeSelf)
+            {
+                _sideQuestLine.text = hint;
+                _sideQuestLine.gameObject.SetActive(true);
+            }
+        }
+
+        private void RefreshGulchWayfinder(bool force = false)
+        {
+            if (!_crafted || _sideQuestLine == null || _questDirector == null)
+            {
+                return;
+            }
+
+            if (!force && Time.unscaledTime < _routeHintRefreshAt)
+            {
+                return;
+            }
+
+            _routeHintRefreshAt = Time.unscaledTime + 0.25f;
+            if (_questDirector.HasReachedCheckpoint("Checkpoint_GulchFar"))
+            {
+                RefreshSideQuestCopy();
+                return;
+            }
+
+            if (_gulchCheckpoint == null)
+            {
+                var checkpoint = GameObject.Find("ART_Checkpoint_GulchFar");
+                _gulchCheckpoint = checkpoint != null ? checkpoint.transform : null;
+            }
+
+            if (_splatMotor == null)
+            {
+                _splatMotor = Object.FindAnyObjectByType<SplatMotor>();
+            }
+
+            if (_gulchCheckpoint == null || _splatMotor == null)
+            {
+                return;
+            }
+
+            // The courtyard ring is in the boss arena, beyond the far-bank
+            // checkpoint. Keep the field arrow on the safe crossing objective;
+            // targeting the ring first sends players past the checkpoint and
+            // then reverses the waypoint back toward it.
+            const string destinationLabel = "Gulch trail";
+            var delta = _gulchCheckpoint.position - _splatMotor.transform.position;
+            delta.y = 0f;
+            var distance = delta.magnitude;
+            var camera = Camera.main;
+            var forward = camera != null ? camera.transform.forward : _splatMotor.transform.forward;
+            forward.y = 0f;
+            forward.Normalize();
+            if (forward.sqrMagnitude < 0.01f)
+            {
+                forward = _splatMotor.transform.forward;
+                forward.y = 0f;
+                forward.Normalize();
+            }
+
+            var right = Vector3.Cross(Vector3.up, forward).normalized;
+            var direction = delta.sqrMagnitude > 0.01f ? delta.normalized : forward;
+            var angle = Mathf.Atan2(Vector3.Dot(direction, right), Vector3.Dot(direction, forward))
+                * Mathf.Rad2Deg;
+            var sector = Mathf.RoundToInt(angle / 45f);
+            // Use plain direction words instead of Unicode arrow glyphs. The
+            // browser's legacy UI font omits the arrow code points in WebGL.
+            var bearing = sector switch
+            {
+                -4 or 4 => "back",
+                -3 => "back-left",
+                -2 => "left",
+                -1 => "ahead-left",
+                0 => "ahead",
+                1 => "ahead-right",
+                2 => "right",
+                3 => "back-right",
+                _ => "back"
+            };
+
+            var hint = $"{destinationLabel} {bearing} {Mathf.CeilToInt(distance)}m  ·  Follow the warm lanterns";
+            if (_sideQuestLine.text != hint || !_sideQuestLine.gameObject.activeSelf)
+            {
+                _sideQuestLine.text = hint;
+                _sideQuestLine.gameObject.SetActive(true);
+            }
+        }
+
+        private string NextGoal()
+        {
+            if (_questDirector == null)
+            {
+                _questDirector = Object.FindAnyObjectByType<WorldQuestDirector>();
+            }
+
+            if (PlayerProgressSave.ShouldRestoreSessionProgress
+                && string.Equals(SceneManager.GetActiveScene().name, "RainbowWorld_Arrival")
+                && PlayerProgressSave.HasCompletedWorld("RainbowWorld_Arrival"))
+            {
+                return ArrivalCompleteGoalCopy;
+            }
+
+            if (_questDirector != null && _questDirector.IsQuestComplete("arrival_main"))
+            {
+                return ArrivalCompleteGoalCopy;
+            }
+
+            if (_crafted)
+            {
+                if (_questDirector != null && _questDirector.HasReachedCheckpoint("Checkpoint_GulchFar"))
+                {
+                    return $"{RattleRelayObjectiveLine}\n{GroundPoundHint()}";
+                }
+
+                return BoingUnlockedRattleGoalLine;
+            }
+
+            if (_parts >= 3)
+            {
+                if (_hasSecretBadge)
+                {
+                    return "Build Turbo Boing at the Workshop.";
+                }
+
+                return "Build Boing-O-Matic at the Workshop.";
+            }
+
+            return "Find the parts for Boing-O-Matic.";
+        }
+
+        private string MissingArrivalParts()
+        {
+            var missing = new List<string>(3);
+            if (!_collectedPartIds.Contains("component_spring")) missing.Add("spring");
+            if (!_collectedPartIds.Contains("component_metal_dish")) missing.Add("metal dish");
+            if (!_collectedPartIds.Contains("component_power_crystal")) missing.Add("power crystal");
+
+            if (missing.Count == 1) return missing[0];
+            if (missing.Count == 2) return $"{missing[0]} and {missing[1]}";
+            return $"{missing[0]}, {missing[1]}, and {missing[2]}";
+        }
+
+        private string GroundPoundHint()
+        {
+            var group = _inputReader != null ? _inputReader.ActiveBindingGroup : "Keyboard&Mouse";
+            var jump = _inputReader != null ? _inputReader.GetBindingHint("Jump", group) : string.Empty;
+            var down = _inputReader != null
+                ? _inputReader.GetCompositePartBindingHint("Move", group, "down")
+                : string.Empty;
+
+            if (group == "Gamepad")
+            {
+                var move = _inputReader != null ? _inputReader.GetBindingHint("Move", group) : string.Empty;
+                down = string.IsNullOrWhiteSpace(move) ? "Left Stick ↓" : $"{move} ↓";
+            }
+            else if (string.IsNullOrWhiteSpace(down))
+            {
+                down = "S/↓";
+            }
+
+            if (string.IsNullOrWhiteSpace(jump)) jump = group == "Gamepad" ? "South" : "Space";
+            return $"Optional ground pound: airborne, hold {down}, tap {jump}";
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void HookSceneLoaded()
+        {
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoaded;
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnSceneLoaded;
+            EnsureInArrival(UnityEngine.SceneManagement.SceneManager.GetActiveScene());
+        }
+
+        private static void OnSceneLoaded(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode _)
+        {
+            EnsureInArrival(scene);
+        }
+
+        private static void EnsureInArrival(UnityEngine.SceneManagement.Scene scene)
+        {
+            if (!scene.IsValid() || scene.name == null || !scene.name.Contains("Arrival"))
+            {
+                return;
+            }
+
+            if (Object.FindAnyObjectByType<ArrivalObjectiveCoach>() != null)
+            {
+                return;
+            }
+
+            var go = new GameObject("SYS_ArrivalObjectiveCoach");
+            go.AddComponent<ArrivalObjectiveCoach>();
+        }
+    }
+}

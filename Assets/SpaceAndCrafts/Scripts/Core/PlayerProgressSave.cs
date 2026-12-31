@@ -12,14 +12,21 @@ namespace SpaceAndCrafts.Core
     [Serializable]
     public sealed class PlayerProgressData
     {
-        public int version = 7;
+        public int version = 10;
+        public List<WorldPlaytimeRecord> playtime = new();
         public List<string> completedWorldIds = new();
         public List<string> unlockedInventionIds = new();
+        // Absent in older saves, whose inventions retain their bench demonstrations.
+        public List<string> fieldAssembledInventionIds = new();
         public List<string> unlockedSpaceshipIds = new();
         public List<string> claimedWonderIds = new();
         public List<string> discoveryBadgeIds = new();
         public List<string> acquiredComponentIds = new();
         public List<string> acquiredMaterialIds = new();
+        public List<FieldQuestProgress> fieldQuestProgress = new();
+        public List<PortableCraftRecord> portableCrafts = new();
+        public List<string> rainbowWaystoneIds = new();
+        public List<int> rainbowSurveyCells = new();
         // Quest events are namespaced with the active scene so Continue can
         // restore a world's use/checkpoint steps without bleeding across worlds.
         public List<string> inventionUseProgressKeys = new();
@@ -29,6 +36,59 @@ namespace SpaceAndCrafts.Core
         public int workshopTier;
         public string lastPlayedWorldId = "RainbowWorld_Arrival";
         public string continueSceneId = string.Empty;
+    }
+
+    [Serializable]
+    public sealed class PortableCraftRecord
+    {
+        public string id;
+        public Vector3 position;
+        public float yaw;
+        public bool prismLit;
+        public bool hasSpanEnds;
+        public Vector3 spanStart;
+        public Vector3 spanEnd;
+    }
+
+    [Serializable]
+    public sealed class FieldQuestProgress
+    {
+        public string id;
+        public int stage;
+        public int dialAngle;
+        public bool hasCheckpoint;
+        public Vector3 checkpoint;
+    }
+
+    [Serializable]
+    public sealed class WorldPlaytimeRecord
+    {
+        public string sceneId;
+        public float firstClearSeconds;
+        public float revisitSeconds;
+        public bool firstClearComplete;
+        public bool firstClearRecorded;
+        // Version 0 means earlier active time was never classified.
+        public int optionalTimingVersion;
+        public float firstClearOptionalSeconds;
+        public List<OptionalActivityPlaytime> optionalActivities = new();
+        // First-clear splits are absent for older saves and are never inferred.
+        public List<RoutePlaytimeSplit> routeSplits = new();
+    }
+
+    [Serializable]
+    public sealed class OptionalActivityPlaytime
+    {
+        public string activityId;
+        public float seconds;
+        public bool completed;
+    }
+
+    [Serializable]
+    public sealed class RoutePlaytimeSplit
+    {
+        public string milestoneId;
+        public float seconds;
     }
 
     public static class PlayerProgressSave
@@ -195,15 +255,25 @@ namespace SpaceAndCrafts.Core
             // missing lists as null. Keep them safe to read and write.
             data.completedWorldIds ??= new List<string>();
             data.unlockedInventionIds ??= new List<string>();
+            data.fieldAssembledInventionIds ??= new List<string>();
             data.unlockedSpaceshipIds ??= new List<string>();
             data.claimedWonderIds ??= new List<string>();
             data.discoveryBadgeIds ??= new List<string>();
             data.acquiredComponentIds ??= new List<string>();
             data.acquiredMaterialIds ??= new List<string>();
+            data.portableCrafts ??= new List<PortableCraftRecord>();
+            data.fieldQuestProgress ??= new List<FieldQuestProgress>();
+            data.rainbowWaystoneIds ??= new List<string>();
+            data.rainbowSurveyCells ??= new List<int>();
             data.inventionUseProgressKeys ??= new List<string>();
             data.reachedCheckpointProgressKeys ??= new List<string>();
             data.activeCheckpointKeys ??= new List<string>();
-            data.version = Math.Max(data.version, 7);
+            data.playtime ??= new List<WorldPlaytimeRecord>();
+            // Version 9 surveyed the outer lands in 44 columns. Version 10
+            // adds six hub columns while retaining the same 25 m cell size.
+            if (data.version == 9)
+                MigrateRainbowSurveyV9(data.rainbowSurveyCells);
+            data.version = Math.Max(data.version, 10);
             if (string.IsNullOrWhiteSpace(data.continueSceneId))
             {
                 var lastWorld = string.IsNullOrWhiteSpace(data.lastPlayedWorldId)
@@ -212,6 +282,17 @@ namespace SpaceAndCrafts.Core
                 data.continueSceneId = data.completedWorldIds.Contains(lastWorld)
                     ? ResolveCompletionResumeScene(lastWorld)
                     : lastWorld;
+            }
+        }
+
+        internal static void MigrateRainbowSurveyV9(List<int> cells)
+        {
+            if (cells == null) return;
+            for (int i = cells.Count - 1; i >= 0; i--)
+            {
+                int cell = cells[i];
+                if (cell < 0 || cell >= 44 * 36) cells.RemoveAt(i);
+                else cells[i] = (cell / 44) * 50 + cell % 44;
             }
         }
 
@@ -387,6 +468,21 @@ namespace SpaceAndCrafts.Core
             return true;
         }
 
+        public static bool WasFieldAssembled(string inventionId)
+            => !string.IsNullOrWhiteSpace(inventionId)
+                && Current.fieldAssembledInventionIds != null
+                && Current.fieldAssembledInventionIds.Contains(inventionId);
+
+        // Record in memory before BuildCompleted. RecordBuild persists both fields
+        // in the same save, so a field unlock cannot be saved without its origin.
+        public static void MarkFieldAssembled(string inventionId)
+        {
+            if (string.IsNullOrWhiteSpace(inventionId)) return;
+            var data = Current;
+            data.fieldAssembledInventionIds ??= new List<string>();
+            TryAddUnique(data.fieldAssembledInventionIds, inventionId);
+        }
+
         public static void RecordBuild(string inventionId)
         {
             var data = Current;
@@ -438,6 +534,92 @@ namespace SpaceAndCrafts.Core
             {
                 Save();
             }
+        }
+
+        public static bool HasRainbowWaystone(string id)
+            => !string.IsNullOrEmpty(id) && Current.rainbowWaystoneIds.Contains(id);
+
+        public static void ActivateRainbowWaystone(string id)
+        {
+            if (TryAddUnique(Current.rainbowWaystoneIds, id)) Save();
+        }
+
+        public static int GetFieldQuestStage(string id)
+        {
+            if (string.IsNullOrWhiteSpace(id)) return 0;
+            foreach (var entry in Current.fieldQuestProgress)
+                if (entry != null && entry.id == id) return Mathf.Clamp(entry.stage, 0, 7);
+            return 0;
+        }
+
+        public static bool TryGetFieldCheckpoint(string id, out Vector3 point)
+        {
+            point = default;
+            foreach (var entry in Current.fieldQuestProgress)
+            {
+                if (entry == null || entry.id != id || !entry.hasCheckpoint) continue;
+                point = entry.checkpoint;
+                return true;
+            }
+            return false;
+        }
+
+        public static bool RecordFieldCheckpoint(string id, Vector3 point)
+        {
+            if (string.IsNullOrWhiteSpace(id) || float.IsNaN(point.x) || float.IsNaN(point.y)
+                || float.IsNaN(point.z) || float.IsInfinity(point.x) || float.IsInfinity(point.y)
+                || float.IsInfinity(point.z)) return false;
+            foreach (var entry in Current.fieldQuestProgress)
+            {
+                if (entry == null || entry.id != id) continue;
+                entry.checkpoint = point;
+                entry.hasCheckpoint = true;
+                return Save();
+            }
+            return false;
+        }
+
+        public static int GetFieldDialAngle(string id)
+        {
+            foreach (var entry in Current.fieldQuestProgress)
+                if (entry != null && entry.id == id) return Mathf.Clamp(entry.dialAngle, 0, 3);
+            return 0;
+        }
+
+        public static void RecordFieldDial(string id, int stage, int angle)
+        {
+            if (string.IsNullOrWhiteSpace(id)) return;
+            stage = Mathf.Clamp(stage, 0, 7);
+            angle = Mathf.Clamp(angle, 0, 3);
+            foreach (var entry in Current.fieldQuestProgress)
+            {
+                if (entry == null || entry.id != id) continue;
+                if (stage < entry.stage) return;
+                entry.stage = stage;
+                entry.dialAngle = angle;
+                Save();
+                return;
+            }
+            Current.fieldQuestProgress.Add(new FieldQuestProgress { id = id, stage = stage, dialAngle = angle });
+            Save();
+        }
+
+        public static void RecordFieldQuestStage(string id, int stage)
+        {
+            if (string.IsNullOrWhiteSpace(id)) return;
+            stage = Mathf.Clamp(stage, 0, 7);
+            var entries = Current.fieldQuestProgress;
+            foreach (var entry in entries)
+            {
+                if (entry == null || entry.id != id) continue;
+                if (stage <= entry.stage) return;
+                entry.stage = stage;
+                Save();
+                return;
+            }
+            if (stage == 0) return;
+            entries.Add(new FieldQuestProgress { id = id, stage = stage });
+            Save();
         }
 
         public static void RecordInventionUse(string sceneId, string inventionId)
@@ -655,6 +837,94 @@ namespace SpaceAndCrafts.Core
             return Application.CanStreamedLevelBeLoaded("HomeMenu")
                 ? "HomeMenu"
                 : completedWorldId;
+        }
+
+        public static bool SetPortablePrismLit(PortableCraftRecord record)
+        {
+            if (record == null) return false;
+            var list = Current.portableCrafts;
+            PortableCraftRecord match = null;
+            foreach (var candidate in list)
+            {
+                if (candidate == null || candidate.id != record.id
+                    || (candidate.position - record.position).sqrMagnitude >= .0001f
+                    || Mathf.Abs(Mathf.DeltaAngle(candidate.yaw, record.yaw)) >= .01f) continue;
+                match = candidate;
+                break;
+            }
+            if (match == null) return false;
+            if (match.prismLit) return true;
+            match.prismLit = true;
+            if (Save()) { record.prismLit = true; return true; }
+            match.prismLit = false;
+            return false;
+        }
+
+        public static bool RemovePortableCraft(PortableCraftRecord record)
+        {
+            var list = Current.portableCrafts;
+            int index = list.IndexOf(record);
+            // A disk reload replaces the cached records with deserialized
+            // instances. Match the placement if its original reference expired.
+            if (index < 0 && record != null)
+            {
+                for (int i = list.Count - 1; i >= 0; i--)
+                {
+                    var candidate = list[i];
+                    if (candidate != null && candidate.id == record.id
+                        && (candidate.position - record.position).sqrMagnitude < .0001f
+                        && Mathf.Abs(Mathf.DeltaAngle(candidate.yaw, record.yaw)) < .01f
+                        && candidate.hasSpanEnds == record.hasSpanEnds
+                        && (!record.hasSpanEnds || ((candidate.spanStart - record.spanStart).sqrMagnitude < .0001f
+                            && (candidate.spanEnd - record.spanEnd).sqrMagnitude < .0001f)))
+                    { index = i; break; }
+                }
+            }
+            if (index < 0) return false;
+            list.RemoveAt(index);
+            if (Save()) return true;
+            list.Insert(index, record);
+            return false;
+        }
+
+        public static bool ReplacePortableCraft(PortableCraftRecord original, PortableCraftRecord replacement)
+        {
+            if (original == null || replacement == null || original.id != replacement.id) return false;
+            var list = Current.portableCrafts;
+            int index = list.IndexOf(original);
+            // A reload can replace the cached record instances while the placed
+            // objects still refer to the previous records.
+            if (index < 0)
+            {
+                for (int i = list.Count - 1; i >= 0; i--)
+                {
+                    var candidate = list[i];
+                    if (candidate != null && candidate.id == original.id
+                        && (candidate.position - original.position).sqrMagnitude < .0001f
+                        && Mathf.Abs(Mathf.DeltaAngle(candidate.yaw, original.yaw)) < .01f
+                        && candidate.hasSpanEnds == original.hasSpanEnds
+                        && (!original.hasSpanEnds || ((candidate.spanStart - original.spanStart).sqrMagnitude < .0001f
+                            && (candidate.spanEnd - original.spanEnd).sqrMagnitude < .0001f)))
+                    { index = i; break; }
+                }
+            }
+            if (index < 0) return false;
+            var savedOriginal = list[index];
+            list[index] = replacement;
+            if (Save()) return true;
+            list[index] = savedOriginal;
+            return false;
+        }
+
+        public static bool RecordPortableCraft(PortableCraftRecord record)
+        {
+            if (record == null || string.IsNullOrWhiteSpace(record.id)) return false;
+            var list = Current.portableCrafts;
+            if (list.Count >= 12) return false;
+            list.Add(record);
+            if (Save()) return true;
+            list.Remove(record);
+            return false;
         }
 
         public static void RecordWonder(string wonderId)

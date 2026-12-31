@@ -1,3 +1,4 @@
+using SpaceAndCrafts.Rendering;
 using System.Collections;
 using System.Collections.Generic;
 using SpaceAndCrafts.Art;
@@ -5,6 +6,7 @@ using SpaceAndCrafts.Audio;
 using SpaceAndCrafts.Cameras;
 using SpaceAndCrafts.Core;
 using SpaceAndCrafts.Gameplay;
+using SpaceAndCrafts.UI;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -41,6 +43,10 @@ namespace SpaceAndCrafts.Crafting
 
         public bool IsDeployed => _deployed;
         public string InventionId => inventionId;
+        public void SetInventionId(string id)
+        {
+            if (!string.IsNullOrWhiteSpace(id)) inventionId = id;
+        }
 
         public bool ConfigureSpan(Vector3 start, Vector3 end)
         {
@@ -173,12 +179,12 @@ namespace SpaceAndCrafts.Crafting
                 return;
             }
 
-            var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-            if (shader == null) return;
+            var template = RuntimeSurfaceMaterials.OpaqueTemplate;
+            if (template == null) return;
 
             _ghostRoot = new GameObject("~CraftBridgeBlueprint");
             _ghostRoot.transform.SetParent(transform, false);
-            var mat = new Material(shader) { name = "~CraftBridgeGhostMat" };
+            var mat = new Material(template) { name = "~CraftBridgeGhostMat" };
             _ghostMaterial = mat;
             var tint = new Color(0.45f, 0.85f, 1f, 0.32f);
             if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", tint);
@@ -247,7 +253,7 @@ namespace SpaceAndCrafts.Crafting
             _planks = new Transform[count];
             _plankTargets = new Vector3[count];
             _plankTargetRotations = new Quaternion[count];
-            var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            var template = RuntimeSurfaceMaterials.OpaqueTemplate;
             var palette = new[]
             {
                 new Color(0.95f, 0.45f, 0.48f),
@@ -276,9 +282,9 @@ namespace SpaceAndCrafts.Crafting
                 box.transform.SetParent(plankRoot.transform, false);
                 box.transform.localScale = new Vector3(bridgeWidth, plankThickness, stepZ * PlankDeckLengthPerStep);
 
-                if (shader != null)
+                if (template != null)
                 {
-                    var mat = new Material(shader) { name = $"Mat_CraftPlank_{i}" };
+                    var mat = new Material(template) { name = $"Mat_CraftPlank_{i}" };
                     _plankMaterials.Add(mat);
                     var col = palette[i % palette.Length];
                     if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", col);
@@ -341,6 +347,12 @@ namespace SpaceAndCrafts.Crafting
                 TempSfxPlayer.PlayWeldSnap(i % 4);
                 cam?.Punch(0.018f);
             }
+
+            // Only announce the crossing after the final plank has settled.
+            // Save restoration uses Deploy(true) and does not replay this cue.
+            TempCraftSparkBurst.Spawn(transform.TransformPoint(
+                new Vector3(0f, 0.25f, bridgeLength * 0.5f)), 12, 0.5f);
+            GameplayFeedback.Toast("Bridge ready! Follow the rainbow planks to cross.");
         }
     }
 }

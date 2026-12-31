@@ -1,0 +1,19 @@
+# Iteration 2927 - Rainbow land and finale integration
+Date 2026-12-29
+
+Implemented
+- Ground-conforming trail edge paint and signs, plus a supported west Gulch footbridge.
+- Reactive Splat field-pack motion and named checkpoint/respawn HUD.
+- Rattle phase patterns and timing, stronger Scissors/Pencil attack poses.
+- First-clear route splits in the field journal and local save.
+- Serialized URP template for runtime sign and bridge surfaces; scoped defensive repair for legacy imported open-land materials.
+
+Verification
+- Unity compilation succeeded. Isolated debug-steered ArrivalLandBatch passed two crafts, meadow/overlook discoveries, ramp, signals, folds, circuit, west bridge, recovery HUD, journal and Continue restoration. An initial bridge endpoint failed the slope check; moving the endpoint to supported ground fixed it.
+- Isolated staged Rattle-to-hub passed three production keyboard jump/pound hits, phase patterns, HUD, rescue camera beats, King and road waves, ship/world persistence and reload. The initial hit probe used a fixed camera direction; camera-relative keyboard steering corrected it. The final king-facing sample was false after the camera sequence, although the rescue gate passed.
+- Final Release WebGL build Builds/Iteration2927-Guarded-RainbowSlice-WebGL succeeded, 124351660 bytes, 3 scenes, 178.2 s, 0 errors and 1 toolchain warning (WebGPU/JS compiler messages in Editor.log). Earlier builds also succeeded.
+- Fresh isolated Chrome preview reached the Arrival scene from Continue. Magenta-looking flowers/structures remain visible in the guarded build. Signs render in their intended colors. Static scene audit found 1114 URP Lit slots, 28 GUI/Text, 1 URP Unlit and 1 terrain shader; this does not establish the runtime cause. The material guard is defensive and its visual effect is unproven.
+- Preview port 49435 closed after the check. Unity service remains on 7800.
+
+Limits
+The land and boss passes use staged/debug steering. The later repeat of the boss probe was cancelled during editor reload; the earlier passing result applies to the preceding gameplay changes. First-clear split recording and the final enemy poses compile and build but have not been verified in natural play. No continuous first-clear duration, subjective control feel, audio listening or reference-hardware 60 FPS measurement was obtained. No campaign-length credit was added.

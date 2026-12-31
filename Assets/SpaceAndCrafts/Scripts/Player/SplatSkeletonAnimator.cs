@@ -176,6 +176,7 @@ namespace SpaceAndCrafts.Player
         private Quaternion _rightRunPlantRootLocalRotation;
         private float _poseBlend;
         private Vector2 _runAccelerationLeanDegrees;
+        private Vector2 _terrainLeanDegrees;
         private Vector3 _runAccelerationLocalForDiagnostics;
         private Vector3 _previousPlanarVelocity;
         private bool _hasPreviousPlanarVelocity;
@@ -637,6 +638,20 @@ namespace SpaceAndCrafts.Player
             var responseRate = attacking ? 24f : 4f;
             var blend = 1f - Mathf.Exp(-responseRate * dt);
             _runAccelerationLeanDegrees = Vector2.Lerp(_runAccelerationLeanDegrees, target, blend);
+
+            // Follow the supported surface with the upper body only. Keep the
+            // planted feet and motor upright, and fade out in the air.
+            var terrainTarget = Vector2.zero;
+            if (motor != null && motor.IsGrounded
+                && (_action == Action.Run || _action == Action.Idle))
+            {
+                var normal = transform.InverseTransformDirection(motor.GroundNormal);
+                terrainTarget = new Vector2(
+                    Mathf.Clamp(-Mathf.Atan2(normal.z, normal.y) * Mathf.Rad2Deg * 0.35f, -7f, 7f),
+                    Mathf.Clamp(Mathf.Atan2(normal.x, normal.y) * Mathf.Rad2Deg * 0.35f, -7f, 7f));
+            }
+            _terrainLeanDegrees = Vector2.Lerp(_terrainLeanDegrees, terrainTarget,
+                1f - Mathf.Exp(-10f * dt));
         }
 
         private void LateUpdate()
@@ -1011,9 +1026,9 @@ namespace SpaceAndCrafts.Player
             // planted.
             SoftRot(_hips, _hipsRest);
             SoftRot(_spine, _spineRest * Quaternion.Euler(
-                breath * 6f + _runAccelerationLeanDegrees.y * 0.55f,
+                breath * 6f + _runAccelerationLeanDegrees.y * 0.55f + _terrainLeanDegrees.x,
                 -lookYaw * 0.2f,
-                shoulderSway * 6f - weightShift * 2f + greeting * 2.5f + _runAccelerationLeanDegrees.x * 0.55f));
+                shoulderSway * 6f - weightShift * 2f + greeting * 2.5f + _runAccelerationLeanDegrees.x * 0.55f + _terrainLeanDegrees.y));
             SoftRot(_chest, _chestRest * Quaternion.Euler(
                 chestBreath * 7f + _runAccelerationLeanDegrees.y * 0.2f,
                 -lookYaw * 0.1f,
@@ -1234,7 +1249,7 @@ namespace SpaceAndCrafts.Player
                 stride * 1.8f, -bodySway + _runAccelerationLeanDegrees.x * 0.35f));
             SoftRot(_spine, _spineRest * Quaternion.Euler(2f * speed + _runAccelerationLeanDegrees.y,
                 -stride * 1.2f, bodySway * 0.55f + _runAccelerationLeanDegrees.x)
-                * Quaternion.Euler(10f * runLandingBeat, 0f, 0f));
+                * Quaternion.Euler(10f * runLandingBeat + _terrainLeanDegrees.x, 0f, _terrainLeanDegrees.y));
             SoftRot(_chest, _chestRest * Quaternion.Euler(_runAccelerationLeanDegrees.y * 0.35f,
                 swing * 0.18f, -bodySway * 0.42f + _runAccelerationLeanDegrees.x * 0.5f)
                 * Quaternion.Euler(6f * runLandingBeat, 0f, 0f));
@@ -1811,7 +1826,13 @@ namespace SpaceAndCrafts.Player
             // A fast swing reaches its landing target in fewer frames. Increase
             // only leg-position response with travel speed so the planted anchor
             // is captured closer to the target; preserve softer torso easing.
-            var blend = Mathf.Lerp(_poseBlend, 0.8f, speedBlend);
+            // Convert the fast 60 Hz response to a time based exponential.
+            // A fixed 0.8 blend per frame made recovery and touchdown change
+            // substantially with frame rate, especially in the WebGL player.
+            var normalRate = Mathf.Max(0f, poseBlendSpeed);
+            var fastRate = -Mathf.Log(1f - 0.8f) * 60f;
+            var rate = Mathf.Lerp(normalRate, fastRate, Mathf.Clamp01(speedBlend));
+            var blend = 1f - Mathf.Exp(-rate * Time.deltaTime);
             t.localPosition = Vector3.Lerp(t.localPosition, target, blend);
         }
 

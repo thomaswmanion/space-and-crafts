@@ -1,0 +1,7 @@
+Iteration 2960 | 2026-12-29 | Field sites
+Implemented: Water Wheel Lab, directional water turns, numbered pointer and saved dial state; reusable Spring Span sockets at regional sites, blueprint unlock and persistent deployment; atlas quest entries and scrolling.
+Unity compile: 0 errors, 4 existing obsolete-API warnings.
+Isolated Play Mode: normal water inputs and camera aiming calibrated the wheel (4 accepted hits, stage 3, claim and saved angle checked). A staged socket approach rejected locked interaction; after blueprint unlock, interaction deployed a raycast-supported deck and its claim survived disk reload.
+First wheel run exposed a save encoding bug. Fixed with separate monotonic stage and mutable dial angle. The socket probe also needed Continue mode for its restore check; rerun passed.
+WebGL build build_020e2b4cf9cf succeeded, 124601036 bytes, 0 errors/warnings. Chrome reached Level 1/10 and Arrival. Preview closed.
+Limits: wheel and socket approaches staged; full human discovery, all socket routes, deck crossing, scene reconstruction on Continue and playtime remain unverified. Browser smoke did not visit the new sites.

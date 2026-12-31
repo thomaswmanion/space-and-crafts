@@ -1,6 +1,487 @@
-# Rattle ground slam — 2026-12-28
+# Current vision and acceptance
 
-- Implemented a ground-footprint hit check, corrected danger ring scaling, and added an expanding ripple. Verify grounded hits, airborne dodges and live encounter behavior before acceptance. No score change.
+**Iteration 3106:** Added the optional Starloom Summit Wind Survey. Real lift launches or grounded span crossings power three vanes, with saved results and journal tracking. Overall **551/12 = 45.92 (46 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3106-SummitWindSurvey.md).
+
+- [ ] Verify a natural player-led summit survey route and review instrument readability in play.
+- [ ] Continue the next unblocked Rainbow slice acceptance gate.
+
+**Iteration 3104:** Courier deck-edge traversal and save reconstruction improved. Isolated gamepad checks passed; player-led WebGL delivery and Continue restored stage 3. Overall **549/12 = 45.75 (46 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3104-CourierPersistence.md).
+
+- [ ] Review physical controller feel and additional placement orientations on reference hardware.
+- [ ] Continue the next unblocked Rainbow slice acceptance gate. Regional landform visual review remains open.
+
+
+**Iteration 3098:** Socket framing and water diagnostics improved. Fresh WebGL keyboard/mouse play completed the courier repair, craft placement, escort and delivery. Overall **548/12 = 45.67 (46 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3098-CourierDelivery.md).
+
+- [ ] Verify courier delivery after save/reload and controller aiming.
+- [ ] Review regional landforms and camera feel on reference hardware. Continue the next unblocked Rainbow slice acceptance gate.
+
+
+**Iteration 3096:** Regional paper-mineral shelves and courier steering added. Isolated production Update follow and checkpoint checks passed; WebGL built cleanly. Browser water targeting stopped before escort. Overall **546/12 = 45.50 (46 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3096-EscortAndLand.md).
+
+- [ ] Expose water ray hits and camera guide state in opt-in telemetry; resolve the focused interaction before repeating the full courier route and reload.
+- [ ] Review regional landform appearance and performance in WebGL and on reference hardware.
+
+
+**Iteration 3094:** Regional paper flocks and courier framing, repair interaction and checkpoint recovery added. Staged checks passed; browser fitting passed but escort blocked at the start. Overall **546/12 = 45.50 (46 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3094-FieldLife.md).
+
+- [ ] Resolve the Paperwind escort obstruction with collider/ground rejection evidence, then verify natural delivery and reload. Browser reported 185.6 seconds blocked with a leader present.
+- [ ] Review flock appearance and motion in WebGL and on reference hardware.
+
+**Iteration 3086:** Physical courier repair, material guidance and animation added. Staged alternatives and delivery passed; the browser reached the nominal regional approach. Overall **546/12 = 45.50 (46 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3086-CourierRepair.md).
+
+- [ ] Verify the complete courier encounter through natural gathering, aiming, placement, escort and reload. Review approach combat and visuals in motion.
+
+**Iteration 3084:** Lost Courier encounter, visuals and tracking added. Staged completion and browser story/journal passed; the physical walk timed out before the courier. Overall **546/12 = 45.50 (46 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3084-LostCourier.md).
+
+- [ ] Verify natural courier discovery, aiming, craft fitting, escort and save/reload with both craft alternatives. Review the courier in motion.
+
+**Iterations 3080–3082:** Bridge traversal and Rattle relay access checked. Browser rescue and hub unlock passed. Overall **546/12 = 45.50 (46 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3082-ReachableRelay.md).
+
+- [ ] Complete Rainbow player-led acceptance and visual review of the extended relay. The staged hub probe cannot verify outbound/return travel until a destination is playable.
+
+**Iteration 3078:** Open-land craft physics, creek return guidance and guard warnings updated. Staged field-pair checks passed; browser story stalled at two boss hits. Overall **546/12 = 45.50 (46 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3078-OpenLandCrafts.md).
+
+- [ ] Investigate the bridge approach and relay targeting with new movement evidence. Review guard rails and rescue framing in player-led play.
+
+**Iteration 3076:** Journal tracking and rescue presentation updated. Browser rescue and journal tracking passed. Overall **546/12 = 45.50 (46 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3076-JournalRescue.md).
+
+- [ ] Review rescue framing, combat caption readability, Spectrum audio mix and journal tracking with a player and physical controller.
+
+**Iteration 3074:** Player and field readability updated. Staged Spectrum and browser motion passed. Overall **546/12 = 45.50 (46 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3074-PlayerReadability.md).
+
+- [ ] Review controller camera feel, continuous Splat motion, pencil impact markers and Spectrum symbols in player-led play.
+
+**Iteration 3072:** Spectrum Terrace, summit waystones and lit-prism relocation added. Staged completion, WebGL and browser atlas smoke passed. Overall **546/12 = 45.50 (46 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3072-SpectrumTerrace.md).
+
+- [ ] Review Spectrum Terrace discovery, physical placement and summit waystones in player-led traversal.
+
+Follow the [world and crafting vision](docs/WORLD_AND_CRAFTING_VISION.md). Rainbow remains the permanent hub. The 95/100 quality and 8–12 hour story targets require playable acceptance.
+
+**Iteration 3070:** Craft management and regional arrival guidance added. Sampled connected land estimated 962,725 m². Browser move and Continue passed. Overall **544/12 = 45.33 (45 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3070-ConnectedLand.md).
+
+- [ ] Verify continuous traversal, activity density, craft removal/pagination and natural region arrival.
+
+**Iteration 3068:** Portable-craft relocation and Starloom feedback added. Browser move and Continue passed. Overall **544/12 = 45.33 (45 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3068-OpenWorldCrafts.md).
+
+- [ ] Review Starloom discovery and craft relocation in natural play.
+
+**Iteration 3066:** Rattle warnings and presentation updated. Browser rescue and hub unlock passed. [Evidence](docs/evidence/Iteration3066-RattleReadability.md).
+
+- [ ] Review warning audio, sign rendering and camera feel. Complete Rainbow acceptance before making destination systems playable and verifying outbound and return travel.
+
+**Iteration 3064:** Atlas zoom and Splat motion capture passed. Mirrored sign text remains visible in the motion sample. Overall **543/12 = 45.25 (45 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3064-AtlasZoom.md).
+
+- [ ] Verify depth-tested sign labels and the relocated waypoint text on the next integrated build.
+
+**Iteration 3060:** Splat’s personality release and renderer handling updated. Isolated continuity, WebGL and browser atlas smoke passed. Overall **542/12 = 45.17 (45 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3060-SplatContinuity.md).
+
+- [ ] Review Splat’s silhouette, run, jump, land and hit transitions in player-led motion. The bounds probe does not establish pixel-level flicker.
+
+**Iteration 3058:** Hub experiment guide and atlas tracking added. Staged targets and landing passed. Overall **541/12 = 45.08 (45 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3058-HubJetAtlas.md).
+
+- [ ] Review sign readability and atlas navigation in player-led play.
+
+**Iteration 3056:** Optional hub Pressure Jet landing experiment added. Staged landing and physical browser crafting/Continue passed. Overall **540/12 = 45.00**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3056-HubJet.md).
+
+- [ ] Review natural discovery and landing feel in player-led play. Browser verification did not spray the Jet.
+
+**Iterations 3052–3054:** Connected the hub to starter materials and added discovery and Jet guidance. Ground sampling and WebGL passed. Physical gathering reached both materials. The runner selected Spring Span before the comparison input was corrected. Overall **539/12 = 44.92 (45 rounded)**, **Game Length 10/100**. [3052](docs/evidence/Iteration3052-HubConnection.md) · [3054](docs/evidence/Iteration3054-FieldDiscovery.md).
+
+- [ ] Retest the corrected Jet selection, placement and full Continue on the next integrated build. Review cue readability in player-led play.
+
+**Iteration 3050:** Field assembly origin persists. Isolated save checks and WebGL passed. Physical browser gathering timed out. Overall **538/12 = 44.83 (45 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3050-FieldPersistence.md).
+
+- [ ] Capture route progress and change navigation before retrying field placement and full Continue.
+
+**Iteration 3048:** Field material assembly and portable table access delivered. Staged assembly and browser keyboard access passed. Overall **538/12 = 44.83 (45 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3048-FieldCrafting.md).
+
+- [ ] Verify collecting field materials, assembling and placing a portable invention through physical input, then restoring it through Continue.
+
+**Iteration 3046:** Two-sided signs, rescued King acknowledgement and Splat rig caching delivered. Isolated checks and WebGL passed. Overall **537/12 = 44.75 (45 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3046-Presentation.md).
+
+- [ ] Review sign readability and King acknowledgement in play. Change the boss-route test method before retrying the stalled automation.
+
+**Iteration 3044:** Relay direction guidance and camera diagnostics delivered. A browser keyboard route completed the rescue and unlocked the hub in 266 seconds. Overall **537/12 = 44.75 (45 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3044-StoryRoute.md).
+
+- [ ] Review natural Rattle combat, foreground visibility and rescue presentation. Verify full Continue and first-playthrough duration separately.
+
+**Iteration 3042:** Rattle relay guidance, craft comparison and boss occlusion handling added. Staged checks and WebGL build passed. Overall **537/12 = 44.75 (45 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3042-StoryRoute.md).
+
+- [ ] Review foreground obstruction and Rattle combat in natural play. Confirm rescue and hub return with corrected browser telemetry.
+
+**Iteration 3040:** Browser keyboard input gathered all three parts and built Boing-O-Matic. Spitter recovery, terrain brushwork and rescue guidance updated. Overall **537/12 = 44.75 (45 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3040-PlayerRoute.txt).
+
+- [x] Extend keyboard browser verification through the Castle rescue and hub unlock. Regional terrain review remains open.
+
+**Iteration 3038:** The Homecoming Beacon rewards three regional discoveries. Doom Orb pulses respect cover, jet placement shows a launch arc, and manual camera control persists briefly after release. Staged checks and WebGL passed. Overall **537/12 = 44.75 (45 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3038-HomecomingCombat.txt).
+
+- [ ] Review beacon discovery, natural cover and camera feel in player-led play. Verify the beacon after full Continue.
+
+**Iteration 3036:** Impact-weighted landings, terrain-aware magnetic pucks and named telescope surveys delivered. Integrated checks and WebGL passed. Overall **537/12 = 44.75 (45 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3036-FeelTerrain.txt).
+
+- [ ] Review natural landing feel, Splat surface finish and telescope readability in player-led play.
+
+**Iteration 3034:** Pulley replay, guard aim locking, jet water motion and reduced trail paint delivered. Staged checks passed and WebGL built cleanly. Overall **537/12 = 44.75 (45 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3034-FieldExperiment.txt).
+
+- [ ] Review player-led pulley experimentation, guard dodges, jet visuals and trail discoverability.
+
+**Iteration 3032:** Splat bounds, cover-aware Spitter shots, spatial craft audio and post-rescue hub guidance passed staged checks. WebGL built cleanly and booted. Overall **537/12 = 44.75 (45 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3032-RescueCraft.txt).
+
+- [ ] Review Splat at screen edges, natural Spitter combat, hub return guidance and the audio mix during play.
+
+**Iteration 3030:** District telescopes mark regions on the atlas, Pulley Yard guidance works in both directions, portable placement distance is adjustable, and water taps buffer through cooldown. Isolated checks passed and WebGL built cleanly. Overall **537/12 = 44.75 (45 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3030-OpenLandControls.txt).
+
+- [ ] Review telescope sightlines, natural trail navigation and controller placement in play.
+
+
+**Iteration 3028:** Splat now leans into grounded acceleration and braking. Portable tools retain their heading and rotate with Z/X or D-pad. Grounded waymarks connect Paperwind to Pulley Yard. Staged motion and portable checks passed. WebGL built cleanly and moved Splat in Chrome. Overall **537/12 = 44.75 (45 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3028-CraftMotion.txt).
+
+- [ ] Review natural motion and controller placement, and walk the Pulley Yard trail in the build.
+
+
+**Iteration 3026:** Added the optional Pulley Yard, animated district wind markers and smoother Magnet Reel attraction. The isolated pulley and staged Magnet Garden checks passed. WebGL built cleanly and reached the atlas and journal. Overall **537/12 = 44.75 (45 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3026-FieldSystems.txt).
+
+- [ ] Review Pulley Yard aiming, full Continue, and wind markers during natural district traversal.
+
+
+**Iteration 3024:** Camera stick response, guard tell visibility, rescue bearing, atlas entry and regional journal guidance updated. Isolated Guard acceptance passed and the WebGL atlas and regional journal opened. Natural feel and live tracking remain unreviewed. Overall **537/12 = 44.75 (45 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3024-RouteReadability.txt).
+
+- [ ] Review natural camera feel, journal tracking and rescue bearing in player-led play.
+
+
+**Iteration 3022:** The atlas now includes the permanent hub, migrates older survey cells, and shows coverage below 1%. Five outer districts have shallow ridges and swales. Splat's imported body and cap use the intended matte finish. Turbine pads follow local slopes. Water input, a staged crafted landing, map migration and connected clearance passed. WebGL built cleanly and showed the hub atlas. Overall **537/12 = 44.75 (45 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3022-OpenLand.txt).
+
+- [ ] Review Splat's finish in motion, district terrain, atlas usability and turbine launches from actual portable devices in natural play.
+- [ ] Verify full Continue and measure first-time exploration duration.
+
+
+**Iteration 3020:** Rainbow's atlas now shades unsurveyed terrain and saves explored cells. Six regions have paired approach markers. The optional Turbine Survey accepts water or crafted landings in any order and saves partial progress. Splat retains the last deliberate turn direction through airborne reversals. Isolated map and staged turbine checks passed. WebGL built cleanly and opened the atlas. Overall **537/12 = 44.75 (45 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3020-Exploration.txt).
+
+- [ ] Review atlas shading, regional markers, airborne reversals and turbine water/launch input in natural play. Show fractional survey coverage below 1% so the starting area does not read as 0%.
+- [ ] Verify survey progress through a full Continue and measure exploration time.
+
+
+**Iteration 3018:** Field combinations now offer a choice of matching inventions, with practical previews and placement status. Portable launches show direction before placement. Water taps buffer briefly, ground guards check ledges, and the rescue shows the relay releasing the gate. The isolated land combat test passed with staged input. WebGL built cleanly and reached Arrival. Overall **537/12 = 44.75 (45 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3018-CraftLand.txt).
+
+- [ ] Review the multi-recipe table, launch arrows, water taps and rescue release in natural play. Verify the selected recipe and placement in the built game.
+- [ ] Continue the open-world STEM goal through reusable inventions and optional land challenges. Keep Rainbow as the permanent hub and measure actual playtime.
+
+
+**Iteration 3016:** Refined Splat's locomotion blend, camera obstruction recovery, the hub-facing terrain shoulder and the celestial sky. Stars and shaded planets render behind opaque land. The staged traversal and camera check passed. WebGL reached Arrival and showed the sky and softened horizon. Overall **537/12 = 44.75 (45 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3016-HorizonMotion.txt).
+
+- [ ] Review Splat's motion and camera feel by hand. Review the hub horizon and regional terrain during natural play.
+
+**Iteration 3014:** Added a free-order Field Supply Expedition across three regional depots. Gather Ribbon Fiber and Prism Resin, assemble a kit at the hub, deliver it and report back. A carried parcel shows remaining seals. The atlas targets missing materials, remaining depots or the hub. Staged interaction and saved-claim checks passed. Overall **537/12 = 44.75 (45 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3014-FieldSupply.txt).
+
+- [ ] Walk the expedition naturally and review depot discovery, parcel fit and atlas guidance in the build.
+
+**Iteration 3012:** Added the optional Pressure Routing Lab in the hub. Select three valves and spray the inlet to route water through the requested sequence. Wrong routes vent and completed progress saves. The isolated live-input check passed. Overall **537/12 = 44.75 (45 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3012-PressureLab.txt).
+
+- [ ] Review lab discovery, valve readability and water feedback in natural play.
+
+**Iteration 3010:** Added a Ribbon Landing sculpture, central junction signs and an atlas destination at the sculpture. Guided live movement reached it on supported ground. Overall **537/12 = 44.75 (45 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3010-HubLandmarks.txt).
+
+- [ ] Review sign orientation and sculpture readability during natural play. The landmark walk used guided steering.
+
+**Iteration 3008:** Refined Splat's grounded turn animation, camera lookahead and Scrap Mite strike boundaries. Isolated motion and land combat passed after correcting a stale-lock probe setup. Overall **537/12 = 44.75 (45 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3008-Readability.txt).
+
+- [ ] Review the active rig, camera and strike cue during natural play in the built game.
+
+**Iteration 3006:** Grounded west-route marks now lead from the hub to Castle. Signal posts show raised craft symbols and readiness flags. The objective coach points to the relevant bench or repaired-craft signal. Both independent craft choices passed isolated gather, craft and repair tests. Overall **537/12 = 44.75 (45 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3006-CastleChoices.txt).
+
+- [ ] Review the complete route, post symbols and choice guidance in natural play. WebGL smoke reached Arrival only.
+
+**Iteration 3004:** Added a grounded west Castle approach with painted turns and courtyard banners. The objective coach now follows either Castle signal and allows the powered route without Boing-O-Matic. Isolated live-motor steering crossed the gate on the corrected route. Overall **537/12 = 44.75 (45 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3004-CastleLand.txt).
+
+- [ ] Review Castle trail, signal choices and gate entry with natural player input. The east approach remains unverified.
+
+**Iteration 3002:** Rescue action lock, stable road origins and safe hub-return placement integrated. Isolated editor-loaded return and saved rewards passed. The full travel probe reached the catalog gate with no playable destination enabled. Overall **537/12 = 44.75 (45 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3002-HubReturn.txt).
+
+- [ ] Accept the Rainbow slice before enabling later kingdoms. Full release travel remains unavailable while all nine destination entries are unready and absent from the build.
+- [ ] Review rescue framing, hub return and road readability with natural player input.
+
+**Iteration 3000:** Iron Pebbles and portable Magnet Reels unlock the optional Magnet Garden. Staged table assembly, three placements, docking and saved completion passed. Overall **535/12 = 44.58 (45 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3000-MagnetGarden.txt).
+
+- [ ] Review natural Magnet Garden discovery, socket readability and the water-only solution in the build.
+
+**Iteration 2998:** Active Splat travel lean and material handling improved. Regional terrain pigments and brush variation added. Isolated motion passed and WebGL reached Arrival. Overall **533/12 = 44.42 (44 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration2998-SplatTerrain.txt).
+
+- [ ] Review active Splat silhouette in motion and regional ground in the built game. Imported rig is active in Arrival; procedural fallback changes remain unreviewed.
+
+Follow [World and crafting vision](docs/WORLD_AND_CRAFTING_VISION.md). Rainbow Kingdom is the first level and permanent hub. Its rescue opens nine rainbow roads to the remaining kingdoms. Build connected, land-first spaces with optional quests, reusable inventions and meaningful STEM experiments.
+
+- [ ] Accept the Rainbow slice for responsive controls, readable art and enemies, open navigation, crafting choices, rescue and hub return.
+- [ ] Measure connected walkable area against the roughly 100-soccer-field target and review activity density through natural play.
+- [ ] Measure first-time story and optional play separately. Campaign targets remain 8–12 hours and 12–18 hours respectively across ten kingdoms.
+- [ ] Expand material combinations and reusable solutions as new kingdoms become playable. Track actual supported recipes and outcomes.
+- [ ] Reach the eventual 95/100 quality target across the full scorecard using demonstrated play and presentation evidence.
+
+**Iteration 2992:** Balance Garden adds a water-weighted lever, Pressure Jet landing, trail and atlas guidance. Staged reversal, landing and saved completion passed. [Evidence](docs/evidence/Iteration2992-BalanceGarden.txt).
+
+- [ ] Review natural Balance Garden discovery, lever readability and landing in the build.
+
+**Iteration 2990:** Pressure Jet combines Resin and Coil, launches Splat with water, and can be placed in the field. Isolated landing, placement, save and removal passed. Connected clearance grid estimated 941,500 m². [Evidence](docs/evidence/Iteration2990-PressureJet.txt).
+
+- [ ] Review natural Pressure Jet placement and landing. Walk representative obstacle-aware routes and measure activity density.
+
+**Iteration 2988:** Six regional rest stops set session checkpoints, and portable craft placement explains valid ground and obstacles. Isolated interaction, preview and synthetic projectile dodge checks passed. [Evidence](docs/evidence/Iteration2988-FieldExploration.txt).
+
+- [ ] Review rest-stop discovery and placement guidance in natural play. Measure obstacle-aware connected land and activity density.
+
+**Iteration 2986:** Graphite Ridge adds a mixed scissors and pencil patrol with directional strikes and a ballistic warning. Isolated combat passed. [Evidence](docs/evidence/Iteration2986-LandCombat.txt).
+
+- [ ] Review natural combat readability, dodge outcomes and patrol discovery in WebGL.
+
+**Iteration 2984:** Splat now lowers his arms at rest. The contact shadow uses its intended radius and softens during jumps. Isolated idle, shadow, motion and camera checks passed; WebGL shows the new pose. Overall **521/12 = 43.42 (43 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration2984-SplatGrounding.txt).
+- [ ] Review Splat’s full animation set and grounding on varied terrain with a player.
+
+**Iteration 2982:** Splat landing bracing now uses actual impact speed. Camera recovery eases through collision-checked poses. Isolated motion and forced obstruction checks passed; WebGL jump input reached play. Overall **519/12 = 43.25 (43 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration2982-SplatTraversal.txt).
+- [ ] Review Splat’s idle arm silhouette and animation continuity in natural play; verify camera feel around actual scenery.
+
+**Iteration 2980:** Creekside Field Survey adds three free-order measurements and a restored garden. A new waystone supports return travel. Isolated crossing, survey interactions, disk claim and safe return passed; WebGL reached Arrival. Overall **517/12 = 43.08 (43 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration2980-CreekSurvey.txt).
+- [ ] Review natural survey discovery, station readability and full-scene Continue.
+
+**Iteration 2978:** Creekside now connects to the regional network through grounded paint marks and atlas lookahead. The isolated motor followed atlas steering 132.4 m to the crossing; 41 ground samples passed. WebGL reached Arrival. Overall **516/12 = 43.00**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration2978-CreekTrail.txt).
+- [ ] Walk the creek trail naturally and review visual guidance and creek art in WebGL.
+
+**Iteration 2976:** Iteration 2976: Creekside Span Crossing lets players place a portable Spring Span between raised banks and walk across for a persistent discovery. Isolated placement, supported traversal and disk claim passed. WebGL built and reached Arrival. Natural discovery and full-scene Continue remain unreviewed. Overall **515/12 = 42.92 (43 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration2976-PortableCrossing.txt).
+- [ ] Review natural creek discovery and span placement; verify full-scene Continue.
+
+**Iteration 2974:** Portable craft placement is available from the pause menu and combination table. Safe-ground preview, live launch, saved restoration and removal passed in isolated play. WebGL reached Arrival. Overall **513/12 = 42.75 (43 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration2974-PortableCraft.txt).
+- [ ] Review portable placement, span clearance and controller UI in natural play; verify full scene Continue.
+
+**Iteration 2972:** Fiber + Coil makes an Elastic Sling; Resin + Petal makes a water-lit Prism Beacon. The table explains matching pairs. Isolated launch, water and saved claim checks passed; WebGL reached Arrival. Overall **511/12 = 42.58 (43 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration2972-FieldPairs.txt).
+- [ ] Review natural material discovery, table layout and both inventions in the build.
+
+**Iteration 2970:** Fixed procedural head rotation accumulation and softened automatic camera pitch during manual look. Isolated movement, jump, landing and head-step checks passed. WebGL built and reached Arrival. Overall **510/12 = 42.50 (43 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration2970-SplatMotion.txt).
+- [ ] Review Splat's rendered animation and manual camera feel with a player.
+
+**Iteration 2968:** A grounded optional trail connects the regional network to Breezewick. Atlas instructions now name the next action. 41 ground samples and atlas targeting passed; WebGL reached Arrival. Overall **509/12 = 42.42 (42 rounded)**, **Game Length 10/100**. Walking and visual readability remain unreviewed. [Evidence](docs/evidence/Iteration2968-BreezewickTrail.txt).
+- [ ] Walk the Breezewick trail and review its visibility and action labels in the build.
+
+**Iteration 2966:** Breezewick offers two lasting craft solutions. Both passed isolated interaction, physical-use and disk-choice checks. WebGL built and reached Arrival. Natural discovery and scene reconstruction remain unreviewed. Overall **508/12 = 42.33 (42 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration2966-Breezewick.txt).
+- [ ] Review Breezewick discovery, labels and both repairs in natural play; verify scene reconstruction on Continue.
+
+**Iteration 2964:** Patrol warnings, atlas guidance and Doom Orb water disarming are integrated. Staged combat and reward persistence passed; WebGL reached Arrival. [Evidence](docs/evidence/Iteration2964-CraftEncounters.txt).
+- [ ] Review natural patrol discovery, warning readability and combat feel in WebGL.
+- [ ] Measure first-time exploration and rescue duration.
+
+**Iteration 2962:** Distributed material deposits, nearest-source atlas tracking and sample tracking are integrated. Staged collection and save checks passed; WebGL reached Arrival. [Evidence](docs/evidence/Iteration2962-FieldDeposits.txt).
+- [ ] Review natural gathering, material recognition and Track sample with keyboard/controller.
+- [ ] Measure first-time exploration and rescue duration.
+
+**Iteration 2960:** Water Wheel Lab, reusable Spring Span sockets, atlas guidance and scrolling are integrated. Staged input and save checks passed; WebGL reached Arrival. [Evidence](docs/evidence/Iteration2960-FieldSites.txt).
+- [ ] Review natural discovery, all span approaches and Continue reconstruction in play.
+- [ ] Measure first-time exploration and rescue duration.
+
+**Iteration 2958:** Active-binding regional hints, scaled hint text, controller atlas selection and modal guards are implemented. Virtual input passed; WebGL reached Arrival. [Evidence](docs/evidence/Iteration2958-ControlPrompts.txt).
+- [ ] Review regional hint layout at large text scales and physical controller feel.
+- [ ] Measure first-time exploration and rescue duration with human players.
+
+**Iteration 2956:** All four regional quests now passed one continuous motor-driven run, including live water, phase, crafting and ground-pound inputs. The phase gate no longer depends on sampling its narrow center band. Nearby stations show action-specific hints. [Evidence](docs/evidence/Iteration2956-ContinuousQuests.txt).
+
+- [ ] Review nearby action hints and phase-gate feel with keyboard and controller.
+- [ ] Measure natural first-time exploration and rescue duration with human playtests.
+- [ ] Verify the remaining optional activities through continuous play.
+
+**Iteration 2954:** Trail-aware waypoints and junction signs guide travel through the land connector. Six optional waystones unlock return travel after physical activation. A continuous motor-driven route reached all four regional stations and completed Spool Meadow Loom. WebGL built cleanly and reached Arrival. [Evidence](docs/evidence/Iteration2954-TrailWaystones.txt).
+
+- [ ] Review trail guidance, station chevrons and waystone UI in WebGL and with a controller.
+- [ ] Measure first-time exploration and rescue duration with human playtests.
+- [ ] Walk and complete the remaining regional quests without staged approaches.
+
+**Iteration 2952:** Regional quests require real craft use, water, phase and pound. The atlas adds terrain, trails, action guidance and a screen waypoint. Focused and integrated staged input checks passed. WebGL built cleanly and reached Arrival; the atlas opened in Chrome. [Evidence](docs/evidence/Iteration2952-RegionalQuests.txt).
+
+- [ ] Traverse between the regional quests without staged placement and review guidance in the build.
+- [ ] Review map readability, controller navigation, and human first-clear and optional duration.
+- [ ] Measure obstacle-aware connected land and reference-hardware frame time.
+
+**Iteration 2950:** Windcloth landing and Spring Span crossing trials now use actual supported surfaces. STEM observations and trial rewards persist. The focused and integrated isolated checks passed with debug steering. WebGL built cleanly and reached Arrival. [Evidence](docs/evidence/Iteration2950-FieldInventionTrials.txt).
+
+- [ ] Review the trials through natural navigation and ordinary inputs, including controller feel.
+- [ ] Walk the regional quest routes with normal aiming, phase and pound inputs.
+- [ ] Review outer-land density, safe paths and first-time play duration in the build.
+
+**Iteration 2948:** Four material recipes, Starloom Springs, regional restoration visuals and partial quest saves are implemented. Isolated staged crafting and Orchard/Starloom reload and completion passed. WebGL built cleanly and reached Arrival. [Evidence](docs/evidence/Iteration2948-FieldDiscovery.txt).
+
+- [ ] Walk and aim through the regional quests in the actual build, including phase and pound routes.
+- [ ] Use the new inventions in the world and review their physical outcomes.
+- [ ] Verify natural exploration, obstacle-aware routes and human playtime.
+
+**Iteration 2946:** Added a material-pair table, atlas activity navigation, three optional patrols, paper groves and revised landmark and terrain art. The isolated batch passed staged combination, control restore, patrol spawn/reset and reload. WebGL built cleanly and reached Arrival. [Evidence](docs/evidence/Iteration2946-RainbowFieldCraft.txt).
+
+- [ ] Complete the four regional quests and patrols with normal player inputs, and use the resulting inventions in the world.
+- [ ] Expand material properties and useful combinations beyond the two initial recipes. Show clear physical outcomes and safe experiments.
+- [ ] Review the full world in WebGL, including map usability, density, obstacle-aware connected area and frame time.
+- [ ] Measure first-time exploration and story duration with human playtests.
+
+**Iteration 2944:** Expanded Rainbow terrain, landmarks, atlas, optional activities, field experiments and material recipes are integrated. The isolated batch passed the entrance walk and staged gather/craft/reload checks. Sampled connected ground is 892,500 m², approximately 125 fields. This estimate excludes detailed obstacles. [Evidence](docs/evidence/Iteration2944-RainbowOpenWorld.txt).
+
+Next acceptance work
+- [ ] Walk and review all six regions, map controls, safe boundaries and activity density in the actual build.
+- [ ] Complete regional quests and STEM experiments through normal inputs, including use of the resulting inventions.
+- [ ] Expand material combinations and teach their physical properties through visible results. Current recipes use reusable unique materials.
+- [ ] Measure first-time play and reference-hardware performance. Game length remains unmeasured.
+
+# Open-world vision and acceptance gates
+
+Prioritize meaningful free-roaming activities, material combinations and reusable field inventions. Track safe land routes, optional quests and connected activity density alongside story progress.
+
+See [World and crafting vision](docs/WORLD_AND_CRAFTING_VISION.md). Rainbow is an open hub with a story objective and freely chosen exploration and crafting.
+
+- [ ] Verify roughly 714,000 m² of connected, safe, walkable Rainbow land, with landmarks and meaningful activity density. Measure actual traversability and performance.
+- [ ] Provide navigation, discoverable side quests, persistent discoveries and a way to return to places.
+- [ ] Expand material gathering, combinable inventions and repeatable STEM experiments with clear cause and effect, safe retries and saved discoveries.
+- [ ] Verify the 10–20 minute rescue route independently from optional hub play, then measure first-time campaign and optional play times.
+
+**Iteration 2941 update:** Added a three-action Castle Mosaic with persistent reward, distinct ceramic artwork and journal tracking. The isolated land batch completed it and verified reload. WebGL built cleanly and reached Arrival; natural feel and duration remain unreviewed. Overall **462/12 = 38.50 (39 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration2941-CastleMosaic.txt).
+
+**Iteration 2940 update:** Rattle now waits for a physical crossing of the powered Castle gate. A continuous keyboard route crossed it and completed the rescue. WebGL built cleanly and reached Arrival; gate appearance and human duration remain unverified. Overall **461/12 = 38.42 (38 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration2940-CastleEntry.txt).
+
+**Iteration 2939 update:** Castle now requires a field craft and repaired signal before Rattle. The isolated land batch and continuous keyboard rescue passed. WebGL built cleanly and reached Arrival; gate appearance and human duration remain unverified. Overall **461/12 = 38.42 (38 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration2939-CastlePower.txt).
+
+**Iteration 2938 update:** Splat's pose stability, surface finish, camera framing and contact feedback changed. The isolated land route and visual/contact gates passed. WebGL built cleanly and reached Arrival. Natural feel and human duration remain unverified. Overall **460/12 = 38.33 (38 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration2938-SplatReadability.txt).
+
+**Iteration 2937 update:** Wind pennants, momentum steering, coordinated land attacks and Rattle phase patterns landed. The isolated land and staged Rattle-to-hub routes passed. WebGL built with 0 errors and warnings. Browser reached Arrival; natural feel and human duration remain unverified. Overall **460/12 = 38.33 (38 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration2937-WindCombat.txt).
+
+**Iteration 2936 update:** Castle banner presses and Guard stomp acceptance passed in isolated Editor runs. Water, camera framing and Guard counterplay changed. Release WebGL built with 0 errors and warnings. Browser reached Arrival; natural feel and duration remain unverified. Overall **460/12 = 38.33 (38 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration2936-BannerCounterplay.txt).
+
+# Iteration 2935 - Meadow Kite and celestial sky (2026-12-29)
+
+Added a three-step, two-craft Meadow Kite excursion and journal tracking. Splat's run and craft enemy attack poses gained follow-through. The sky now uses a 4,600-star mesh, a shader-driven twinkle and open planetary rings.
+
+The isolated land batch passed the kite, existing crafts, tracking and reload. Release WebGL built cleanly. Browser capture showed the planet and stars, with a URP FSR shader warning. [Evidence](docs/evidence/Iteration2935-KiteSpace.txt).
+
+Next, review live Splat and enemy motion and investigate the WebGL upscaling warning. Human first-clear duration and reference performance remain open. Game Length remains 10/100.
+
+# Iteration 2934 - Land crafts, tracking and response (2026-12-29)
+
+Added a pinwheel-powered Creek Wind Chart and journal discovery tracking with a live bearing. Improved Guard and Pencil recovery feedback and Splat's wall-slide response. The isolated debug-steered land batch passed chart interaction, tracking and reload alongside the existing craft routes. Release WebGL built cleanly; browser smoke reached the splash only.
+
+Next, review live combat interruptions, wall-slide feel and discovery tracking in the browser. Continue toward a human first-clear duration and reference-device performance measurement. [Evidence](docs/evidence/Iteration2934-LandCraft.txt). Game Length remains 10/100.
+
+# Iteration 2933 - Continuous rescue and restored hub (2026-12-29)
+
+The isolated virtual-keyboard route now reaches the rescue, unlocks the ship and restores the survey and nine hub roads after Continue reload. Added a dedicated trail repairs journal page, a resource-included Splat shimmer shader and water nozzle recoil. Release WebGL built with 0 errors and warnings. Browser smoke reached the splash only.
+
+Next, review Splat's ability appearance and journal in the actual browser, then collect a human first-clear time. The automated 31.9-second route does not count toward duration. [Evidence](docs/evidence/Iteration2933-RescueRoute.txt). Game Length remains 10/100.
+
+# Iteration 2932 - Creek survey and continuous route (2026-12-29)
+
+Added a persistent lookout survey, aligned the west trail with the footbridge, improved water-aim boss guidance and synchronized Rattle's ground warning to impact. An isolated virtual-keyboard run collected the parts, crafted Boing, surveyed the creek, earned GulchFar and reached Castle approach without a warp. Release WebGL built with 0 errors and warnings.
+
+Full continuous rescue, survey reload, rendered cues and human duration remain unverified. Extend the production-input route through Rattle and the rescue, then measure a natural first clear. [Evidence](docs/evidence/Iteration2932-CreekSurvey.txt). Game Length remains 10/100.
+
+# Iteration 2931 - Rescue facing and checkpoint guidance (2026-12-29)
+
+King and Splat now face each other during the rescue close-ups. Gulch explains missed approaches and points toward Castle after a valid checkpoint. The staged fight and mutual-facing assertions passed; the debug-steered Gulch route passed with one ungrounded far-edge sample. Release WebGL built with 0 errors and warnings.
+
+Rendered face orientation and natural play remain unreviewed. Continue toward a continuous ordinary-input clear and first-clear timing. [Evidence](docs/evidence/Iteration2931-RescueFacing.txt). Game Length remains 10/100.
+
+# Iteration 2930 - Castle approach and rescue (2026-12-29)
+
+Added Castle approach bearing guidance, smoother Splat idle blending, clearer Rattle phase cues, and a first-clear time and star-road direction after the rescue panorama. The isolated staged fight and hub persistence passed; Release WebGL succeeded with 0 errors and warnings. The King-facing-Splat check remained false. Natural play and the new toast still need visual review. [Evidence](docs/evidence/Iteration2930-CastleArrival.txt).
+
+Next gate: repair the King-facing pose during the rescue shot and verify its actual orientation. Continue toward a continuous ordinary-input clear with measured first-clear time. Game Length remains 10/100.
+
+# Iteration 2929 - Arrival controls, encounters and craft payoff (2026-12-29)
+
+Buffered landing jump taps now retain a short minimum hold. Mites check vertical separation and Floaters target ground for committed dives. Field craft completion gives actionable guidance, and the bridge signals when its last plank settles. The WebGL inspector supports an isolated Arrival route.
+
+The debug-steered Gulch route passed. Final Release WebGL built with 0 errors and warnings, reached Arrival, and reported a supported URP shader on the previously failing signal wheel. Natural control feel, live combat and cue timing remain open. [Evidence](docs/evidence/Iteration2929-Arrival.txt).
+
+Next gate is a continuous ordinary-input Rainbow clear with first-clear timing, including crafting, Castle rescue and hub return. Review movement and combat during the run. Game Length remains 10/100.
+
+# Iteration 2928 - Rainbow land and WebGL surfaces (2026-12-29)
+
+Implemented slope response, creek lookout, terrace-aware Doom Orb damage, trail paint and runtime URP primitive materials. Added opt-in renderer inspection. The isolated debug-steered land route passed before render-only changes; final Release WebGL built successfully. The original browser inspection identified an error shader on the signal wheel. Final Arrival appearance remains unverified because the browser stayed on the title scene. [Evidence](docs/evidence/Iteration2928-RainbowLand.txt).
+
+Next gate: enter Arrival in the final browser build and verify the signal wheel and visible surfaces, then complete a continuous ordinary-input Rainbow clear and record first-clear time. Natural feel, live combat and 60 FPS remain open. Game Length remains 10/100.
+
+# Iteration 2927 - Rainbow land, recovery and finale (2026-12-29)
+
+Implemented the west Gulch footbridge, grounded trail signs/paint, Splat pack response, checkpoint recovery HUD, Rattle patterns, craft enemy attack poses and local first-clear splits. Added a serialized URP runtime surface template and a scoped imported-material fallback.
+
+The isolated debug-steered land route and staged Rattle-to-hub sequence passed before the final presentation changes. The final guarded WebGL build succeeded and reached Arrival. Magenta-looking props remain visible. The source is unconfirmed. First-clear splits, natural feel, full duration and 60 FPS remain unverified. [Evidence](docs/evidence/Iteration2927-RainbowSlice.txt).
+
+Next gate: identify the visible magenta props in the actual WebGL player with renderer/material telemetry, then validate a targeted repair. Follow with a continuous ordinary-input Rainbow clear and measure first-clear time. Game Length remains 10/100.
+
+# Iteration 2926 - Field journal, meadow folds and combat response (2026-12-29)
+
+Added a responsive pause journal, a three-sign Meadow Fold Trail and persistent map reward. Grounded steering and camera lead were adjusted. Guards check terrain and visibility, spitter shots stop at cover, and six enemy warning sounds have distinct synthesized cues.
+
+The isolated debug-steered route passed both crafts, discoveries, ramp, signals, folds, circuit, journal paging and Continue restoration. The circuit initially bound the wrong pinwheel with the same invention ID; explicit Arrival references fixed it. Compile passed with 0 errors and warnings. Live combat, natural controls, sound listening, accessibility and WebGL remain unverified. [Evidence](docs/evidence/Iteration2926-FieldJournal.txt).
+
+Next gate is continuous ordinary-input Rainbow play, including the Castle rescue and hub return. Review combat, camera, journal readability and measured first-clear duration. Game Length remains 10/100.
+
+# Iteration 2925 - Rainbow trail circuit and local playtime (2026-12-29)
+
+The optional timed circuit now links the pinwheel, overlook and ribbon bridge, with a persistent reward. Local per-save active time appears in the pause screen and distinguishes first clears from revisits. Older saves retain unknown first-clear times. Floater dive visibility, Doom Orb support-height checks and ability HUD scaling also changed.
+
+Isolated debug-steered play passed the crafts, discoveries, ramp, signals, circuit and Continue restoration. Compile passed with 0 errors and warnings. The local clock wrote data to the isolated save. Live enemy combat, HUD appearance, clock edge cases, natural play and WebGL remain open. No human playtime measurement was added. [Evidence](docs/evidence/Iteration2925-RainbowCircuit.txt).
+
+Next acceptance gate remains a continuous ordinary-input Rainbow Kingdom playthrough. Measure first-clear duration and optional exploration separately, and verify pause, focus and save behavior. Game Length remains 10/100 until playable duration evidence supports a change.
+
+# Iteration 2924 - Rainbow field kit and land activity (2026-12-29)
+
+Added a persistent three-bloom water garden, Splat's translucent ability echo and field pack, movement presentation and footstep changes, safer camera recovery, and committed Scissors/Pencil attacks. Castle signal lines now use local rings.
+
+The debug-steered craft and signal route passed. Controlled Water Spray, Shimmer, Phase and Pencil charge/shot checks passed, including garden Continue restoration. Compile passed with 0 errors and warnings. Final pack straps and signal rings compile cleanly. Natural feel, final visual fit, live scissors combat, audio mix and WebGL remain open. No measured minutes added. [Evidence](docs/evidence/Iteration2924-RainbowFieldKit.txt).
+
+Next slice gate remains a continuous ordinary-input playthrough of Rainbow Kingdom, including land route, combat, rescue and hub return. Measure duration and review camera, Splat silhouette and audio before accepting the slice.
+
+# Iteration 2923 - Movement and Vesper signals (2026-12-29)
+
+Implemented grounded response, landing steering, smoothed camera lead and framing, and Splat travel/landing overlays. Added the optional three-post Vesper signal route linking both field crafts to Castle. Rerouted ground markings around the solid arch decking.
+
+Isolated Play Mode completed the crafts, discoveries and all signal repairs using debug steering and production interaction. The fresh-session reload assertion was inconclusive for Continue; a separate Continue-mode reload restored all three IDs. Compile passed with 0 errors and warnings. Natural feel, visual review and WebGL remain open. No measured minutes added. Scores remain 457/12 = 38.08, Game Length 10/100. [Evidence](docs/evidence/Iteration2923-MovementSignals.txt).
+
+# Iteration 2922 - Rainbow Castle finale and approach (2026-12-29)
+
+Rattle now alternates single and paired slams in phase two and pairs strikes in phase three with a longer warning pause. The Castle approach has painted land lanes, courtyard banners and a side-route discovery. The encounter HUD shows relay hits, action text and the opening timer. Rescue and ship reveal gain ribbon pulses and audio. The isolated Rattle-to-hub test passed three production hits, HUD states, rescue, persistence and Castle approach restoration on reload. Scores remain 457/12 = 38.08 (38 rounded), Game Length 10/100. No measured minutes added. [Evidence](docs/evidence/Iteration2922-CastleFinale.txt).
+
+# Iteration 2921 - Rainbow land exploration and field crafts (2026-12-29)
+
+The meadow now has a walkable Paperwind Overlook with a broad return ramp and persistent discovery. Two additional windwheels mark optional land routes. Field stations show their result, material sockets and ground arrows toward the contraption. Floaters show a committed dive lane and landing footprint. Splat leans into lateral travel and braces on landing. Isolated Play Mode completed both field crafts, collected the meadow discovery, walked the overlook ramp and claimed its reward. The dive cue was staged. Scores remain 457/12 = 38.08 (38 rounded), Game Length 10/100. No measured minutes added. [Evidence](docs/evidence/Iteration2921-RainbowLandBatch.txt).
+
+# Iteration 2920 - King rescue and rainbow roads (2026-12-28)
+
+The King now waves after standing, restraint release sparks fire once, and the nine roads light outward in sequence. Hub plaques show road and level numbers. The isolated Rattle-to-hub test passed three production relay hits, King wave, road wave, rescue shots, saved ship/world and reload. The final vertex-color shader change compiled and built cleanly; its WebGL appearance remains unverified. Scores remain 457/12 = 38.08 (38 rounded), Game Length 10/100. [Evidence](docs/evidence/Iteration2920-RescueRoads.txt).
+
+# Iteration 2919 - Landing guidance and Doom Orb warning (2026-12-28)
+
+Boing landings now briefly point toward the next objective. Doom Orbs show a fixed blast boundary and advancing terrain-projected fuse. The isolated route collected parts, crafted, launched and earned GulchFar with supported landing. A staged Orb check showed 576 indices and successful hiding. Release WebGL built cleanly and reached the menu. Natural cue timing, live Orb combat and device feel remain unverified. Scores remain 457/12 = 38.08 (38 rounded), including Game Length 10/100. No measured minutes added. [Evidence](docs/evidence/Iteration2919-LandingRoute.txt).
+
+# Iteration 2918 - Boing landing guidance (2026-12-28)
+
+- Boing now projects an estimated landing ellipse onto nearby walkable ground. Crafted flight gently widens the camera and fades back on landing.
+- Isolated Play Mode collected the parts, crafted Boing, launched and landed on support after 15.85 m of travel and 3.68 m of rise. Release WebGL built with 0 errors/warnings and reached the menu. [Evidence](docs/evidence/Iteration2918-BoingLanding.txt).
+- Open: natural device controls, landing-marker accuracy under air steering, and camera comfort. The ellipse assumes level-ground ballistic flight. Scores remain 457/12 = 38.08 (38 rounded), Game Length 10/100. No measured minutes added.
+
+# Iteration 2917 - Boing workshop assembly (2026-12-28)
+
+- Successful Boing assembly now produces a rising coil and colored paper tabs. The completion message tells players to use the glowing pad to launch.
+- An isolated Play Mode route collected all three parts, reached workshop focus, pressed the production interaction path, and verified the Boing unlock and flourish spawn. Release WebGL built with 0 errors/warnings and reached the menu. [Evidence](docs/evidence/Iteration2917-BoingAssembly.txt).
+- The route used debug steering and interaction input. Human controls, visual timing and WebGL assembly appearance remain unaccepted. Scores remain 457/12 = 38.08 (38 rounded), Game Length 10/100. No measured minutes added.
+
+# Iteration 2916 - Arrival craft-part trails (2026-12-28)
+
+- Added painted, outlined ground chevrons toward each of the three first craft parts. Each branch disappears when its part is collected. The HUD now gives a nearby collection cue and elevation hints.
+- Isolated Play Mode steered the production motor continuously through all three pickups without teleporting. All three trail branches hid after collection. Spawn-to-pickup sampling found continuous support and no capsule blockers.
+- Release WebGL built with 0 errors/warnings. The final browser smoke reached story card 2/4; final outline readability and natural device traversal remain unverified. [Evidence](docs/evidence/Iteration2916-ArrivalPartsTrails.txt).
+- Scores remain 457/12 = 38.08 (38 rounded), Game Length 10/100. No measured playable minutes added.
+
+# Iteration 2915 - Rattle terrain telegraph (2026-12-28)
+
+- Rattle now shows a persistent full-radius boundary and a smoothly expanding warning edge projected onto nearby walkable ground. The impact ripple follows ground height.
+- Staged Play Mode verified the inner edge moved from 0.34 m to 2.44 m without waiting for a physics refresh, with 576 indices and successful hide. Release WebGL built with 0 errors/warnings and reached the menu. [Evidence](docs/evidence/Iteration2915-RattleTerrainTelegraph.txt).
+- Natural combat readability on slopes and human dodge feel remain unaccepted. Scores remain 457/12 = 38.08 (38 rounded), Game Length 10/100. No playable minutes added.
+
+# Iteration 2914 - Rattle ground slam (2026-12-28)
+
+- Staged Play Mode confirmed one grounded knockback and zero airborne knockbacks inside the slam radius. The danger ring now matches world radius and an expanding ripple marks impact. Unity compiled cleanly; Release WebGL built with 0 errors/warnings and reached the menu. [Evidence](docs/evidence/Iteration2914-RattleGroundSlam-PlayMode.txt).
+- Live attack timing, ripple readability and human dodge feel remain open. Scores remain 457/12 = 38.08 (38 rounded), Game Length 10/100. No playable minutes added.
 
 # Iteration 2913 - Rainbow Ribbon Bridge (2026-12-28)
 
@@ -144,3 +625,40 @@
 - Evidence: [before](docs/evidence/Iteration2895-Arrival-Wind-Before.png) · [after](docs/evidence/Iteration2895-Arrival-Wind-After.png).
 - Unity Play Mode stopped; Editor is ready in Edit Mode. The long-running Unity service remains on port 7800; no task preview server was opened.
 - **Next player-visible gate:** close one ordinary-input, supported-ground Level 1 route segment in WebGL with measurable player displacement and an explicit landmark/pickup pass condition; stop after one controlled attempt if displacement telemetry is unavailable and select a reachable Editor acceptance gate.
+
+# Iteration 2939 - Castle craft power (2026-12-29)
+
+- [x] Connect either field-craft signal to the Castle gate and Rattle start. Land and continuous keyboard checks passed.
+- [ ] Review gate appearance in WebGL and verify the bridge-first alternative independently.
+- [ ] Measure a natural first-clear duration and review combat, camera and controls.
+
+[Evidence](docs/evidence/Iteration2939-CastlePower.txt). Game Length remains 10/100.
+
+# Iteration 2940 - Castle entry (2026-12-29)
+
+- [x] Require a powered doorway crossing before Rattle and guide the player through it. Continuous route passed.
+- [ ] Review the gate opening and guidance in WebGL during a natural playthrough.
+
+[Evidence](docs/evidence/Iteration2940-CastleEntry.txt). Game Length remains 10/100.
+
+# Iteration 2941 - Castle Mosaic (2026-12-29)
+
+- [x] Add optional courtyard restoration with water, field power and ground pound. Debug-steered land and reload checks passed.
+- [ ] Review the mosaic and journal in a natural WebGL playthrough.
+- [ ] Measure first-clear duration and optional exploration separately.
+
+[Evidence](docs/evidence/Iteration2941-CastleMosaic.txt). Game Length remains 10/100.
+
+# Iteration 2994 - Signal Meadow (2026-12-30)
+
+- [x] Add two crafted solutions to Signal Meadow with persistent outcomes, atlas guidance and a grounded trail. Both staged live-input branches passed.
+- [ ] Review natural discovery, trail traversal, physical controller feel and the restored signal in play.
+
+[Evidence](docs/evidence/Iteration2994-SignalMeadow.txt). Game Length remains 10/100.
+
+# Iteration 2996 - Placed Prism Beacons (2026-12-30)
+
+- [x] Place and light independent Prism Beacons at Signal Meadow and Prism Survey Dial. Both saved records and claims passed staged input checks; the jet alternative passed.
+- [ ] Review natural discovery and placement guidance, controller feel, and full-scene Continue restoration of lit beacons.
+
+[Evidence](docs/evidence/Iteration2996-PlacedPrism.txt). Game Length remains 10/100.

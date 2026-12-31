@@ -1,0 +1,8 @@
+Iteration 2970 | Local date 2026-12-29
+Gate: idle, move, jump and land with bounded visual and camera motion.
+Unity compile: 0 errors, 4 existing obsolete API warnings.
+Isolated Play Mode: moved, airborne and landed true. Idle visual step 0.000 m; max head step 1.12 degrees; camera arm 5.45–5.57 m.
+Initial probe selected an inactive visual and failed to find Head. Corrected harness to resolve active driver; retest passed.
+Limits: root/head samples and camera distance do not establish rendered quality, manual-look comfort, or human feel.
+WebGL build build_94f6fcc0acb2 succeeded, 124622246 bytes, 155446 ms, 0 warnings, 0 errors. Chrome reached Arrival and received W input. Screenshot: Iteration2970-Arrival-WebGL.png.
+Task-owned preview port 49435 closed. Unity service remains on 7800.

@@ -1,0 +1,108 @@
+{
+  "fieldTableOpened": true,
+  "fieldTableClosed": true,
+  "collected": [
+    "component_spring",
+    "material_rainbow_goo",
+    "component_metal_dish",
+    "component_power_crystal"
+  ],
+  "crafted": [
+    "boing_o_matic",
+    "craft_pinwheel_boost"
+  ],
+  "workshopReached": true,
+  "interacted": true,
+  "castlePowered": true,
+  "gatePassed": true,
+  "bossHits": 3,
+  "bossDefeated": true,
+  "rescueCompleted": true,
+  "hubUnlocked": true,
+  "rescue": true,
+  "stopReason": "rescue complete",
+  "elapsedSeconds": 221,
+  "trail": [
+    {
+      "event": "target",
+      "id": "component_spring",
+      "position": {
+        "x": 0,
+        "y": 0.2949999272823334,
+        "z": -1.079999566078186
+      },
+      "distance": 11.92898771757303
+    },
+    {
+      "event": "target",
+      "id": "component_metal_dish",
+      "position": {
+        "x": 0.9204566478729248,
+        "y": 0.2949999272823334,
+        "z": 9.661293029785156
+      },
+      "distance": 3.453580812535955
+    },
+    {
+      "event": "target",
+      "id": "component_power_crystal",
+      "position": {
+        "x": -1.3626890182495117,
+        "y": 0.4424242675304413,
+        "z": 11.455652236938477
+      },
+      "distance": 5.309829809508564
+    },
+    {
+      "event": "target",
+      "id": "workshop",
+      "position": {
+        "x": 1.2353739738464355,
+        "y": 0.4833652377128601,
+        "z": 15.010045051574707
+      },
+      "distance": 6.586834286952211
+    },
+    {
+      "event": "target",
+      "id": "pinwheel_station",
+      "position": {
+        "x": -1.3496187925338745,
+        "y": 0.29499995708465576,
+        "z": 23.42389678955078
+      },
+      "distance": 15.856458684987865
+    },
+    {
+      "event": "target",
+      "id": "arrival_signal_pinwheel",
+      "position": {
+        "x": 7.434632778167725,
+        "y": 0.6081253886222839,
+        "z": 10.101171493530273
+      },
+      "distance": 7.8561488541008
+    },
+    {
+      "event": "target",
+      "id": "Checkpoint_GulchFar",
+      "position": {
+        "x": 10.625239372253418,
+        "y": 1.7472476959228516,
+        "z": 15.904727935791016
+      },
+      "distance": 22.73137738320135
+    },
+    {
+      "event": "target",
+      "id": "castle_gate",
+      "position": {
+        "x": 0.03917604312300682,
+        "y": 1.643715739250183,
+        "z": 36.13939666748047
+      },
+      "distance": 10.86067017494206
+    }
+  ],
+  "errors": []
+}

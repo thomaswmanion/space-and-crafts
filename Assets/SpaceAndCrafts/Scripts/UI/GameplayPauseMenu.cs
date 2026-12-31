@@ -1,6 +1,7 @@
 using SpaceAndCrafts.Audio;
 using SpaceAndCrafts.Cameras;
 using SpaceAndCrafts.Core;
+using SpaceAndCrafts.Gameplay;
 using SpaceAndCrafts.Player;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -24,10 +25,13 @@ namespace SpaceAndCrafts.UI
         private GameObject _overlay;
         private GameObject _mainCard;
         private GameObject _settingsCard;
+        private ArrivalFieldJournal _journal;
+        private PortableCraftSelection _portable;
         private InputRebindPanel _controlsPanel;
         private Button _resumeBtn;
         private Button _settingsBtn;
         private Button _settingsDoneBtn;
+        private Text _playtimeLabel;
         private Text _masterVal;
         private Text _musicVal;
         private Text _sfxVal;
@@ -87,6 +91,12 @@ namespace SpaceAndCrafts.UI
                 {
                     existing.gameObject.AddComponent<CombatThreatHud>();
                 }
+                if (existing.GetComponent<RattleEncounterHud>() == null)
+                {
+                    existing.gameObject.AddComponent<RattleEncounterHud>();
+                }
+                if (existing.GetComponent<CheckpointRecoveryHud>() == null)
+                    existing.gameObject.AddComponent<CheckpointRecoveryHud>();
                 return;
             }
 
@@ -94,6 +104,8 @@ namespace SpaceAndCrafts.UI
             go.AddComponent<GameplayPauseMenu>();
             go.AddComponent<GameplayCaptionHud>();
             go.AddComponent<CombatThreatHud>();
+            go.AddComponent<RattleEncounterHud>();
+            go.AddComponent<CheckpointRecoveryHud>();
         }
 
         private void Awake()
@@ -132,10 +144,19 @@ namespace SpaceAndCrafts.UI
         {
             ApplyMainPauseLayout(false);
             ApplySettingsLayout(false);
+            if (_journal != null && _journal.IsOpen) _journal.Resize();
             if (InputRebindPanel.SuppressPauseToggle) return;
             if (IsPaused && WasBackButtonPressed())
             {
-                if (_controlsPanel != null && _controlsPanel.IsOpen)
+                if (_portable != null && _portable.IsOpen)
+                {
+                    ClosePortable();
+                }
+                else if (_journal != null && _journal.IsOpen)
+                {
+                    CloseJournal();
+                }
+                else if (_controlsPanel != null && _controlsPanel.IsOpen)
                 {
                     CloseControls();
                 }
@@ -156,6 +177,14 @@ namespace SpaceAndCrafts.UI
                 if (!IsPaused)
                 {
                     OpenPause();
+                }
+                else if (_portable != null && _portable.IsOpen)
+                {
+                    ClosePortable();
+                }
+                else if (_journal != null && _journal.IsOpen)
+                {
+                    CloseJournal();
                 }
                 else if (_controlsPanel != null && _controlsPanel.IsOpen)
                 {
@@ -189,9 +218,12 @@ namespace SpaceAndCrafts.UI
             AudioPreferences.SetPauseDucked(true);
             TempSfxPlayer.PlayUiClick();
 
+            if (_playtimeLabel != null) _playtimeLabel.text = LocalPlayClock.PauseSummary;
             _overlay.SetActive(true);
             if (_mainCard != null) _mainCard.SetActive(true);
             if (_settingsCard != null) _settingsCard.SetActive(false);
+            _journal?.Hide();
+            _portable?.Hide();
             if (_pauseChip != null) _pauseChip.SetActive(false);
             EventSystem.current?.SetSelectedGameObject(_resumeBtn != null ? _resumeBtn.gameObject : null);
         }
@@ -225,6 +257,7 @@ namespace SpaceAndCrafts.UI
             AudioPreferences.SetPauseDucked(false);
 
             if (_overlay != null) _overlay.SetActive(false);
+            _journal?.Hide();
             if (_pauseChip != null) _pauseChip.SetActive(!_cinematicHudSuppressed);
         }
 
@@ -235,6 +268,50 @@ namespace SpaceAndCrafts.UI
             if (_settingsCard != null) _settingsCard.SetActive(true);
             var initialTarget = FindSettingsButton("ControlsButton") ?? _settingsDoneBtn;
             EventSystem.current?.SetSelectedGameObject(initialTarget != null ? initialTarget.gameObject : null);
+        }
+
+        private void OpenPortable()
+        {
+            if (_portable == null) return;
+            _mainCard.SetActive(false);
+            _portable.Open();
+        }
+
+        private void ClosePortable()
+        {
+            _portable?.Hide();
+            _mainCard.SetActive(true);
+            var button = FindMainButton("PortableBtn");
+            EventSystem.current?.SetSelectedGameObject(button != null ? button.gameObject : null);
+        }
+
+        private void PlacePortable(string id)
+        {
+            ForceUnpause();
+            StartCoroutine(StartPortableNextFrame(id));
+        }
+
+        private System.Collections.IEnumerator StartPortableNextFrame(string id)
+        {
+            yield return null;
+            var kit = FindAnyObjectByType<RainbowPortableCraftKit>();
+            if (kit != null) kit.BeginPlacement(id);
+        }
+
+        private void OpenJournal()
+        {
+            if (_journal == null) return;
+            _mainCard.SetActive(false);
+            _journal.Open();
+        }
+
+        private void CloseJournal()
+        {
+            TempSfxPlayer.PlayUiBack();
+            _journal?.Hide();
+            _mainCard.SetActive(true);
+            var button = FindMainButton("JournalBtn");
+            EventSystem.current?.SetSelectedGameObject(button != null ? button.gameObject : null);
         }
 
         private void CloseSettings()
@@ -341,10 +418,10 @@ namespace SpaceAndCrafts.UI
             title.rectTransform.anchorMax = new Vector2(0.92f, 0.96f);
             RuntimeUiFactory.AddTextShadow(title, -2f, 0.7f);
 
-            var subtitle = RuntimeUiFactory.Label(
+            var subtitle = _playtimeLabel = RuntimeUiFactory.Label(
                 card,
                 "PauseSubtitle",
-                "RAINBOW KINGDOM  ·  SPLAT'S ADVENTURE",
+                LocalPlayClock.PauseSummary,
                 15,
                 FontStyle.Bold,
                 RuntimeUiFactory.SkyCyan,
@@ -356,6 +433,25 @@ namespace SpaceAndCrafts.UI
                 new Vector2(0.12f, 0.59f), new Vector2(0.88f, 0.71f), Vector2.zero, Vector2.zero,
                 RuntimeUiFactory.CoralCta, Color.white, 20);
             _resumeBtn.onClick.AddListener(Resume);
+
+            if (SceneManager.GetActiveScene().name == "RainbowWorld_Arrival")
+            {
+                var journalBtn = RuntimeUiFactory.MakeButton(card, "JournalBtn", "FIELD JOURNAL",
+                    new Vector2(0.12f, 0.50f), new Vector2(0.88f, 0.60f), Vector2.zero, Vector2.zero,
+                    RuntimeUiFactory.NavyElevated, RuntimeUiFactory.SkyCyan, 18);
+                journalBtn.onClick.AddListener(OpenJournal);
+                _journal = new ArrivalFieldJournal(_overlay.transform, CloseJournal, Resume);
+            }
+
+            if (SceneManager.GetActiveScene().name.Contains("Arrival"))
+            {
+                var portable = RuntimeUiFactory.MakeButton(card, "PortableBtn", "PLACE A CRAFT",
+                    new Vector2(.12f,.39f), new Vector2(.88f,.48f), Vector2.zero, Vector2.zero,
+                    RuntimeUiFactory.NavyElevated, RuntimeUiFactory.SkyCyan, 18);
+                portable.onClick.AddListener(OpenPortable);
+                _portable = gameObject.AddComponent<PortableCraftSelection>();
+                _portable.Initialize(_overlay.transform, ClosePortable, PlacePortable);
+            }
 
             _settingsBtn = RuntimeUiFactory.MakeButton(card, "SettingsBtn", "⚙  AUDIO & CAMERA SETTINGS",
                 new Vector2(0.12f, 0.45f), new Vector2(0.88f, 0.56f), Vector2.zero, Vector2.zero,
@@ -502,6 +598,27 @@ namespace SpaceAndCrafts.UI
 
             var buttonMinX = portrait ? 0.07f : 0.12f;
             var buttonMaxX = portrait ? 0.93f : 0.88f;
+            if (FindMainButton("PortableBtn") != null)
+            {
+                SetMainButtonAnchors(_resumeBtn, buttonMinX, buttonMaxX, .65f, .73f);
+                SetMainButtonAnchors(FindMainButton("JournalBtn"), buttonMinX, buttonMaxX, .55f, .63f);
+                SetMainButtonAnchors(FindMainButton("PortableBtn"), buttonMinX, buttonMaxX, .45f, .53f);
+                SetMainButtonAnchors(FindMainButton("SettingsBtn"), buttonMinX, buttonMaxX, .35f, .43f);
+                SetMainButtonAnchors(FindMainButton("RestartBtn"), buttonMinX, buttonMaxX, .25f, .33f);
+                SetMainButtonAnchors(FindMainButton("HubBtn"), buttonMinX, buttonMaxX, .15f, .23f);
+                SetMainButtonAnchors(FindMainButton("HomeBtn"), buttonMinX, buttonMaxX, .05f, .13f);
+                return;
+            }
+            if (FindMainButton("JournalBtn") != null)
+            {
+                SetMainButtonAnchors(_resumeBtn, buttonMinX, buttonMaxX, 0.63f, 0.72f);
+                SetMainButtonAnchors(FindMainButton("JournalBtn"), buttonMinX, buttonMaxX, 0.51f, 0.60f);
+                SetMainButtonAnchors(FindMainButton("SettingsBtn"), buttonMinX, buttonMaxX, 0.39f, 0.48f);
+                SetMainButtonAnchors(FindMainButton("RestartBtn"), buttonMinX, buttonMaxX, 0.27f, 0.36f);
+                SetMainButtonAnchors(FindMainButton("HubBtn"), buttonMinX, buttonMaxX, 0.15f, 0.24f);
+                SetMainButtonAnchors(FindMainButton("HomeBtn"), buttonMinX, buttonMaxX, 0.03f, 0.12f);
+                return;
+            }
             SetMainButtonAnchors(_resumeBtn, buttonMinX, buttonMaxX, 0.59f, 0.71f);
             SetMainButtonAnchors(FindMainButton("SettingsBtn"), buttonMinX, buttonMaxX, 0.45f, 0.56f);
             SetMainButtonAnchors(FindMainButton("RestartBtn"), buttonMinX, buttonMaxX, 0.31f, 0.42f);

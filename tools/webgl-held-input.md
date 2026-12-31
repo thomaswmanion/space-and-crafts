@@ -28,3 +28,5 @@ quit
 `hold` is bounded to 1–5000 ms and always sends a key-up after the interval. `down` allows combined controls; `up` or `release` clears them. `quit` releases held keys, closes only the Chrome process launched by this script, and stops its loopback server. Ctrl+C runs the same cleanup. Captures are written under `Temp/WebGLHeldInputHarness/captures`. Node 22 or newer is required for its built-in WebSocket client.
 
 The browser receives CDP `Input.dispatchKeyEvent` messages in an isolated profile. This exercises the browser's keyboard-input route rather than page-authored `KeyboardEvent` objects, but remains automated input. It can establish whether sustained keys move the game and reach checkpoints; it cannot establish human control feel or replace player-led acceptance. Do not select an occupied save slot.
+
+Use `console` to show the latest browser errors, warnings, network failures and Unity messages. The harness retains up to 100 diagnostic entries per session.

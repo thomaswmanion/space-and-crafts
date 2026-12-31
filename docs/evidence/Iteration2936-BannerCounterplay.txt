@@ -1,0 +1,17 @@
+Iteration 2936 - Castle banners and counterplay (2026-12-29)
+
+Implemented
+- Three sequential Boing-powered ground presses unfurl Castle side-lane banners. Sites use supported west approach ground and persist through save reload. Journal lists the project.
+- Water jets now taper in the intended direction and impact fans follow the hit normal.
+- Button-Bolt Guard water interruptions expose a 1.25-second counter window, with blue eye and stomp guidance. Shove contact is forward-only and recovery begins immediately.
+- Grounded camera framing lifts slightly to reveal more sky and yields to manual look, combat, jumping and guide framing.
+- Expanded isolated land batch to craft Boing and perform the three presses, with reload checks.
+
+Verification
+- C# compilation passed. Isolated debug-steered land batch passed both field crafts, kite, banner presses, star mesh, chart, discoveries, signals, circuit, folds, bridge, recovery, journal, tracking and reload.
+- Isolated Guard acceptance passed a real downward landing stomp, defeat and protected bounce.
+- Release WebGL build build_3e6caef4e217 succeeded in 174.7 seconds, 124425948 bytes, with 0 errors and warnings.
+- Browser emitted the URP FSR shader warning. URP constructs the optional FSR pass even at render scale 1 with automatic upscaling; this does not establish whether every rendered effect works.
+- Natural combat feel, water and camera appearance, human first-clear duration and reference-device performance remain unverified. Debug steering is not a human playthrough.
+
+Browser reached Arrival. Iteration2936-Arrival-WebGL.png shows the opening view with the opt-in render inspector. Banner presses and water effects were not reviewed in the browser. Preview closed; runInBackground restored to false.

@@ -28,6 +28,9 @@ namespace SpaceAndCrafts.Cameras
         private readonly List<Renderer> _rendererBuffer = new List<Renderer>(16);
         private CharacterController _followController;
         private bool _followControllerSearched;
+        private SpaceAndCrafts.AI.ScrapStormSentinel _occlusionBoss;
+        private CameraOcclusionFadeTarget _bossFadeTarget;
+        private float _nextOcclusionBossSearch;
         private int _hiddenRendererCount;
         private int _peakHitCount;
         private int _bufferSaturationCount;
@@ -48,12 +51,15 @@ namespace SpaceAndCrafts.Cameras
         private bool _lastAlternateOrbitUsed;
         private int _lastAlternateOrbitCandidateIndex = -1;
         private int _cachedAlternateOrbitCandidateIndex = -1;
+        private float _lastAlternateSelectionTime = float.NegativeInfinity;
         private string _lastAlternateOrbitRecoveryReason;
         private Collider _lastAlternateOrbitBlocker;
         private Vector3 _lastAlternateOrbitPosition;
         private float _lastAlternateOrbitArmDistance;
 
         public int HiddenOccluderCountForDiagnostics => _hiddenRendererCount;
+        public int CollisionMaskForDiagnostics => settings == null || settings.CollisionMask.value == 0
+            ? ~0 : settings.CollisionMask.value;
         public Collider LastFadeProxyColliderForDiagnostics => _lastFadeProxyCollider;
         public string LastFadeProxyColliderNameForDiagnostics =>
             _lastFadeProxyCollider != null ? _lastFadeProxyCollider.name : string.Empty;
@@ -194,6 +200,25 @@ namespace SpaceAndCrafts.Cameras
                         }
                     }
                 }
+            }
+
+            // Rattle's commissioned chassis can overhang its collision body.
+            // Fade the marked visual when that overhang hides Splat, too.
+            if (_occlusionBoss == null && Time.unscaledTime >= _nextOcclusionBossSearch)
+            {
+                _nextOcclusionBossSearch = Time.unscaledTime + 1f;
+                _occlusionBoss = FindAnyObjectByType<SpaceAndCrafts.AI.ScrapStormSentinel>();
+                _bossFadeTarget = _occlusionBoss != null
+                    ? _occlusionBoss.GetComponent<CameraOcclusionFadeTarget>() : null;
+            }
+            if (_occlusionBoss != null && _occlusionBoss.IsEncounterActive
+                && _bossFadeTarget != null && _hiddenRendererCount < _hiddenRenderers.Length)
+            {
+                var center = followTarget.position + Vector3.up * .85f;
+                if (_bossFadeTarget.IntersectsSight(cameraTransform.position, center)
+                    || _bossFadeTarget.IntersectsSight(cameraTransform.position, center + followTarget.right * .3f)
+                    || _bossFadeTarget.IntersectsSight(cameraTransform.position, center - followTarget.right * .3f))
+                    FadeTarget(_bossFadeTarget);
             }
         }
 
@@ -511,7 +536,11 @@ namespace SpaceAndCrafts.Cameras
             // Preserve the authored camera exactly while its normal arm and view are clear.
             if (armDistance >= minimumDistance && !lensBlocked && !viewBlocked)
             {
-                _cachedAlternateOrbitCandidateIndex = -1;
+                // Keep the last side briefly across gaps in foliage. The next
+                // obstruction revalidates the candidate against the current
+                // geometry, preventing rapid left/right changes at tree edges.
+                if (Time.time - _lastAlternateSelectionTime > 0.5f)
+                    _cachedAlternateOrbitCandidateIndex = -1;
                 return false;
             }
 
@@ -604,6 +633,7 @@ namespace SpaceAndCrafts.Cameras
             _lastAlternateOrbitPosition = candidate;
             _lastAlternateOrbitArmDistance = Vector3.Distance(cameraArmOrigin, candidate);
             _cachedAlternateOrbitCandidateIndex = candidateIndex;
+            _lastAlternateSelectionTime = Time.time;
             resolvedPosition = candidate;
             return true;
         }
@@ -643,6 +673,15 @@ namespace SpaceAndCrafts.Cameras
             }
 
             return radiusPass == 0 ? WideOrbitRecoveryLift : CompactOrbitRecoveryLift;
+        }
+
+        // Validate a blended recovery pose with the same lens and sightline checks
+        // used for discrete alternate orbits.
+        public bool IsRecoveryPoseSafe(Vector3 origin, Vector3 candidate, Vector3 focus)
+        {
+            if (settings == null) return false;
+            var mask = settings.CollisionMask.value == 0 ? ~0 : settings.CollisionMask.value;
+            return IsAlternateCandidateSafe(origin, candidate, focus, mask, out _);
         }
 
         private bool IsAlternateCandidateSafe(Vector3 cameraArmOrigin, Vector3 candidate,

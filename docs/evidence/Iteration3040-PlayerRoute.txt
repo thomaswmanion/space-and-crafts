@@ -1,0 +1,22 @@
+Iteration 3040 | Local date 2026-12-30
+
+Delivered
+- Added opt-in, read-only WebGL playtest snapshots at ?playtest=1. The local browser exposes player position, camera yaw, scene, collected parts, crafted IDs and story workshop position up to four times per second.
+- A keyboard-only route runner steers through actual game input, collects the three story components and interacts with the workshop.
+- Spitters cancel blocked locked shots into visible recovery and release attack spacing. Corrected the threat label.
+- Rainbow regional terrain adds distance-filtered curved brush strokes and cool washes.
+- Rescue-to-hub guidance follows the trail with camera-relative bearings and explains the nearby board interaction.
+
+Verification
+- Isolated Unity Spitter cancellation helper check passed reset, recovery and attack-spacing release.
+- The first WebGL build reported success alongside terrain shader errors. Fixed the duplicate variable, reimported with no shader compiler errors and rebuilt.
+- Final WebGL build succeeded with 0 errors and 0 warnings, 124,791,107 bytes, 23.05 seconds.
+- A fresh headless Chrome session used real keyboard movement and interaction, collecting all three components and building Boing-O-Matic in 48 seconds. No browser JavaScript errors were observed. [Route result](Iteration3040-RouteResult.json), [workshop capture](Iteration3040-Workshop.png).
+- The first route attempt issued interaction too far away. The revised runner approached closer and confirmed the crafted ID. Preview and temporary Chrome profile were cleaned up. Unity remains on 7800.
+
+Limits
+- Browser route steering uses read-only position data and is not a human playtest. The 48 seconds are automation time and do not establish story pacing.
+- The route stops at the workshop. Castle, rescue, hub return, controller feel and full Continue remain unverified in this browser run.
+- Terrain shader compiled successfully. Regional art and rescue guidance were not visually accepted in the browser route. Spitter test covers the cancellation helper, not a full natural encounter.
+
+Score remains 537/12 = 44.75 (45 rounded), game length 10/100.

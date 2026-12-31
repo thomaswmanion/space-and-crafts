@@ -22,14 +22,72 @@ namespace SpaceAndCrafts.DebugTools
         private const string SceneName = "RainbowWorld_Arrival";
         private const string TestInventionId = "boing_o_matic";
         private const string SpaceshipId = RainbowKingdomEndingDirector.ScoutshipId;
-        private const float ExposureWaitLimit = 24f;
+        private const float ExposureWaitLimit = 55f;
         private const float HitWaitLimit = 1.75f;
         private const float LandingWaitLimit = 4f;
         private const float EndingWaitLimit = 20f;
-        private const int ApproachFrameLimit = 40;
+        private const int ApproachFrameLimit = 180;
 
         private Keyboard _keyboard;
         private bool _finished;
+        private SpaceAndCrafts.UI.RattleEncounterHud _hud;
+        private bool _sawDodgeHud;
+        private bool _sawStrikeHud;
+        private bool _sawWindowDrain;
+        private ScrapStormSentinel _patternBoss;
+        private readonly bool[] _patternPassed = new bool[4];
+        private readonly float[] _firstRadius = new float[4];
+        private readonly int[] _firstPattern = new int[4];
+        private float _tellStarted = -1f;
+        private float _tellRadius;
+        private int _tellPhase;
+        private int _tellPattern;
+        private bool _impactSampled;
+        private readonly int[] _impactCounts = new int[4];
+        private static readonly System.Reflection.FieldInfo RadiusField = typeof(ScrapStormSentinel)
+            .GetField("_activeSlamRadius", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        private static readonly System.Reflection.FieldInfo PatternField = typeof(ScrapStormSentinel)
+            .GetField("_combatPatternIndex", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+
+        // Observe production state while the staged player is outside the hazard.
+        // Human dodge timing is outside this probe's scope.
+        private void SamplePatterns()
+        {
+            if (_patternBoss == null || RadiusField == null || PatternField == null) return;
+            var weight = _patternBoss.SlamTelegraphWeightForVisuals;
+            var impact = _patternBoss.SlamImpactWeightForVisuals;
+            if (weight > 0.025f && _tellStarted < 0f)
+            {
+                _tellStarted = Time.time;
+                _tellPhase = _patternBoss.CurrentPhaseForVisuals;
+                _tellRadius = (float)RadiusField.GetValue(_patternBoss);
+                _tellPattern = (int)PatternField.GetValue(_patternBoss);
+                _impactSampled = false;
+            }
+            if (_tellStarted >= 0f && !_impactSampled && impact > 0.1f)
+            {
+                _impactSampled = true;
+                var tellSeconds = Time.time - _tellStarted;
+                if (_tellPhase < 1 || _tellPhase > 3 || _tellRadius <= 0f || tellSeconds < 0.55f) return;
+                _impactCounts[_tellPhase]++;
+                if (_tellPhase == 1) _patternPassed[1] = true;
+                else if (_firstRadius[_tellPhase] <= 0f || _firstPattern[_tellPhase] != _tellPattern)
+                {
+                    _firstRadius[_tellPhase] = _tellRadius;
+                    _firstPattern[_tellPhase] = _tellPattern;
+                }
+                else
+                {
+                    var first = _firstRadius[_tellPhase];
+                    _patternPassed[_tellPhase] = _tellPhase == 2
+                        ? _tellRadius > first * 1.1f
+                        : _tellRadius < first * 0.85f;
+                }
+            }
+            if (weight <= 0.025f && _patternBoss.SlamImpactWeightForVisuals <= 0.025f)
+                _tellStarted = -1f;
+        }
+
 
         private IEnumerator Start()
         {
@@ -40,7 +98,16 @@ namespace SpaceAndCrafts.DebugTools
                 yield break;
             }
 
+            // Scene-authored systems finish their Start methods on the next frame.
+            yield return null;
+            if (!HasCastleApproach())
+            {
+                Finish(false, "Castle approach paint or discovery missing on first entry.");
+                yield break;
+            }
+
             var boss = FindAnyObjectByType<ScrapStormSentinel>();
+            _patternBoss = boss;
             var weakPoint = boss != null ? boss.GetComponentInChildren<BossWeakPoint>(true) : null;
             var motor = FindAnyObjectByType<SplatMotor>();
             var controller = motor != null ? motor.GetComponent<CharacterController>() : null;
@@ -66,6 +133,12 @@ namespace SpaceAndCrafts.DebugTools
             }
 
             GameEvents.RaiseBuildCompleted(TestInventionId);
+            // This probe stages the encounter. The continuous route separately
+            // earns the field craft and repairs its signal through keyboard input.
+            SecretWonderRegistry.Ensure().TryClaim(CastlePowerGate.PinwheelSignal);
+            var gate = FindAnyObjectByType<CastlePowerGate>();
+            if (gate == null) { Finish(false, "Castle gate missing for staged encounter."); yield break; }
+            gate.AuthorizeStagedPassageForDiagnostics();
             if (!TryStageSupported(motor, controller,
                     boss.transform.position - boss.transform.forward * 7f, out var initialSupport))
             {
@@ -80,23 +153,30 @@ namespace SpaceAndCrafts.DebugTools
                 yield break;
             }
 
+            var endingAtStart = FindAnyObjectByType<RainbowKingdomEndingDirector>();
+            var armField = typeof(RainbowKingdomEndingDirector).GetField("kingRightArm",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            var rightArm = endingAtStart != null ? armField?.GetValue(endingAtStart) as Transform : null;
+            var initialArmRotation = rightArm != null ? rightArm.localRotation : Quaternion.identity;
+            var sawKingWave = false;
             var hitReports = new System.Text.StringBuilder();
             for (var targetHit = 1; targetHit <= boss.HitsToDefeatForVisuals; targetHit++)
             {
                 var exposureWait = 0f;
-                while (exposureWait < ExposureWaitLimit && !weakPoint.IsExposed
+                while (exposureWait < ExposureWaitLimit && (!weakPoint.IsExposed
+                       || !_patternPassed[Mathf.Clamp(boss.CurrentPhaseForVisuals, 1, 3)])
                        && !boss.IsDefeatedForDiagnostics)
                 {
                     exposureWait += Time.unscaledDeltaTime;
                     yield return null;
                 }
-                if (!weakPoint.IsExposed)
+                if (!weakPoint.IsExposed || !_patternPassed[Mathf.Clamp(boss.CurrentPhaseForVisuals, 1, 3)])
                 {
-                    Finish(false, $"Hit {targetHit}: relay failed to expose within {exposureWait:F2}s; phase={boss.CurrentPhaseForVisuals}, hits={boss.CurrentHitsForVisuals}.");
+                Finish(false, $"Hit {targetHit}: relay or production attack pattern failed within {exposureWait:F2}s; phase={boss.CurrentPhaseForVisuals}, patterns={_patternPassed[1]}/{_patternPassed[2]}/{_patternPassed[3]}, sampled impacts={_impactCounts[1]}/{_impactCounts[2]}/{_impactCounts[3]}, hits={boss.CurrentHitsForVisuals}.");
                     yield break;
                 }
 
-                var nearPoint = boss.transform.position + boss.transform.forward * 2.8f;
+                var nearPoint = boss.transform.position + boss.transform.forward * 4.2f;
                 if (!TryStageSupported(motor, controller, nearPoint, out var nearSupport))
                 {
                     Finish(false, $"Hit {targetHit}: no walkable front-side staging point ({nearPoint:F2}).");
@@ -114,6 +194,7 @@ namespace SpaceAndCrafts.DebugTools
                 var start = motor.transform.position;
                 var startY = start.y;
                 var startHits = boss.CurrentHitsForVisuals;
+                var startPounds = motor.GroundPoundStartCountForDiagnostics;
                 var jumpDetected = false;
                 InputSystem.QueueStateEvent(_keyboard, new KeyboardState(Key.Space));
                 yield return null;
@@ -121,34 +202,37 @@ namespace SpaceAndCrafts.DebugTools
 
                 var approachFrames = 0;
                 while (approachFrames < ApproachFrameLimit && !motor.IsGrounded
-                       && HorizontalDistance(motor.transform.position, weakPoint.transform.position) > 1.2f
+                       && (HorizontalDistance(motor.transform.position, weakPoint.transform.position) > 1.05f
+                           || motor.VerticalVelocity > 0f)
                        && boss.CurrentHitsForVisuals == startHits)
                 {
-                    InputSystem.QueueStateEvent(_keyboard, new KeyboardState(Key.S, Key.Space));
+                    QueueToward(_keyboard, motor.transform.position, weakPoint.transform.position, true);
                     approachFrames++;
                     yield return null;
                 }
 
                 var peakRise = motor.transform.position.y - startY;
                 var releaseGap = HorizontalDistance(motor.transform.position, weakPoint.transform.position);
+                // Pound is a camera-relative down + fresh jump input. Release
+                // jump for a frame while holding down, then issue the edge.
                 InputSystem.QueueStateEvent(_keyboard, new KeyboardState(Key.S));
                 yield return null;
                 var released = !input.JumpHeld;
                 InputSystem.QueueStateEvent(_keyboard, new KeyboardState(Key.S, Key.Space));
                 yield return null;
                 var jumpEdge = input.JumpPressedThisFrame;
-                var poundStarted = motor.IsGroundPounding;
 
                 var hitWait = 0f;
                 while (hitWait < HitWaitLimit && boss.CurrentHitsForVisuals == startHits
                        && !motor.IsGrounded && !boss.IsDefeatedForDiagnostics)
                 {
-                    InputSystem.QueueStateEvent(_keyboard, new KeyboardState(Key.S));
+                    QueueToward(_keyboard, motor.transform.position, weakPoint.transform.position, false);
                     hitWait += Time.unscaledDeltaTime;
                     yield return null;
                 }
 
                 var hitSucceeded = boss.CurrentHitsForVisuals == targetHit;
+                var poundStarted = motor.GroundPoundStartCountForDiagnostics > startPounds;
                 hitReports.Append($" hit{targetHit}:jump={jumpDetected},rise={peakRise:F2}m,approach={approachFrames}f,gap={releaseGap:F2}m,release={released},fresh={jumpEdge},pound={poundStarted},hits={startHits}->{boss.CurrentHitsForVisuals},phase={boss.CurrentPhaseForVisuals};");
                 if (!jumpDetected || peakRise < 1f || releaseGap > 1.3f
                     || !released || !jumpEdge || !poundStarted || !hitSucceeded)
@@ -189,6 +273,8 @@ namespace SpaceAndCrafts.DebugTools
             while (endingWait < EndingWaitLimit
                    && (ending == null || !ending.RescueCompletedForDiagnostics))
             {
+                if (rightArm != null && Quaternion.Angle(initialArmRotation, rightArm.localRotation) > 45f)
+                    sawKingWave = true;
                 endingWait += Time.unscaledDeltaTime;
                 yield return null;
                 ending = FindAnyObjectByType<RainbowKingdomEndingDirector>();
@@ -201,6 +287,39 @@ namespace SpaceAndCrafts.DebugTools
                 routeWait += Time.unscaledDeltaTime;
                 yield return null;
                 gateway = FindAnyObjectByType<GatewayRevealPresenter>();
+            }
+
+            var railsField = typeof(GatewayRevealPresenter).GetField("_rainbowRouteRails",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            var sawRoadWave = false;
+            var waveWait = 0f;
+            while (gateway != null && waveWait < 4f && !sawRoadWave)
+            {
+                var rails = railsField?.GetValue(gateway) as System.Collections.Generic.List<LineRenderer>;
+                if (rails != null && rails.Count > 7)
+                {
+                    var first = rails[0];
+                    var last = rails[rails.Count - 1];
+                    sawRoadWave = first != null && last != null
+                        && first.startColor.a > first.endColor.a + 0.08f
+                        && first.startColor.a > last.startColor.a + 0.04f;
+                }
+                if (!sawRoadWave)
+                {
+                    waveWait += Time.unscaledDeltaTime;
+                    yield return null;
+                }
+            }
+            if (!sawKingWave || !sawRoadWave)
+            {
+                Finish(false, $"Rescue presentation incomplete: kingWave={sawKingWave}, roadWave={sawRoadWave}.{hitReports}");
+                yield break;
+            }
+
+            if (!_sawDodgeHud || !_sawStrikeHud || !_sawWindowDrain)
+            {
+                Finish(false, $"Rattle HUD missing: dodge={_sawDodgeHud}, strike={_sawStrikeHud}, window={_sawWindowDrain}.{hitReports}");
+                yield break;
             }
 
             var rescueOk = ending != null && ending.RescueCompletedForDiagnostics
@@ -231,13 +350,15 @@ namespace SpaceAndCrafts.DebugTools
             var cameraOk = rescueVista != null && rescueVista.RescueShotsCompleteForDiagnostics
                 && rescueVista.SplatCloseupSafeForDiagnostics
                 && rescueVista.KingCloseupSafeForDiagnostics
+                && rescueVista.SplatCloseupFacesKingForDiagnostics
+                && rescueVista.KingCloseupFacesSplatForDiagnostics
                 && rescueVista.ShipRevealSafeForDiagnostics
                 && rescueVista.HeroSplatVisualHeightForDiagnostics >= 0.09f
                 && rescueVista.HeroKingVisualHeightForDiagnostics >= 0.09f
                 && rescueVista.RewardShipVisualHeightForDiagnostics >= 0.06f;
             if (!cameraOk)
             {
-                Finish(false, $"Rescue camera beats were incomplete or unreadable after {cameraWait:F1}s: complete={rescueVista?.RescueShotsCompleteForDiagnostics}, splat={rescueVista?.SplatCloseupSafeForDiagnostics}/{rescueVista?.HeroSplatVisualHeightForDiagnostics:F2}, king={rescueVista?.KingCloseupSafeForDiagnostics}/{rescueVista?.HeroKingVisualHeightForDiagnostics:F2}, ship={rescueVista?.ShipRevealSafeForDiagnostics}/{rescueVista?.RewardShipVisualHeightForDiagnostics:F2}.{hitReports}");
+                Finish(false, $"Rescue camera beats were incomplete or unreadable after {cameraWait:F1}s: complete={rescueVista?.RescueShotsCompleteForDiagnostics}, splat={rescueVista?.SplatCloseupSafeForDiagnostics}/{rescueVista?.HeroSplatVisualHeightForDiagnostics:F2}, king={rescueVista?.KingCloseupSafeForDiagnostics}/{rescueVista?.HeroKingVisualHeightForDiagnostics:F2}, mutualFacing={rescueVista?.SplatCloseupFacesKingForDiagnostics}/{rescueVista?.KingCloseupFacesSplatForDiagnostics}, ship={rescueVista?.ShipRevealSafeForDiagnostics}/{rescueVista?.RewardShipVisualHeightForDiagnostics:F2}.{hitReports}");
                 yield break;
             }
 
@@ -271,7 +392,26 @@ namespace SpaceAndCrafts.DebugTools
                 gateway = FindAnyObjectByType<GatewayRevealPresenter>();
             }
 
-            var reloadOk = SceneManager.GetActiveScene().name == SceneName
+            var approachRestored = HasCastleApproach();
+            // Read the isolated JSON directly to bypass the static progress cache.
+            PlayerProgressData diskProgress = null;
+            try
+            {
+                if (System.IO.File.Exists(PlayerProgressSave.SavePath))
+                    diskProgress = JsonUtility.FromJson<PlayerProgressData>(
+                        System.IO.File.ReadAllText(PlayerProgressSave.SavePath));
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogWarning("[ArrivalBossEndingAcceptance] Cannot read saved progress: " + e.Message);
+            }
+            bool diskReward = diskProgress != null
+                && diskProgress.completedWorldIds != null && diskProgress.completedWorldIds.Contains(SceneName)
+                && diskProgress.unlockedSpaceshipIds != null && diskProgress.unlockedSpaceshipIds.Contains(SpaceshipId);
+            int distinctRoutes = gateway != null
+                ? new System.Collections.Generic.HashSet<string>(gateway.AwakenedRouteWorldIdsForDiagnostics).Count : 0;
+            var reloadOk = approachRestored && diskReward && distinctRoutes == 9
+                && SceneManager.GetActiveScene().name == SceneName
                 && PlayerProgressSave.HasSpaceshipUnlocked(SpaceshipId)
                 && PlayerProgressSave.HasCompletedWorld(SceneName)
                 && ending != null && ending.ScoutshipVisibleForDiagnostics
@@ -280,8 +420,104 @@ namespace SpaceAndCrafts.DebugTools
                 && gateway != null && gateway.AwakenedRouteVisualsActiveForDiagnostics
                 && gateway.AwakenedRouteWorldIdsForDiagnostics.Count == 9
                 && gateway.AwakenedRouteRailCountForDiagnostics == 63;
-            var report = $"Full Rattle-to-hub integration passed; exact scope is staged test setup plus production fight inputs/events and isolated persistence.{hitReports} ending={rescueOk}, kingStanding={ending?.KingStandingForDiagnostics}, kingFacesSplat={ending?.KingFacesSplatForDiagnostics}, rescue camera Splat/King/ship beats={cameraOk}, ship/world file={saveOk}, routes={routesOk}, reload restore={reloadOk}.";
-            Finish(reloadOk, report);
+            var report = $"Full Rattle-to-hub integration passed; exact scope is staged test setup plus production fight inputs/events and isolated persistence.{hitReports} hudDodge={_sawDodgeHud}, hudStrike={_sawStrikeHud}, hudWindow={_sawWindowDrain}, kingWave={sawKingWave}, roadWave={sawRoadWave}, ending={rescueOk}, kingStanding={ending?.KingStandingForDiagnostics}, mutualCloseupFacing={rescueVista.SplatCloseupFacesKingForDiagnostics}/{rescueVista.KingCloseupFacesSplatForDiagnostics}, rescue camera Splat/King/ship beats={cameraOk}, ship/world file={saveOk}, routes={routesOk}, reload restore={reloadOk}, castle approach restored={approachRestored}.";
+            if (!reloadOk)
+            {
+                Finish(false, report + $" Direct JSON reward={diskReward}, distinct hub destinations={distinctRoutes}/9.");
+                yield break;
+            }
+
+            // Use the actual board interaction to leave the hub. The completion
+            // event is staged in the destination to exercise the return flow.
+            var board = FindAnyObjectByType<RainbowHubRouteBoard>();
+            if (board == null) { Finish(false, "Hub route board missing after reload."); yield break; }
+            string destination = string.Empty;
+            for (int i = 0; i < 9; i++)
+            {
+                if (board.TryGetTravelSceneName(out destination, out _)) break;
+                board.NudgeSelection(1);
+            }
+            if (string.IsNullOrEmpty(destination))
+            { Finish(false, "No playable route destination."); yield break; }
+            var hubMotor = FindAnyObjectByType<SplatMotor>();
+            if (hubMotor == null || !board.CanInteract)
+            { Finish(false, "Hub player or board interaction unavailable."); yield break; }
+            board.Interact(hubMotor.gameObject);
+            float deadline = Time.realtimeSinceStartup + 30f;
+            while (SceneManager.GetActiveScene().name != destination && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            if (SceneManager.GetActiveScene().name != destination)
+            { Finish(false, "Route board did not load " + destination); yield break; }
+            yield return null;
+            if (FindAnyObjectByType<LevelFlowController>() == null)
+            { Finish(false, "Destination has no level flow controller."); yield break; }
+            GameEvents.RaiseLevelCompleted();
+            deadline = Time.realtimeSinceStartup + 40f;
+            while (SceneManager.GetActiveScene().name != SceneName && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            if (SceneManager.GetActiveScene().name != SceneName)
+            { Finish(false, "Completion did not return to Rainbow."); yield break; }
+            deadline = Time.realtimeSinceStartup + 5f;
+            while (!LevelFlowController.LastHubReturnPlacedForDiagnostics && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            var returnedMotor = FindAnyObjectByType<SplatMotor>();
+            var returnedBoard = FindAnyObjectByType<RainbowHubRouteBoard>();
+            var returnedGateway = FindAnyObjectByType<GatewayRevealPresenter>();
+            bool nearBoard = returnedMotor != null && returnedBoard != null
+                && HorizontalDistance(returnedMotor.transform.position, returnedBoard.transform.position) < 10f;
+            bool supported = returnedMotor != null && Physics.Raycast(
+                returnedMotor.transform.position + Vector3.up, Vector3.down, out var support, 4f,
+                returnedMotor.GroundSupportMask, QueryTriggerInteraction.Ignore) && support.normal.y >= .65f;
+            var returnedDisk = PlayerProgressSave.Load();
+            bool returnSaved = returnedDisk != null && returnedDisk.completedWorldIds != null
+                && returnedDisk.completedWorldIds.Contains(SceneName)
+                && returnedDisk.completedWorldIds.Contains(destination)
+                && returnedDisk.unlockedSpaceshipIds != null && returnedDisk.unlockedSpaceshipIds.Contains(SpaceshipId);
+            bool returned = LevelFlowController.LastHubReturnPlacedForDiagnostics && nearBoard && supported
+                && returnSaved && returnedGateway != null && returnedGateway.AwakenedRouteVisualsActiveForDiagnostics;
+            Finish(returned, report + $" Board travel={destination}, return placed={LevelFlowController.LastHubReturnPlacedForDiagnostics}, near board={nearBoard}, support={supported}, saved={returnSaved}.");
+        }
+
+        private static bool HasCastleApproach()
+        {
+            var approach = FindAnyObjectByType<RainbowCastleApproach>();
+            var mesh = approach != null ? approach.GetComponentInChildren<MeshFilter>() : null;
+            var beacon = approach != null ? approach.GetComponentInChildren<SecretWonderBeacon>() : null;
+            return mesh != null && mesh.sharedMesh != null && mesh.sharedMesh.vertexCount > 0
+                && beacon != null && beacon.WonderId == "arrival_castle_banners";
+        }
+
+        private void LateUpdate()
+        {
+            SamplePatterns();
+            if (_hud == null) _hud = FindAnyObjectByType<SpaceAndCrafts.UI.RattleEncounterHud>();
+            if (_hud == null || !_hud.VisibleForDiagnostics) return;
+            var action = _hud.ActionForDiagnostics;
+            _sawDodgeHud |= action.StartsWith("DODGE");
+            _sawStrikeHud |= action.StartsWith("STRIKE");
+            var window = _hud.WindowForDiagnostics;
+            _sawWindowDrain |= window > 0.05f && window < 0.85f;
+        }
+
+        // Queue real keyboard controls relative to the current camera. The land
+        // route can leave the orbit facing either side of the arena.
+        private static void QueueToward(Keyboard keyboard, Vector3 from, Vector3 target, bool jump)
+        {
+            var keys = new System.Collections.Generic.List<Key>(3);
+            var camera = Camera.main;
+            var forward = camera != null ? camera.transform.forward : Vector3.forward;
+            forward.y = 0f;
+            forward.Normalize();
+            var right = Vector3.Cross(Vector3.up, forward);
+            var direction = Vector3.ProjectOnPlane(target - from, Vector3.up).normalized;
+            var f = Vector3.Dot(direction, forward);
+            var r = Vector3.Dot(direction, right);
+            if (f > 0.35f) keys.Add(Key.W);
+            else if (f < -0.35f) keys.Add(Key.S);
+            if (r > 0.35f) keys.Add(Key.D);
+            else if (r < -0.35f) keys.Add(Key.A);
+            if (jump) keys.Add(Key.Space);
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(keys.ToArray()));
         }
 
         private static IEnumerator Settle(SplatMotor motor, int frames)

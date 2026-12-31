@@ -1,0 +1,10 @@
+Iteration 2920 - King rescue and rainbow roads
+Unity compile: 0 errors, 0 warnings.
+Isolated Play Mode: staged Rattle encounter, three production keyboard jump/pound
+hits, King wave and staggered road wave observed. Rescue camera Splat/King/ship
+shots passed, ship and world saved, all nine routes and 63 rails restored on reload.
+The King-facing check passed before reload; the report's post-reload facing value
+was false. Staging bypasses ordinary full-route traversal.
+Final shader adjustment uses Sprite/Default for vertex-color alpha. Release WebGL
+124295942 bytes, 186.5 s, 0 errors, 0 warnings. Preview closed during startup.
+Final WebGL rescue appearance and human play feel remain unverified.

@@ -1,0 +1,8 @@
+Iteration 2952 | 2026-12-29
+Gate: complete all four regional quests using fitted crafts, water, phase and ground pound.
+Unity compilation passed. Focused regional check and integrated isolated Rainbow Land Batch passed fieldQuests=True, fieldUse=True, reload=True.
+The probe staged long-distance approaches, then used motor movement, camera-aimed water input, phase crossing and ground-pound input. Fitting used the station handler. Simulation ran at captureFramerate 30 to reduce Editor frame-rate effects.
+The phase gate uses a real PhaseableCraftBarrier. Pinwheel and bridge steps require physical use. Partial Orchard and Starloom progress restored on Continue; the quests and restoration visuals completed.
+The atlas now shows terrain and existing trails, an optional camera-relative waypoint indicator, and the next quest action. Ground rings and arrows mark local stations. Browser review prompted opaque panels, clearer buttons, larger map texture and wider trails. [Arrival](Iteration2952-Arrival-WebGL.png) | [Atlas](Iteration2952-Atlas-WebGL.png).
+WebGL build build_ce1769a7b08a succeeded in 162126 ms, 124577138 bytes, 0 errors and 0 warnings. Fresh Chrome reached Arrival and opened the atlas with M. The atlas was visually reviewed. The debug render inspector overlays the captures.
+Continuous travel between regions, natural control feel, controller usability, human duration and reference FPS remain unverified.

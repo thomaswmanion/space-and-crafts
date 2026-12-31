@@ -1,0 +1,9 @@
+Iteration 2919 - Landing guidance and Doom Orb warning
+Unity compile: 0 errors, 0 warnings.
+Isolated Play Mode: debug-steered production motor collected all parts, crafted Boing,
+launched 15.57 m, rose 3.67 m, landed on support and earned GulchFar.
+Post-landing route required one grounded sample; the landing was already near the checkpoint.
+Staged Doom Orb tell: renderer visible, 576 indices, hidden after reset.
+Release WebGL: 124295058 bytes, 179.8 s, 0 errors, 0 warnings.
+Fresh browser reached menu; task-owned preview closed.
+Natural cue timing, live Orb combat, device input and camera comfort remain unverified.

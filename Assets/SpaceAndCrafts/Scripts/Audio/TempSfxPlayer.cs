@@ -66,6 +66,7 @@ namespace SpaceAndCrafts.Audio
         private AudioClip _ouch;
         private AudioClip _expose;
         private AudioClip _relayHit;
+        private AudioClip _rattleWarning;
         private AudioClip _uiHover;
         private AudioClip _uiClick;
         private AudioClip _uiBack;
@@ -73,10 +74,13 @@ namespace SpaceAndCrafts.Audio
         private int _collectStreak;
         private float _lastCollectTime = -99f;
         private readonly List<AudioClip> _generatedClips = new();
+        private readonly AudioClip[] _familyTells = new AudioClip[6];
         // Craft pieces use a fixed eight-note palette. Cache these generated
         // clips so repeated builds reuse the same audio assets instead of
         // allocating an AudioClip on every weld event.
         private readonly AudioClip[] _weldSnaps = new AudioClip[8];
+        private readonly AudioClip[] _spectrumChannels = new AudioClip[3];
+        private AudioClip _spectrumComplete;
 
         public static TempSfxPlayer Ensure()
         {
@@ -136,6 +140,8 @@ namespace SpaceAndCrafts.Audio
             _glassSail = Resources.Load<AudioClip>("Audio/Sfx/SFX_GlassSail");
             _foot = LoadOrTone("Audio/Sfx/SFX_Foot", "SFX_Foot", 140f, 0.035f, 0.18f);
             _warn = LoadOrTone("Audio/Sfx/SFX_Warn", "SFX_Warn", 240f, 0.12f, 0.28f, 180f);
+            for (var i = 0; i < _familyTells.Length; i++)
+                _familyTells[i] = TrackGenerated(MakeCombatTell(i));
             _slam = LoadOrTone("Audio/Sfx/SFX_Slam", "SFX_Slam", 90f, 0.14f, 0.4f, 60f);
             _ouch = LoadOrTone("Audio/Sfx/SFX_Ouch", "SFX_Ouch", 420f, 0.09f, 0.28f, 180f);
             _expose = LoadOrTone("Audio/Sfx/SFX_Expose", "SFX_Expose", 480f, 0.14f, 0.28f, 720f);
@@ -380,7 +386,7 @@ namespace SpaceAndCrafts.Audio
             {
                 if (!string.IsNullOrWhiteSpace(caption))
                 {
-                    GameEvents.RaisePlayerCaptionRequested(caption, captionDuration);
+                    GameEvents.RaiseUrgentPlayerCaptionRequested(caption, captionDuration);
                 }
 
                 Instance.Play(Instance._warn, 0.48f);
@@ -392,7 +398,7 @@ namespace SpaceAndCrafts.Audio
             if (Instance == null) return;
             if (!string.IsNullOrWhiteSpace(caption))
             {
-                GameEvents.RaisePlayerCaptionRequested(caption, captionDuration);
+                GameEvents.RaiseUrgentPlayerCaptionRequested(caption, captionDuration);
             }
             Instance.PlayEnemyFamilyCue(family, tell: true);
         }
@@ -408,7 +414,7 @@ namespace SpaceAndCrafts.Audio
             {
                 if (!string.IsNullOrWhiteSpace(caption))
                 {
-                    GameEvents.RaisePlayerCaptionRequested(caption, 1.1f);
+                    GameEvents.RaiseUrgentPlayerCaptionRequested(caption, 1.1f);
                 }
 
                 Instance.PlayPitched(Instance._slam, 0.60f, Random.Range(0.93f, 1.05f));
@@ -425,10 +431,41 @@ namespace SpaceAndCrafts.Audio
             }
         }
 
+        /// <summary>Three distinct channel notes and a resolving completion cue.</summary>
+        public static void PlaySpectrumChannel(int channel, bool complete)
+        {
+            if (channel < 0 || channel >= 3) return;
+            var player = Ensure();
+            if (player == null) return;
+            string[] names = { "Circle", "Triangle", "Diamond" };
+            float[] notes = { 523.25f, 659.25f, 783.99f };
+            if (player._spectrumChannels[channel] == null)
+                player._spectrumChannels[channel] = player.TrackGenerated(MakeCollectChime(
+                    "SFX_Spectrum_" + names[channel], notes[channel], .20f, 2f, 3.01f, .24f, .08f, 15f));
+            player.Play(player._spectrumChannels[channel], .42f);
+            GameEvents.RaisePlayerCaptionRequested(names[channel] + " channel rings", 1.5f);
+            if (!complete) return;
+            if (player._spectrumComplete == null)
+                player._spectrumComplete = player.TrackGenerated(MakeCollectChime(
+                    "SFX_SpectrumComplete", 392f, .48f, 1.25f, 1.5f, .30f, .14f, 10f));
+            player.Play(player._spectrumComplete, .50f);
+            GameEvents.RaisePlayerCaptionRequested("Spectrum Terrace restored", 2f);
+        }
+
+        public static void PlayRattleWarning()
+        {
+            if (Instance == null) return;
+            GameEvents.RaiseUrgentPlayerCaptionRequested("Rattle winds up to slam", 1.1f);
+            if (Instance._rattleWarning == null)
+                Instance._rattleWarning = Instance.TrackGenerated(MakeTone("SFX_RattleWarning", 330f, .24f, .24f, 165f));
+            Instance.Play(Instance._rattleWarning, .58f);
+        }
+
         public static void PlayExpose()
         {
             if (Instance != null)
             {
+                GameEvents.RaiseUrgentPlayerCaptionRequested("Weak point exposed", 1.1f);
                 Instance.Play(Instance._expose, 0.52f);
             }
         }
@@ -571,6 +608,13 @@ namespace SpaceAndCrafts.Audio
 
         private void PlayEnemyFamilyCue(CraftEnemyAudioFamily family, bool tell)
         {
+            var familyIndex = (int)family;
+            if (tell && familyIndex >= 0 && familyIndex < _familyTells.Length
+                && _familyTells[familyIndex] != null)
+            {
+                Play(_familyTells[familyIndex], 0.30f);
+                return;
+            }
             AudioClip clip;
             float volume;
             float pitch;
@@ -617,6 +661,31 @@ namespace SpaceAndCrafts.Audio
             }
 
             PlayPitched(clip, volume, pitch * Random.Range(0.98f, 1.02f));
+        }
+
+        // Short, distinct attack signals made from the project's own synthesis
+        // palette. A soft envelope avoids clicks when cues overlap.
+        private static AudioClip MakeCombatTell(int family)
+        {
+            const int rate = 22050;
+            var duration = 0.20f + (family % 3) * 0.025f;
+            var samples = new float[(int)(rate * duration)];
+            var starts = new[] { 520f, 720f, 390f, 180f, 240f, 330f, 610f };
+            var ends = new[] { 760f, 440f, 620f, 125f, 175f, 495f, 350f };
+            double phase = 0;
+            for (var i = 0; i < samples.Length; i++)
+            {
+                var t = (float)i / samples.Length;
+                var frequency = Mathf.Lerp(starts[family], ends[family], t);
+                phase += 2.0 * System.Math.PI * frequency / rate;
+                var envelope = Mathf.Min(1f, t * 28f) * (1f - t) * (1f - t);
+                var pulse = 0.72f + 0.28f * Mathf.Cos(t * Mathf.PI * (4 + family * 2));
+                samples[i] = (float)(System.Math.Sin(phase) + 0.24 * System.Math.Sin(phase * 2.01))
+                    * envelope * pulse * 0.65f;
+            }
+            var clip = AudioClip.Create("SFX_CombatTell_" + family, samples.Length, 1, rate, false);
+            clip.SetData(samples, 0);
+            return clip;
         }
 
         private AudioSource AcquirePitchedVoiceSource()

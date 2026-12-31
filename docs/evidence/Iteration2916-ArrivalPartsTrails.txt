@@ -1,0 +1,15 @@
+Iteration 2916 - Arrival first parts
+Scene: RainbowWorld_Arrival
+Spawn-to-pickup ground sampling: 33 samples per part, no missing support.
+Capsule overlap sampling: 32 samples per part, zero blockers.
+Isolated Play Mode with production motor and debug steering:
+spring collected at (1.16, 0.30, 9.58), 128 grounded frames.
+metal dish collected at (-1.18, 0.35, 10.79), 34 grounded frames.
+power crystal collected at (1.54, 0.30, 14.37), 65 grounded frames.
+All 3 trail branches inactive after collection. No teleport used.
+The initial WebGL browser reached Arrival; pale yellow trail contrast was
+then strengthened with violet outlines and cyan paint.
+Final Unity compile: 0 errors, 0 warnings.
+Final Release WebGL: 124292282 bytes, 197.8 s, 0 errors, 0 warnings.
+Final browser smoke reached story card 2/4; preview closed.
+Final contrast in the rendered game and natural device traversal remain unverified.

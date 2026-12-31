@@ -1,3 +1,5 @@
+> Current direction — [World and crafting vision](WORLD_AND_CRAFTING_VISION.md). Kingdoms support free exploration, optional quests and material-based STEM inventions. Rainbow’s rescue is a story route within the permanent open hub.
+
 # Rainbow Kingdom — The Arrival
 
 Development plan for the first vertical slice (~10–15 minutes).

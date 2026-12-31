@@ -107,6 +107,14 @@ namespace SpaceAndCrafts.Crafting
 
         public bool CanCycleRecipes => CanInteract && recipes != null && recipes.Count > 1;
 
+        public bool ContainsRecipeForDiagnostics(string id)
+        {
+            if (recipes == null || recipes.Count == 0) return inventionId == id;
+            foreach (var recipe in recipes)
+                if (recipe != null && recipe.inventionId == id) return true;
+            return false;
+        }
+
         public BuildRecipe GetSelectedRecipe()
         {
             EnsureLegacyRecipe();
@@ -466,8 +474,15 @@ namespace SpaceAndCrafts.Crafting
             SetCanInteract(HasUnbuiltRecipe());
             assemblyFinished?.Invoke();
             GameEvents.RaiseBuildCompleted(recipe.inventionId);
+            var boing = assembledInventionRoot != null
+                ? assembledInventionRoot.GetComponentInChildren<BoingOMatic>(true)
+                : null;
+            if (boing != null)
+                SpaceAndCrafts.VFX.BoingAssemblyFlourish.Play(boing.transform.position);
             GameplayFeedback.Toast(
-                $"{recipe.displayName} assembled!",
+                boing != null
+                    ? $"{recipe.displayName} assembled! Use the glowing pad to launch."
+                    : $"{recipe.displayName} assembled!",
                 playBlip: TempSfxPlayer.Instance == null);
         }
 

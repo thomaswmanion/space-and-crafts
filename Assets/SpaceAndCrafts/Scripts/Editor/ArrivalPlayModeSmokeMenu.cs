@@ -37,6 +37,8 @@ namespace SpaceAndCrafts.EditorTools
         private const string MiteFairnessProbeKey = "SpaceAndCrafts.ArrivalScrapMiteFairnessProbe";
         private const string MiteFairnessModeKey = "SpaceAndCrafts.ArrivalScrapMiteFairnessProbe.Mode";
         private const string GulchLandRouteProbeKey = "SpaceAndCrafts.ArrivalGulchLandRouteProbe";
+        private const string LandBatchProbeKey = "SpaceAndCrafts.ArrivalLandBatchProbe";
+        private const string ContinuousRouteProbeKey = "SpaceAndCrafts.ArrivalContinuousRouteProbe";
         private const string PriorBoundSlotKey = "SpaceAndCrafts.ArrivalPlayModeSmoke.PriorBoundSlot";
         private const string PriorRestoreSessionKey = "SpaceAndCrafts.ArrivalPlayModeSmoke.PriorRestoreSession";
         private const string PriorProgressCacheKey = "SpaceAndCrafts.ArrivalPlayModeSmoke.PriorProgressCache";
@@ -78,6 +80,14 @@ namespace SpaceAndCrafts.EditorTools
         public static void RunBossEndingAcceptanceProbe() => StartIsolatedArrival(
             runSmoke: false, runBossEndingAcceptanceProbe: true);
 
+        [MenuItem("Space & Crafts/Run Hub Return Acceptance (Isolated Save)")]
+        public static void RunHubReturnAcceptance()
+        {
+            StartIsolatedArrival(runSmoke: false);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.HubReturnAcceptance", true);
+        }
+
         [MenuItem("Space & Crafts/Run Arrival Safe Boss Approach Probe (Isolated Save)")]
         public static void RunSafeApproachProbe() => StartIsolatedArrival(runSmoke: false, runSafeApproachProbe: true);
 
@@ -107,6 +117,390 @@ namespace SpaceAndCrafts.EditorTools
         public static void RunGulchLandRouteProbe() => StartIsolatedArrival(
             runSmoke: false, runGulchLandRouteProbe: true);
 
+        [MenuItem("Space & Crafts/Run Regional Quests (Isolated Save)")]
+        public static void RunRegionalQuestProbe()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.RegionalQuestOnly", true);
+        }
+
+        [MenuItem("Space & Crafts/Run Field Invention Use (Isolated Save)")]
+        public static void RunFieldInventionUseProbe()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.FieldUseOnly", true);
+        }
+
+        [MenuItem("Space & Crafts/Run Rainbow Land Batch (Isolated Save)")]
+        public static void RunLandBatchProbe() => StartIsolatedArrival(
+            runSmoke: false, runLandBatchProbe: true);
+
+        [MenuItem("Space & Crafts/Run Rainbow Continuous Region Walk (Isolated Save)")]
+        public static void RunRainbowContinuousWalk()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.RainbowContinuousWalk", true);
+        }
+
+        [MenuItem("Space & Crafts/Run Signal Meadow Prism (Isolated Save)")]
+        public static void RunSignalMeadowPrism() => RunSignalMeadow(1);
+
+        [MenuItem("Space & Crafts/Run Signal Meadow Jet (Isolated Save)")]
+        public static void RunSignalMeadowJet() => RunSignalMeadow(2);
+
+        private static void RunSignalMeadow(int choice)
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetInt("SpaceAndCrafts.RainbowSignalRelay", choice);
+        }
+
+        [MenuItem("Space & Crafts/Run Atlas Zoom (Isolated Save)")]
+        public static void RunAtlasZoom()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.RainbowAtlasZoom", true);
+        }
+
+        [MenuItem("Space & Crafts/Run Splat Continuity (Isolated Save)")]
+        public static void RunSplatContinuity()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.SplatRendererContinuity", true);
+        }
+
+        [MenuItem("Space & Crafts/Run Hub Jet Experiment (Isolated Save)")]
+        public static void RunHubJetExperiment()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.RainbowHubJetExperiment", true);
+        }
+
+        [MenuItem("Space & Crafts/Run Field Supply Expedition (Isolated Save)")]
+        public static void RunFieldSupply()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.RainbowFieldSupply", true);
+        }
+
+        [MenuItem("Space & Crafts/Run Pressure Routing Lab (Isolated Save)")]
+        public static void RunPressureLab()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.RainbowPressureLab", true);
+        }
+
+        [MenuItem("Space & Crafts/Run Ribbon Landmark Walk (Isolated Save)")]
+        public static void RunRibbonLandmarkWalk()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.RainbowLandmarkWalk", true);
+        }
+
+        [MenuItem("Space & Crafts/Run Castle Bridge Choice (Isolated Save)")]
+        public static void RunCastleBridgeChoice() => RunCastleChoice(2);
+
+        [MenuItem("Space & Crafts/Run Castle Pinwheel Choice (Isolated Save)")]
+        public static void RunCastlePinwheelChoice() => RunCastleChoice(1);
+
+        private static void RunCastleChoice(int choice)
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetInt("SpaceAndCrafts.CastleCraftChoice", choice);
+        }
+
+        [MenuItem("Space & Crafts/Run Summit Wind Survey (Isolated Save)")]
+        public static void RunSummitWindSurvey()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.RainbowSummitWindSurvey", true);
+        }
+
+        [MenuItem("Space & Crafts/Run Lost Courier (Isolated Save)")]
+        public static void RunLostCourier()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.RainbowLostCourier", true);
+        }
+
+        [MenuItem("Space & Crafts/Run Castle Bridge Walk (Isolated Save)")]
+        public static void RunCastleBridgeWalk()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.RainbowCastleBridgeWalk", true);
+        }
+
+        [MenuItem("Space & Crafts/Run Castle Land Approach (Isolated Save)")]
+        public static void RunCastleLandApproach()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.RainbowCastleLand", true);
+        }
+
+        [MenuItem("Space & Crafts/Run Turbine Survey and Map (Isolated Save)")]
+        public static void RunTurbineSurveyAndMap()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.RainbowTurbineSurvey", true);
+        }
+
+        [MenuItem("Space & Crafts/Run Story Route and Craft (Isolated Save)")]
+        public static void RunStoryRouteAndCraft()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.StoryRouteAndCraft", true);
+        }
+
+        [MenuItem("Space & Crafts/Run Player Route and Combat (Isolated Save)")]
+        public static void RunPlayerRouteAndCombat()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.PlayerRouteAndCombat", true);
+        }
+
+        [MenuItem("Space & Crafts/Run Homecoming and Combat (Isolated Save)")]
+        public static void RunHomecomingAndCombat()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.HomecomingAndCombat", true);
+        }
+
+        [MenuItem("Space & Crafts/Run Rainbow Feel and Terrain (Isolated Save)")]
+        public static void RunRainbowFeelAndTerrain()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.RainbowFeelAndTerrain", true);
+        }
+
+        [MenuItem("Space & Crafts/Run Field Experiment Polish (Isolated Save)")]
+        public static void RunFieldExperimentPolish()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.FieldExperimentPolish", true);
+        }
+
+        [MenuItem("Space & Crafts/Run Rescue and Craft Readability (Isolated Save)")]
+        public static void RunRescueCraftReadability()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.RescueCraftReadability", true);
+        }
+
+        [MenuItem("Space & Crafts/Run Open Land Controls (Isolated Save)")]
+        public static void RunOpenLandControls()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.OpenLandControls", true);
+        }
+
+        [MenuItem("Space & Crafts/Run Field Systems (Isolated Save)")]
+        public static void RunFieldSystems()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.RainbowFieldSystems", true);
+        }
+
+        [MenuItem("Space & Crafts/Run Magnet Garden (Isolated Save)")]
+        public static void RunMagnetGarden()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.RainbowMagnetGarden", true);
+        }
+
+        [MenuItem("Space & Crafts/Run Balance Garden (Isolated Save)")]
+        public static void RunBalanceGarden()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.RainbowBalanceGarden", true);
+        }
+
+        [MenuItem("Space & Crafts/Measure Connected Land (Isolated Save)")]
+        public static void RunConnectedLand()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.RainbowConnectedLand", true);
+        }
+
+        [MenuItem("Space & Crafts/Run Pressure Jet (Isolated Save)")]
+        public static void RunPressureJet()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.RainbowPressureJet", true);
+        }
+
+        [MenuItem("Space & Crafts/Run Field Exploration (Isolated Save)")]
+        public static void RunFieldExploration()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.RainbowFieldExploration", true);
+        }
+
+        [MenuItem("Space & Crafts/Run Land Combat (Isolated Save)")]
+        public static void RunLandCombat()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.RainbowLandCombat", true);
+        }
+
+        [MenuItem("Space & Crafts/Run Craft Motion (Isolated Save)")]
+        public static void RunCraftMotion()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.CraftMotion", true);
+        }
+
+        [MenuItem("Space & Crafts/Run Splat Traversal Presentation (Isolated Save)")]
+        public static void RunSplatTraversalPresentation()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                SessionState.SetBool("SpaceAndCrafts.SplatTraversalPresentation", true);
+                SessionState.SetBool("SpaceAndCrafts.CaptureTraversalFrames", true);
+            }
+        }
+
+        [MenuItem("Space & Crafts/Run Creek Survey (Isolated Save)")]
+        public static void RunCreekSurvey()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.RainbowCreekSurvey", true);
+        }
+
+        [MenuItem("Space & Crafts/Run Creek Trail (Isolated Save)")]
+        public static void RunCreekTrail()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.RainbowCreekTrail", true);
+        }
+
+        [MenuItem("Space & Crafts/Run Portable Crossing (Isolated Save)")]
+        public static void RunPortableCrossing()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.RainbowPortableCrossing", true);
+        }
+
+        [MenuItem("Space & Crafts/Run Portable Craft (Isolated Save)")]
+        public static void RunPortableCraft()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.RainbowPortableCraft", true);
+        }
+        [MenuItem("Space & Crafts/Run Rainbow Field Pairs (Isolated Save)")]
+        public static void RunRainbowFieldPairs()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.RainbowFieldPairs", true);
+        }
+        [MenuItem("Space & Crafts/Run Splat Motion Stability (Isolated Save)")]
+        public static void RunSplatMotionStability()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.SplatMotionStability", true);
+        }
+
+        [MenuItem("Space & Crafts/Run Breezewick Route (Isolated Save)")]
+        public static void RunBreezewickRoute()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.RainbowBreezewickRoute", true);
+        }
+
+        [MenuItem("Space & Crafts/Run Breezewick Lift (Isolated Save)")]
+        public static void RunBreezewickLift() => RunBreezewick(1);
+
+        [MenuItem("Space & Crafts/Run Breezewick Span (Isolated Save)")]
+        public static void RunBreezewickSpan() => RunBreezewick(2);
+
+        private static void RunBreezewick(int choice)
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetInt("SpaceAndCrafts.RainbowBreezewickChoice", choice);
+        }
+
+        [MenuItem("Space & Crafts/Run Rainbow Encounter (Isolated Save)")]
+        public static void RunRainbowEncounter()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.RainbowEncounterOnly", true);
+        }
+
+        [MenuItem("Space & Crafts/Run Rainbow Deposits (Isolated Save)")]
+        public static void RunRainbowDeposits()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.RainbowDepositsOnly", true);
+        }
+
+        [MenuItem("Space & Crafts/Run Rainbow Field Sites (Isolated Save)")]
+        public static void RunRainbowFieldSites()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.RainbowFieldSitesOnly", true);
+        }
+
+        [MenuItem("Space & Crafts/Run Rainbow Atlas Controller (Isolated Save)")]
+        public static void RunRainbowAtlasController()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.RainbowAtlasControllerOnly", true);
+        }
+
+        [MenuItem("Space & Crafts/Run Rainbow Waystones (Isolated Save)")]
+        public static void RunRainbowWaystones()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.RainbowWaystoneOnly", true);
+        }
+
+        [MenuItem("Space & Crafts/Run Continuous Rainbow Route (Isolated Save)")]
+        public static void RunContinuousRouteProbe() => StartIsolatedArrival(
+            runSmoke: false, runContinuousRouteProbe: true);
+
         private static void StartIsolatedArrival(bool runSmoke, bool strictManualTraversal = false,
             bool runBossImpactProbe = false, bool runGroundPoundProbe = false,
             bool runGulchBoingRelayProbe = false,
@@ -115,6 +509,7 @@ namespace SpaceAndCrafts.EditorTools
             bool backstepAfterNeutral = false, bool runButtonBoltProbe = false,
             bool runDoomOrbWaterProbe = false, bool runBossEndingAcceptanceProbe = false,
             bool runGulchLandRouteProbe = false,
+            bool runContinuousRouteProbe = false, bool runLandBatchProbe = false,
             bool runPhaseGateProbe = false,
             int miteFairnessMode = -1)
         {
@@ -164,6 +559,8 @@ namespace SpaceAndCrafts.EditorTools
                 SessionState.SetBool(MiteFairnessProbeKey, miteFairnessMode >= 0);
                 SessionState.SetInt(MiteFairnessModeKey, Mathf.Max(0, miteFairnessMode));
                 SessionState.SetBool(GulchLandRouteProbeKey, runGulchLandRouteProbe);
+                SessionState.SetBool(ContinuousRouteProbeKey, runContinuousRouteProbe);
+                SessionState.SetBool(LandBatchProbeKey, runLandBatchProbe);
                 SessionState.SetBool(DoneKey, false);
                 SessionState.SetBool(PassKey, false);
                 SessionState.SetString(ReportKey, string.Empty);
@@ -229,7 +626,13 @@ namespace SpaceAndCrafts.EditorTools
                     PlayerProgressSave.Load();
                     GameSlotStore.LoadIndex();
 
-                    if (SessionState.GetBool(BossEndingProbeKey, false))
+                    if (SessionState.GetBool("SpaceAndCrafts.HubReturnAcceptance", false))
+                    {
+                        var host = new GameObject("~HubReturnAcceptanceProbe");
+                        UnityEngine.Object.DontDestroyOnLoad(host);
+                        host.AddComponent<HubReturnAcceptanceProbe>();
+                    }
+                    else if (SessionState.GetBool(BossEndingProbeKey, false))
                     {
                         var host = new GameObject("~ArrivalBossEndingAcceptanceProbe");
                         UnityEngine.Object.DontDestroyOnLoad(host);
@@ -304,6 +707,18 @@ namespace SpaceAndCrafts.EditorTools
                         var host = new GameObject("~ArrivalGulchLandRouteProbe");
                         UnityEngine.Object.DontDestroyOnLoad(host);
                         host.AddComponent<ArrivalGulchLandRouteProbe>();
+                    }
+                    else if (SessionState.GetBool(LandBatchProbeKey, false))
+                    {
+                        var host = new GameObject("~ArrivalLandBatchProbe");
+                        UnityEngine.Object.DontDestroyOnLoad(host);
+                        host.AddComponent<ArrivalLandBatchProbe>();
+                    }
+                    else if (SessionState.GetBool(ContinuousRouteProbeKey, false))
+                    {
+                        var host = new GameObject("~ArrivalContinuousRouteProbe");
+                        UnityEngine.Object.DontDestroyOnLoad(host);
+                        host.AddComponent<ArrivalContinuousRouteProbe>();
                     }
                 }
                 catch (Exception exception)
@@ -492,12 +907,57 @@ namespace SpaceAndCrafts.EditorTools
             SessionState.SetBool(GroundPoundProbeKey, false);
             SessionState.SetBool(GulchBoingRelayProbeKey, false);
             SessionState.SetBool(BossEndingProbeKey, false);
+            SessionState.SetBool("SpaceAndCrafts.HubReturnAcceptance", false);
             SessionState.SetBool(SafeApproachProbeKey, false);
             SessionState.SetBool(RattleCameraApproachProbeKey, false);
             SessionState.SetBool(ButtonBoltProbeKey, false);
             SessionState.SetBool(DoomOrbWaterProbeKey, false);
             SessionState.SetBool(MiteFairnessProbeKey, false);
             SessionState.SetBool(GulchLandRouteProbeKey, false);
+            SessionState.SetBool(ContinuousRouteProbeKey, false);
+            SessionState.SetBool(LandBatchProbeKey, false);
+            SessionState.SetBool("SpaceAndCrafts.RainbowContinuousWalk", false);
+            SessionState.SetBool("SpaceAndCrafts.RainbowWaystoneOnly", false);
+            SessionState.SetBool("SpaceAndCrafts.RainbowAtlasControllerOnly", false);
+            SessionState.SetBool("SpaceAndCrafts.RainbowFieldSitesOnly", false);
+            SessionState.SetBool("SpaceAndCrafts.RainbowDepositsOnly", false);
+            SessionState.EraseBool("SpaceAndCrafts.OpenLandControls");
+            SessionState.EraseBool("SpaceAndCrafts.RescueCraftReadability");
+            SessionState.EraseBool("SpaceAndCrafts.FieldExperimentPolish");
+            SessionState.EraseBool("SpaceAndCrafts.RainbowFeelAndTerrain");
+            SessionState.EraseBool("SpaceAndCrafts.HomecomingAndCombat");
+            SessionState.EraseBool("SpaceAndCrafts.PlayerRouteAndCombat");
+            SessionState.EraseBool("SpaceAndCrafts.StoryRouteAndCraft");
+            SessionState.EraseBool("SpaceAndCrafts.CraftMotion");
+            SessionState.EraseBool("SpaceAndCrafts.SplatTraversalPresentation");
+            SessionState.EraseBool("SpaceAndCrafts.RainbowLandCombat");
+            SessionState.EraseBool("SpaceAndCrafts.RainbowFieldExploration");
+            SessionState.EraseBool("SpaceAndCrafts.RainbowPressureJet");
+            SessionState.EraseBool("SpaceAndCrafts.RainbowConnectedLand");
+            SessionState.EraseBool("SpaceAndCrafts.RainbowFieldSupply");
+            SessionState.EraseBool("SpaceAndCrafts.RainbowHubJetExperiment");
+            SessionState.EraseBool("SpaceAndCrafts.SplatRendererContinuity");
+            SessionState.EraseBool("SpaceAndCrafts.RainbowAtlasZoom");
+            SessionState.EraseBool("SpaceAndCrafts.RainbowPressureLab");
+            SessionState.EraseBool("SpaceAndCrafts.RainbowLandmarkWalk");
+            SessionState.EraseInt("SpaceAndCrafts.CastleCraftChoice");
+            SessionState.EraseBool("SpaceAndCrafts.RainbowCastleLand");
+            SessionState.EraseBool("SpaceAndCrafts.RainbowBalanceGarden");
+            SessionState.EraseBool("SpaceAndCrafts.RainbowFieldSystems");
+            SessionState.EraseBool("SpaceAndCrafts.RainbowMagnetGarden");
+            SessionState.EraseInt("SpaceAndCrafts.RainbowSignalRelay");
+            SessionState.EraseBool("SpaceAndCrafts.CaptureTraversalFrames");
+            SessionState.EraseBool("SpaceAndCrafts.RainbowCreekSurvey");
+            SessionState.EraseBool("SpaceAndCrafts.RainbowCreekTrail");
+            SessionState.EraseBool("SpaceAndCrafts.RainbowPortableCrossing");
+            SessionState.EraseBool("SpaceAndCrafts.RainbowPortableCraft");
+            SessionState.EraseBool("SpaceAndCrafts.RainbowFieldPairs");
+            SessionState.EraseBool("SpaceAndCrafts.RainbowCastleBridgeWalk");
+            SessionState.EraseBool("SpaceAndCrafts.RainbowLostCourier");
+            SessionState.EraseBool("SpaceAndCrafts.SplatMotionStability");
+            SessionState.EraseBool("SpaceAndCrafts.RainbowBreezewickRoute");
+            SessionState.EraseInt("SpaceAndCrafts.RainbowBreezewickChoice");
+            SessionState.SetBool("SpaceAndCrafts.RainbowEncounterOnly", false);
             SessionState.EraseInt(MiteFairnessModeKey);
             ArrivalPlayModeSmokeBridge.StrictManualTraversal = false;
             SessionState.SetBool(DoneKey, false);

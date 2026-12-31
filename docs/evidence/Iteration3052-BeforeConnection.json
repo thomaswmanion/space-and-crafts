@@ -1,0 +1,155 @@
+[
+  {
+    "event": "target",
+    "elapsedSeconds": 0,
+    "position": {
+      "x": 0,
+      "y": 0.2949999272823334,
+      "z": -1.079999566078186
+    },
+    "target": "material_rainbow_field_resin",
+    "targetPosition": {
+      "x": -497,
+      "y": 12.507356643676758,
+      "z": -8
+    },
+    "distance": 497.0481731241002,
+    "owned": []
+  },
+  {
+    "event": "progress",
+    "elapsedSeconds": 15,
+    "position": {
+      "x": -4.858034133911133,
+      "y": 0.950505256652832,
+      "z": 6.892618179321289
+    },
+    "target": "material_rainbow_field_resin",
+    "targetPosition": {
+      "x": -497,
+      "y": 12.507356643676758,
+      "z": -8
+    },
+    "distance": 492.3672457046403,
+    "owned": []
+  },
+  {
+    "event": "progress",
+    "elapsedSeconds": 30,
+    "position": {
+      "x": -7.5783233642578125,
+      "y": 0.42388880252838135,
+      "z": 18.67156410217285
+    },
+    "target": "material_rainbow_field_resin",
+    "targetPosition": {
+      "x": -497,
+      "y": 12.507356643676758,
+      "z": -8
+    },
+    "distance": 490.14788573714907,
+    "owned": []
+  },
+  {
+    "event": "progress",
+    "elapsedSeconds": 45,
+    "position": {
+      "x": -14.469110488891602,
+      "y": 0.8106140494346619,
+      "z": 28.514638900756836
+    },
+    "target": "material_rainbow_field_resin",
+    "targetPosition": {
+      "x": -497,
+      "y": 12.507356643676758,
+      "z": -8
+    },
+    "distance": 483.9105063815356,
+    "owned": []
+  },
+  {
+    "event": "progress",
+    "elapsedSeconds": 61,
+    "position": {
+      "x": -28.31156349182129,
+      "y": 6.999114036560059,
+      "z": 33.366119384765625
+    },
+    "target": "material_rainbow_field_resin",
+    "targetPosition": {
+      "x": -497,
+      "y": 12.507356643676758,
+      "z": -8
+    },
+    "distance": 470.51036795105347,
+    "owned": []
+  },
+  {
+    "event": "progress",
+    "elapsedSeconds": 76,
+    "position": {
+      "x": -35.06307601928711,
+      "y": 1.5892367362976074,
+      "z": 37.52701950073242
+    },
+    "target": "material_rainbow_field_resin",
+    "targetPosition": {
+      "x": -497,
+      "y": 12.507356643676758,
+      "z": -8
+    },
+    "distance": 464.1750006639554,
+    "owned": []
+  },
+  {
+    "event": "direct-fallback",
+    "elapsedSeconds": 79,
+    "position": {
+      "x": -35.14999771118164,
+      "y": 1.5892367362976074,
+      "z": 37.383262634277344
+    },
+    "target": "material_rainbow_field_resin",
+    "targetPosition": {
+      "x": -497,
+      "y": 12.507356643676758,
+      "z": -8
+    },
+    "distance": 464.07441767621,
+    "owned": []
+  },
+  {
+    "event": "progress",
+    "elapsedSeconds": 91,
+    "position": {
+      "x": -4.111598968505859,
+      "y": 0.29500001668930054,
+      "z": -1.0595322847366333
+    },
+    "target": "material_rainbow_field_resin",
+    "targetPosition": {
+      "x": -497,
+      "y": 12.507356643676758,
+      "z": -8
+    },
+    "distance": 492.93726371972485,
+    "owned": []
+  },
+  {
+    "event": "stalled",
+    "elapsedSeconds": 96,
+    "position": {
+      "x": -7.6649322509765625,
+      "y": 0.29885542392730713,
+      "z": -1.0595322847366333
+    },
+    "target": "material_rainbow_field_resin",
+    "targetPosition": {
+      "x": -497,
+      "y": 12.507356643676758,
+      "z": -8
+    },
+    "distance": 489.38428522077413,
+    "owned": []
+  }
+]

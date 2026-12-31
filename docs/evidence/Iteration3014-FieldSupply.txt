@@ -1,0 +1,7 @@
+Iteration 3014 | 2026-12-30 | Field Supply Expedition
+
+Unity compiled successfully. The isolated ArrivalLandBatch probe used production interaction handlers and checked ground support at all four sites. An invalid delivery was rejected, assembly succeeded, depots 3, 1 and 2 completed, duplicate deliveries did not change progress, and the final claim appeared in the save. Travel was staged, not walked. An initial ground ray hit the interaction collider; it was made a trigger so it no longer obstructs ground or movement. Retest passed.
+
+WebGL build Builds/Iteration3014-FieldSupply-WebGL succeeded with 0 errors, 1 toolchain warning, 124714467 bytes, 176.1 seconds. The compiler log reported deprecated JS library symbol $stackTrace. Browser smoke reached the title and Arrival. The task-owned preview was closed. The expedition was not walked in WebGL.
+
+Unity CLI workflow references read included unity-cli.md, playmode-verification-loop.md and build-run-test.md. Computer Use guidance and confirmations were consulted to inspect the live build window.

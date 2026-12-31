@@ -20,6 +20,7 @@ namespace SpaceAndCrafts.Player
     [DisallowMultipleComponent]
     public sealed class SplatAbilityController : MonoBehaviour
     {
+        private const float WaterTapBufferSeconds = 0.30f;
         private const float WaterJetMinimumVisibleSeconds = 0.20f;
         private const float WaterSpraySfxRepeatSeconds = 0.55f;
         private const float WaterSprayCaptionRepeatSeconds = 1.5f;
@@ -52,12 +53,15 @@ namespace SpaceAndCrafts.Player
         private SplatMotor _motor;
         private SplatSkeletonAnimator _skeleton;
         private SplatMeshyAnimatorDriver _meshAnimator;
+        private SplatShimmerPresentation _shimmerPresentation;
         private LineRenderer _waterJet;
         private LineRenderer _waterJetCore;
         private ParticleSystem _waterDrops;
         private Material _waterMaterial;
         private Material _waterParticleMaterial;
         private float _nextWaterShotAt;
+        private float _waterTapExpiresAt = -1f;
+        private float _waterRecoilAt = -10f;
         private float _nextWaterAimScanAt;
         private float _nextWaterSpraySfxAt;
         private float _nextWaterSprayCaptionAt;
@@ -77,6 +81,7 @@ namespace SpaceAndCrafts.Player
         public bool IsInvisible => Time.time < _invisibleUntil;
         public bool IsPhased => Time.time < _phasedUntil;
         public bool WaterReactiveCraftUnderAim { get; private set; }
+        public bool WaterBlockedByBossUnderAim { get; private set; }
         public float InvisibilitySecondsRemaining => Mathf.Max(0f, _invisibleUntil - Time.time);
         public float InvisibilityCooldownRemaining => Mathf.Max(0f, _invisibilityReadyAt - Time.time);
         public float PhaseSecondsRemaining => Mathf.Max(0f, _phasedUntil - Time.time);
@@ -96,6 +101,7 @@ namespace SpaceAndCrafts.Player
         public bool LastWaterFirstRawHitHasBossParentForDiagnostics { get; private set; }
         public Vector3 LastWaterRayOriginForDiagnostics { get; private set; }
         public Vector3 LastWaterRayDirectionForDiagnostics { get; private set; }
+        public Vector3 LastWaterHitPointForDiagnostics { get; private set; }
         public string LastWaterSelectedColliderNameForDiagnostics { get; private set; } = string.Empty;
         public bool LastWaterSelectedColliderIsTriggerForDiagnostics { get; private set; }
         public string LastWaterReactiveTargetTypeForDiagnostics { get; private set; } = string.Empty;
@@ -120,7 +126,11 @@ namespace SpaceAndCrafts.Player
             _meshAnimator = SplatMeshyAnimatorDriver.FindForPlayer(transform);
             if (aimCamera == null) aimCamera = Camera.main;
             ResolveWaterMuzzle();
+            SplatFieldPack.CreateFor(transform);
             RefreshCharacterRenderers();
+            _shimmerPresentation = GetComponent<SplatShimmerPresentation>()
+                ?? gameObject.AddComponent<SplatShimmerPresentation>();
+            _shimmerPresentation.Initialize(_characterRenderers);
             CreateWaterPresentation();
         }
 
@@ -159,11 +169,13 @@ namespace SpaceAndCrafts.Player
         private void OnDisable()
         {
             GameEvents.PlayerRespawned -= OnPlayerRespawned;
+            _waterTapExpiresAt = -1f;
             _invisibleUntil = 0f;
             _phasedUntil = 0f;
             _motor?.ClearAimFacingDirection();
             CancelPhaseCollisions();
             ApplyHiddenState(false);
+            _shimmerPresentation?.SetState(false, false, Vector3.zero, Vector3.up, false, 0f);
             if (_waterJet != null) _waterJet.enabled = false;
             if (_waterJetCore != null) _waterJetCore.enabled = false;
             if (_waterDrops != null) _waterDrops.Stop(true, ParticleSystemStopBehavior.StopEmitting);
@@ -181,7 +193,9 @@ namespace SpaceAndCrafts.Player
             // let its mouse or gamepad input fire abilities behind the menu.
             if (GameplayPauseMenu.IsPaused)
             {
+                _waterTapExpiresAt = -1f;
                 WaterReactiveCraftUnderAim = false;
+                WaterBlockedByBossUnderAim = false;
                 _motor?.ClearAimFacingDirection();
                 return;
             }
@@ -196,21 +210,27 @@ namespace SpaceAndCrafts.Player
             if (input == null)
             {
                 WaterReactiveCraftUnderAim = false;
+                WaterBlockedByBossUnderAim = false;
                 return;
             }
 
             RefreshWaterAimTargetState();
 
-            if (input.WaterGunPressedThisFrame && Time.time >= _nextWaterShotAt)
+            // A short click can be released between input updates. Buffer a press
+            // briefly so taps and controller triggers both produce a shot.
+            if (input.WaterGunPressedThisFrame)
+                _waterTapExpiresAt = Time.time + Mathf.Min(WaterTapBufferSeconds,
+                    Mathf.Max(0.1f, waterRepeatSeconds + 0.02f));
+
+            bool bufferedWaterTap = Time.time <= _waterTapExpiresAt;
+            if ((input.WaterGunHeld || bufferedWaterTap) && Time.time >= _nextWaterShotAt)
             {
+                _waterTapExpiresAt = -1f;
                 if (_skeleton != null && _skeleton.enabled)
                     _skeleton.PlayAction(SplatSkeletonAnimator.Action.Interact, 0.34f);
                 else
                     _meshAnimator?.TriggerUseInvention();
-            }
 
-            if (input.WaterGunHeld && Time.time >= _nextWaterShotAt)
-            {
                 FireWaterShot();
                 _nextWaterShotAt = Time.time + waterRepeatSeconds;
             }
@@ -267,6 +287,15 @@ namespace SpaceAndCrafts.Player
             // must remain distinct so craft enemies only ignore Splat when cloaked.
             var shouldHide = IsInvisible || IsPhased;
             if (shouldHide != _lastHiddenState) ApplyHiddenState(shouldHide);
+            if (_shimmerPresentation != null)
+            {
+                var remaining = IsPhased ? PhaseSecondsRemaining / Mathf.Max(0.01f, phaseDuration)
+                    : InvisibilitySecondsRemaining / Mathf.Max(0.01f, invisibilityDuration);
+                _shimmerPresentation.SetState(shouldHide, IsPhased,
+                    _motor != null ? _motor.GroundSupportPoint : transform.position,
+                    _motor != null ? _motor.GroundNormal : Vector3.up,
+                    _motor != null && _motor.IsGrounded, remaining);
+            }
         }
 
         private void AlignWaterSprayer(Vector3? targetPoint = null)
@@ -315,9 +344,13 @@ namespace SpaceAndCrafts.Player
 
         private void SetSprayerPose(Transform sprayerRoot, Transform hand, Vector3 aimDirection)
         {
+            // A short physical nozzle kick makes each pulse readable even when
+            // the stream lands on a similarly colored surface.
+            var recoil = Mathf.Clamp01(1f - (Time.unscaledTime - _waterRecoilAt) / 0.12f);
             sprayerRoot.SetPositionAndRotation(
-                hand.position + aimDirection * 0.10f + transform.up * 0.02f,
-                Quaternion.LookRotation(aimDirection, transform.up));
+                hand.position + aimDirection * (0.10f - 0.035f * recoil) + transform.up * 0.02f,
+                Quaternion.LookRotation(aimDirection, transform.up)
+                    * Quaternion.Euler(-4f * recoil, 0f, 0f));
         }
 
         private void FireWaterShot()
@@ -374,8 +407,12 @@ namespace SpaceAndCrafts.Player
             LastWaterReceiveWaterShotAcceptedForDiagnostics = false;
             WaterReactiveCraftUnderAim = closestIndex >= 0
                 && _waterHits[closestIndex].collider.GetComponentInParent<IWaterReactiveCraft>() != null;
+            WaterBlockedByBossUnderAim = !WaterReactiveCraftUnderAim && closestIndex >= 0
+                && _waterHits[closestIndex].collider.GetComponentInParent<ScrapStormSentinel>() != null;
 
             var end = closestIndex >= 0 ? _waterHits[closestIndex].point : ray.origin + ray.direction * waterRange;
+            LastWaterHitPointForDiagnostics = end;
+            _waterRecoilAt = Time.unscaledTime;
             _waterSprayerAimTarget = end;
             _hasWaterSprayerAimTarget = true;
             AlignWaterSprayer(end);
@@ -399,7 +436,12 @@ namespace SpaceAndCrafts.Player
             if (_waterDrops != null)
             {
                 _waterDrops.transform.position = end;
-                _waterDrops.Emit(closestIndex >= 0 ? 8 : 4);
+                // Surface impacts fan outward from the actual contact normal.
+                // World-space particles remain on the surface as Splat moves.
+                if (closestIndex >= 0)
+                    EmitWaterImpact(end, _waterHits[closestIndex].normal);
+                else
+                    _waterDrops.Emit(4);
             }
             WaterShotsForDiagnostics++;
 
@@ -434,11 +476,37 @@ namespace SpaceAndCrafts.Player
             }
         }
 
+        private float _nextContactRippleAt;
+
+        private void EmitWaterImpact(Vector3 point, Vector3 normal)
+        {
+            normal = normal.sqrMagnitude > 0.01f ? normal.normalized : Vector3.up;
+            if (Time.time >= _nextContactRippleAt)
+            {
+                SplatContactFeedback.Ensure(gameObject).Water(point, normal);
+                _nextContactRippleAt = Time.time + .12f;
+            }
+            var tangent = Vector3.Cross(normal, Mathf.Abs(normal.y) < 0.9f ? Vector3.up : Vector3.right).normalized;
+            var bitangent = Vector3.Cross(normal, tangent);
+            for (var i = 0; i < 8; i++)
+            {
+                var angle = (i + WaterShotsForDiagnostics * 0.37f) * (Mathf.PI * 2f / 8f);
+                var radial = tangent * Mathf.Cos(angle) + bitangent * Mathf.Sin(angle);
+                var particle = new ParticleSystem.EmitParams
+                {
+                    position = point + normal * 0.025f,
+                    velocity = normal * (1.1f + (i % 3) * 0.3f) + radial * (0.8f + (i % 2) * 0.45f)
+                };
+                _waterDrops.Emit(particle, 1);
+            }
+        }
+
         private void RefreshWaterAimTargetState()
         {
             if (input == null || !input.WaterGunHeld || aimCamera == null)
             {
                 WaterReactiveCraftUnderAim = false;
+                WaterBlockedByBossUnderAim = false;
                 return;
             }
 
@@ -448,6 +516,8 @@ namespace SpaceAndCrafts.Player
             var targetIndex = SelectWaterShotTarget(ray, out _);
             WaterReactiveCraftUnderAim = targetIndex >= 0
                 && _waterHits[targetIndex].collider.GetComponentInParent<IWaterReactiveCraft>() != null;
+            WaterBlockedByBossUnderAim = !WaterReactiveCraftUnderAim && targetIndex >= 0
+                && _waterHits[targetIndex].collider.GetComponentInParent<ScrapStormSentinel>() != null;
         }
 
         private int SelectWaterShotTarget(Ray ray, out int hitCount)
@@ -518,6 +588,7 @@ namespace SpaceAndCrafts.Player
             _invisibilityReadyAt = Time.time + invisibilityCooldown;
             ApplyHiddenState(true);
             EmitShimmerBurst();
+            SplatContactFeedback.Ensure(gameObject).AbilityPulse(_motor, false);
             TempSfxPlayer.PlayToastBlip();
             GameEvents.RaisePlayerCaptionRequested("Splat: [shimmers out of sight]", 1.5f);
             GameplayFeedback.Toast("Shimmer cloak! Craft scouts lose your trail.");
@@ -543,6 +614,7 @@ namespace SpaceAndCrafts.Player
             PhaseActivationsForDiagnostics++;
             ApplyHiddenState(true);
             EmitShimmerBurst();
+            SplatContactFeedback.Ensure(gameObject).AbilityPulse(_motor, true);
             TempSfxPlayer.PlayPingline();
             GameEvents.RaisePlayerCaptionRequested("Splat: [phases through paper]", 1.5f);
             GameplayFeedback.Toast("Slip through the paper! Keep moving.");
@@ -589,6 +661,7 @@ namespace SpaceAndCrafts.Player
             _invisibleUntil = 0f;
             _phasedUntil = 0f;
             _invisibilityReadyAt = 0f;
+            _waterTapExpiresAt = -1f;
             _hasWaterSprayerAimTarget = false;
             _motor?.ClearAimFacingDirection();
             if (_waterJet != null) _waterJet.enabled = false;
@@ -656,8 +729,8 @@ namespace SpaceAndCrafts.Player
             _waterJet = jetObject.AddComponent<LineRenderer>();
             _waterJet.useWorldSpace = true;
             _waterJet.positionCount = 4;
-            _waterJet.startWidth = 0.085f;
-            _waterJet.endWidth = 0.018f;
+            _waterJet.startWidth = 0.20f;
+            _waterJet.endWidth = 0.10f;
             _waterJet.numCapVertices = 3;
             _waterJet.numCornerVertices = 2;
             _waterJet.material = _waterMaterial;
@@ -675,8 +748,8 @@ namespace SpaceAndCrafts.Player
             _waterJetCore = coreObject.AddComponent<LineRenderer>();
             _waterJetCore.useWorldSpace = true;
             _waterJetCore.positionCount = 4;
-            _waterJetCore.startWidth = 0.30f;
-            _waterJetCore.endWidth = 0.12f;
+            _waterJetCore.startWidth = 0.055f;
+            _waterJetCore.endWidth = 0.018f;
             _waterJetCore.numCapVertices = 3;
             _waterJetCore.numCornerVertices = 2;
             _waterJetCore.material = _waterMaterial;

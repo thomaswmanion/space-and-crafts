@@ -1,0 +1,13 @@
+Iteration 2931 - Rescue facing and checkpoint guidance (2026-12-29)
+
+Implemented
+- King staging turns toward Splat's planar position. Rescue close-ups orient both actors toward each other and restore their prior rotations after the cinematic.
+- The staged acceptance probe now requires mutual close-up facing in addition to safe framing.
+- Gulch gives a one-time explanation when the near-bank approach was missed and directs the player toward Castle after a valid checkpoint. Other checkpoints retain their generic confirmation.
+
+Verification
+- Compilation completed with no errors. The isolated staged Rattle-to-hub probe passed three production input hits, rescue, the new mutual-facing assertions, route unlocks and save reload. Facing was sampled during the close-ups, before camera restoration.
+- The isolated Gulch route passed its negative far-bank test and valid crossing, with 41/42 grounded samples, 42/42 deck rays and 263/263 camera body samples in frame. One sample at the far edge was ungrounded.
+- Release WebGL build succeeded, 124425451 bytes, 157.9 seconds, 0 errors and 0 warnings.
+- Visual appearance of the authored FBX facing, natural play, checkpoint toast readability and full first-clear duration remain unreviewed. A root-facing assertion does not prove the character's rendered face is readable.
+- Play Mode stopped; temporary run-in-background override restored to false. Editor remains on 7800.

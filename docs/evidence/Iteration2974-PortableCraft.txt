@@ -1,0 +1,8 @@
+Iteration 2974 | Local date 2026-12-29
+Gate: place, use, restore and remove a portable field craft.
+Unity compile: 0 errors, 4 existing obsolete API warnings after integration.
+Isolated Play Mode: locked and unsupported placement rejected, live sling placement and launch passed, disk record and fresh-kit reconstruction passed, removal persisted.
+Initial unsupported-ground probe waited a frame and player respawn safety returned Splat to the checkpoint. Immediate check passed on retest.
+Limits: full scene Continue, span placement, natural controls, controller UI and visual quality remain unreviewed.
+WebGL build build_a6d9ebc99430 succeeded, 124628222 bytes, 167584 ms, 0 warnings and 0 errors. Chrome reached Arrival. Screenshot: Iteration2974-Arrival-WebGL.png.
+Task-owned preview port 49435 closed. Unity service remains on 7800.

@@ -1,0 +1,195 @@
+[
+  {
+    "event": "target",
+    "elapsedSeconds": 0,
+    "position": {
+      "x": 0,
+      "y": 0.2949999272823334,
+      "z": -1.079999566078186
+    },
+    "target": "material_rainbow_field_resin",
+    "targetPosition": {
+      "x": -85,
+      "y": 5.620269775390625,
+      "z": 8
+    },
+    "distance": 85.48360306000198,
+    "owned": []
+  },
+  {
+    "event": "progress",
+    "elapsedSeconds": 15,
+    "position": {
+      "x": -4.598891735076904,
+      "y": 0.2970651090145111,
+      "z": 6.760059833526611
+    },
+    "target": "material_rainbow_field_resin",
+    "targetPosition": {
+      "x": -85,
+      "y": 5.620269775390625,
+      "z": 8
+    },
+    "distance": 80.41066883097241,
+    "owned": []
+  },
+  {
+    "event": "progress",
+    "elapsedSeconds": 31,
+    "position": {
+      "x": -9.451985359191895,
+      "y": 0.8358068466186523,
+      "z": 12.740132331848145
+    },
+    "target": "material_rainbow_field_resin",
+    "targetPosition": {
+      "x": -85,
+      "y": 5.620269775390625,
+      "z": 8
+    },
+    "distance": 75.6965743656289,
+    "owned": []
+  },
+  {
+    "event": "direct-fallback",
+    "elapsedSeconds": 36,
+    "position": {
+      "x": -10.27873706817627,
+      "y": 0.8118299245834351,
+      "z": 17.034408569335938
+    },
+    "target": "material_rainbow_field_resin",
+    "targetPosition": {
+      "x": -85,
+      "y": 5.620269775390625,
+      "z": 8
+    },
+    "distance": 75.26544806433047,
+    "owned": []
+  },
+  {
+    "event": "progress",
+    "elapsedSeconds": 46,
+    "position": {
+      "x": -17.666362762451172,
+      "y": 3.180994987487793,
+      "z": 16.963035583496094
+    },
+    "target": "material_rainbow_field_resin",
+    "targetPosition": {
+      "x": -85,
+      "y": 5.620269775390625,
+      "z": 8
+    },
+    "distance": 67.92756959076954,
+    "owned": []
+  },
+  {
+    "event": "progress",
+    "elapsedSeconds": 61,
+    "position": {
+      "x": -34.21718978881836,
+      "y": 5.589090824127197,
+      "z": 13.846107482910156
+    },
+    "target": "material_rainbow_field_resin",
+    "targetPosition": {
+      "x": -85,
+      "y": 5.620269775390625,
+      "z": 8
+    },
+    "distance": 51.11820405341557,
+    "owned": []
+  },
+  {
+    "event": "progress",
+    "elapsedSeconds": 76,
+    "position": {
+      "x": -54.52835464477539,
+      "y": 4.116685390472412,
+      "z": 10.352423667907715
+    },
+    "target": "material_rainbow_field_resin",
+    "targetPosition": {
+      "x": -85,
+      "y": 5.620269775390625,
+      "z": 8
+    },
+    "distance": 30.56231450279762,
+    "owned": []
+  },
+  {
+    "event": "progress",
+    "elapsedSeconds": 91,
+    "position": {
+      "x": -77.48613739013672,
+      "y": 5.357931137084961,
+      "z": 7.111588001251221
+    },
+    "target": "material_rainbow_field_resin",
+    "targetPosition": {
+      "x": -85,
+      "y": 5.620269775390625,
+      "z": 8
+    },
+    "distance": 7.5662016361859035,
+    "owned": []
+  },
+  {
+    "event": "target",
+    "elapsedSeconds": 96,
+    "position": {
+      "x": -83.47498321533203,
+      "y": 5.5397539138793945,
+      "z": 7.815280437469482
+    },
+    "target": "material_rainbow_field_coil",
+    "targetPosition": {
+      "x": -105,
+      "y": 5.110555171966553,
+      "z": 50
+    },
+    "distance": 47.35902144417241,
+    "owned": [
+      "material_rainbow_field_resin"
+    ]
+  },
+  {
+    "event": "progress",
+    "elapsedSeconds": 107,
+    "position": {
+      "x": -73.88822937011719,
+      "y": 2.6403214931488037,
+      "z": 21.734220504760742
+    },
+    "target": "material_rainbow_field_coil",
+    "targetPosition": {
+      "x": -105,
+      "y": 5.110555171966553,
+      "z": 50
+    },
+    "distance": 42.034468739356356,
+    "owned": [
+      "material_rainbow_field_resin"
+    ]
+  },
+  {
+    "event": "progress",
+    "elapsedSeconds": 122,
+    "position": {
+      "x": -84.2179946899414,
+      "y": 3.203547239303589,
+      "z": 40.913726806640625
+    },
+    "target": "material_rainbow_field_coil",
+    "targetPosition": {
+      "x": -105,
+      "y": 5.110555171966553,
+      "z": 50
+    },
+    "distance": 22.681536659839974,
+    "owned": [
+      "material_rainbow_field_resin"
+    ]
+  }
+]

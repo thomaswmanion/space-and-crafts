@@ -1,0 +1,8 @@
+Iteration 2968 | Local date 2026-12-29
+Gate: follow an optional regional trail toward the Breezewick keeper with an accurate atlas target.
+Unity compile: 0 errors, 4 existing obsolete API warnings.
+Isolated Play Mode: 41 trail samples grounded; max terrain offset 0.00 m; atlas target correct.
+Limits: walking, rendered trail readability and stage-by-stage UI interaction unreviewed.
+WebGL build build_f5d1b210f5e5: succeeded, 124612489 bytes, 166826 ms, 0 warnings, 0 errors.
+Chrome reached Arrival. The trail itself was not visited in WebGL. Screenshot: Iteration2968-Arrival-WebGL.png.
+Task-owned preview port 49435 closed. Unity service remains on 7800.

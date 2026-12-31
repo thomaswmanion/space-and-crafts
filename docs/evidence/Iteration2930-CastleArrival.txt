@@ -1,0 +1,14 @@
+Iteration 2930 - Castle approach and rescue (2026-12-29)
+
+Implemented
+- Arrival coach points toward the Castle courtyard with camera-relative bearing and distance before Rattle activates, then resumes relay guidance.
+- Splat's grounded idle overlay settles before blending in, with lower yaw and roll and a faster fade when moving.
+- Rattle phase and windup cues explain slam and relay openings.
+- After the rescue panorama, the hub displays first-clear time when recorded and directs players to the star-road board. Historical or unrecorded times are not invented.
+
+Verification
+- Initial compile found two local-name collisions in the coach. Renamed the locals and recompilation completed without errors.
+- Isolated staged Rattle-to-hub acceptance passed three production input hits, phase patterns, rescue shots, ship/world persistence, nine routes and reload restoration. King facing Splat was false; the pose still needs repair.
+- Release WebGL build succeeded, 124420440 bytes, 162.7 seconds, 0 errors and 0 warnings.
+- Natural approach, Splat idle appearance, phase cue readability and the new post-vista toast were not visually reviewed. The staged fight does not establish a continuous first clear or human duration. No extra playable minutes measured.
+- Play Mode stopped. No preview opened. Editor service retained on 7800.

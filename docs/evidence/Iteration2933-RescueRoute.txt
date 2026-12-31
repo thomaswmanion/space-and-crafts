@@ -1,0 +1,16 @@
+Iteration 2933 - Rescue route and Splat feedback (2026-12-29)
+
+Implemented
+- Added a resource-included URP rim shader for Splat's ability echo and a separate vertex-color ground ring material. Added short water nozzle recoil.
+- Split the field journal into five pages, including a dedicated trail repairs page and Creek Survey discovery.
+- Creek Survey restores the compass orientation on load and handles duplicate claims safely. The discovery registry accepts missing saved lists.
+- Extended the isolated virtual-keyboard route through Rattle, rescue, ship unlock and Continue reload. The driver approaches during recovery and detects production respawns.
+
+Verification
+- Final Editor run collected parts, crafted Boing, surveyed the creek, crossed Gulch, landed three Rattle hits (0->1->2->3), rescued the King, and restored survey, nine roads and ship on reload. No warp detected. Automated first-clear clock 31.9 seconds is not human playtime.
+- Earlier attempts exposed a rotating-target approach and knockback during the wait. The corrected input driver passed without position writes.
+- C# compile passed. Release WebGL build 283f2087ef53 succeeded, 124432982 bytes, 182.5 s, 0 errors and warnings. Browser smoke reached the Unity splash only; final gameplay appearance and shader rendering remain unreviewed.
+- Editor Play Mode stopped and run-in-background restored to false. Isolated preview closed; only Editor port 7800 remains.
+
+Open
+- Human movement, visual shimmer and water recoil, journal layout and audio remain unreviewed. Full human first-clear time, reference-device performance and nine playable later kingdoms remain unverified.

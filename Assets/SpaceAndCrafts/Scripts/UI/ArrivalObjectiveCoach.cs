@@ -26,6 +26,12 @@ namespace SpaceAndCrafts.UI
         private Text _goal;
         private Text _tip;
         private Text _sideQuestLine;
+        private RainbowHubRouteBoard _hubBoard;
+        private float _nextHubBoardSearch;
+        public string HubGuideTextForDiagnostics => _sideQuestLine != null ? _sideQuestLine.text : string.Empty;
+        private static bool IsRainbowHubOpen() =>
+            SceneManager.GetActiveScene().name == "RainbowWorld_Arrival"
+            && PlayerProgressSave.HasCompletedWorld("RainbowWorld_Arrival");
         private Text _partCounter;
         private CanvasGroup _tipCanvasGroup;
         private SplatMotor _splatMotor;
@@ -65,7 +71,13 @@ namespace SpaceAndCrafts.UI
         private float _routeHintRefreshAt;
         private Transform _gulchCheckpoint;
         private BossWeakPoint _arrivalRelay;
+        private ScrapStormSentinel _arrivalBoss;
+        private CastlePowerGate _castleGate;
+        private bool _bossApproachActive;
+        private bool _powerHintActive;
         private bool _relayHintVisible;
+        private bool _trackingCraftedFlight;
+        private int _craftedFlightLandingSequence;
         private float _relayHintRefreshAt;
         private Transform _arrivalBuildSite;
         private string _lastPartWaypointTargetId;
@@ -491,6 +503,23 @@ namespace SpaceAndCrafts.UI
                 return;
             }
 
+            if (IsRainbowHubOpen())
+            {
+                RefreshHubWayfinder();
+                return;
+            }
+
+            // Either signal can open the castle without building Boing-O-Matic.
+            // Keep the main route available after a player chooses that path.
+            if (CastleSignalPowered())
+            {
+                if (_questDirector != null && !_questDirector.HasReachedCheckpoint("Checkpoint_GulchFar"))
+                    RefreshGulchWayfinder(force: true);
+                else RefreshRelayWayfinder();
+                return;
+            }
+            if (RefreshCastlePowerHint()) return;
+
             // The three parts do not auto-build the invention. Point back to the
             // actual Workshop bench so the player can finish the crafting loop
             // before entering Rattle's arena.
@@ -510,6 +539,8 @@ namespace SpaceAndCrafts.UI
             // path. The optional-trail row is temporarily reused so this adds no
             // competing HUD panel or sky marker; optional content returns at the
             // checkpoint and after the main crossing objective is complete.
+            if (_crafted && !CastleSignalPowered() && RefreshCastlePowerHint()) return;
+
             if (_crafted && _questDirector != null
                 && !_questDirector.HasReachedCheckpoint("Checkpoint_GulchFar"))
             {
@@ -613,10 +644,9 @@ namespace SpaceAndCrafts.UI
 
         private void UpdateCore()
         {
-            RefreshPartWayfinder();
-            RefreshWorkshopWayfinder();
             RefreshGulchWayfinder();
             RefreshRelayWayfinder();
+            RefreshCraftedLandingCue();
 
             if (_ribbonBridgeCompletionCueUntil > 0f
                 && Time.unscaledTime >= _ribbonBridgeCompletionCueUntil)
@@ -759,6 +789,7 @@ namespace SpaceAndCrafts.UI
             }
 
             var delta = targetPickup.transform.position - _splatMotor.transform.position;
+            var height = delta.y;
             delta.y = 0f;
             var distance = delta.magnitude;
             var camera = Camera.main;
@@ -790,7 +821,16 @@ namespace SpaceAndCrafts.UI
             var controls = group.IndexOf("Gamepad", System.StringComparison.OrdinalIgnoreCase) >= 0
                 ? "Left Stick"
                 : KeysForSector(sector);
-            SetSideQuestHint($"{partName} {bearing} {controls} {distance:0.0}m");
+            // Close to a pickup, show the action instead of steering keys.
+            if (distance < 2.5f && Mathf.Abs(height) < 1.8f)
+            {
+                SetSideQuestHint($"{partName} nearby · Walk through to collect");
+                return;
+            }
+
+            var elevation = height > 1.8f ? " · Higher ground"
+                : height < -1.8f ? " · Lower ground" : string.Empty;
+            SetSideQuestHint($"{partName} {bearing} {controls} {distance:0.0}m{elevation}");
         }
 
         private string NextMissingPartId()
@@ -950,7 +990,7 @@ namespace SpaceAndCrafts.UI
 
         private void RefreshGulchWayfinder(bool force = false)
         {
-            if (!_crafted || _sideQuestLine == null || _questDirector == null)
+            if (IsRainbowHubOpen() || (!_crafted && !CastleSignalPowered()) || _sideQuestLine == null || _questDirector == null)
             {
                 return;
             }
@@ -1030,11 +1070,123 @@ namespace SpaceAndCrafts.UI
             }
         }
 
+        private void RefreshCraftedLandingCue()
+        {
+            if (!_crafted || _splatMotor == null || _questDirector == null) return;
+            if (!_splatMotor.IsGrounded && _splatMotor.WasRecentlyLaunchedByCraftedInvention)
+            {
+                if (!_trackingCraftedFlight)
+                    _craftedFlightLandingSequence = _splatMotor.LastLandingSequenceId;
+                _trackingCraftedFlight = true;
+            }
+            if (!_trackingCraftedFlight || !_splatMotor.IsGrounded) return;
+            _trackingCraftedFlight = false;
+            if (_splatMotor.LastLandingSequenceId == _craftedFlightLandingSequence
+                || !_splatMotor.WalkableSupportUnderCapsuleForDiagnostics) return;
+            GameplayFeedback.Toast(_questDirector.HasReachedCheckpoint("Checkpoint_GulchFar")
+                ? "On solid ground! Watch Rattle's glowing relay."
+                : "On solid ground! Follow the warm lanterns to Gulch.", 2.4f);
+        }
+
+        private LevelSession _signalSession;
+        private SecretWonderRegistry _signalRegistry;
+
+        private bool CastleSignalPowered()
+        {
+            if (_signalRegistry == null) _signalRegistry = Object.FindAnyObjectByType<SecretWonderRegistry>();
+            var registry = _signalRegistry;
+            return registry != null && (registry.HasClaimed("arrival_signal_pinwheel")
+                || registry.HasClaimed("arrival_signal_bridge"));
+        }
+
+        private bool RefreshCastlePowerHint()
+        {
+            if (_splatMotor == null) _splatMotor = Object.FindAnyObjectByType<SplatMotor>();
+            if (_splatMotor == null || _sideQuestLine == null) return false;
+            if (_signalSession == null) _signalSession = Object.FindAnyObjectByType<LevelSession>();
+            var session = _signalSession;
+            Transform target = null;
+            string instruction = null;
+            float best = float.PositiveInfinity;
+            bool hasSignalCraft = session != null && (session.HasInvention("craft_pinwheel_boost")
+                || session.HasInvention("craft_ribbon_bridge"));
+            foreach (var station in Object.FindObjectsByType<FieldCraftStation>())
+            {
+                if (hasSignalCraft) break;
+                var id = station.InventionIdForDiagnostics;
+                bool pin = id == "craft_pinwheel_boost";
+                if (!pin && id != "craft_ribbon_bridge") continue;
+                if (session != null && session.HasInvention(id)) continue;
+                float distance = (station.transform.position - _splatMotor.transform.position).sqrMagnitude;
+                if (distance >= best) continue;
+                best = distance;
+                target = station.transform;
+                instruction = pin ? "Pinwheel bench · needs Rainbow Goo" : "Ribbon Bridge bench · needs Spring";
+            }
+            if (target == null)
+            {
+                foreach (var post in Object.FindObjectsByType<RainbowSignalPost>())
+                {
+                    if (post.PostId != CastlePowerGate.PinwheelSignal && post.PostId != CastlePowerGate.BridgeSignal) continue;
+                    bool pin = post.PostId == CastlePowerGate.PinwheelSignal;
+                    if (session != null && !session.HasInvention(pin ? "craft_pinwheel_boost" : "craft_ribbon_bridge")) continue;
+                    float distance = (post.transform.position - _splatMotor.transform.position).sqrMagnitude;
+                    if (distance >= best) continue;
+                    best = distance;
+                    target = post.transform;
+                    instruction = pin ? "Repair Pinwheel signal" : "Repair Bridge signal";
+                }
+            }
+            if (target == null) return false;
+            Vector3 delta = target.position - _splatMotor.transform.position;
+            delta.y = 0f;
+            var cam = Camera.main;
+            Vector3 forward = cam != null ? cam.transform.forward : _splatMotor.transform.forward;
+            forward.y = 0f;
+            float angle = Vector3.SignedAngle(forward, delta, Vector3.up);
+            string bearing = Mathf.Abs(angle) > 135f ? "back" : angle > 45f ? "right" : angle < -45f ? "left" : "ahead";
+            _sideQuestLine.text = $"{instruction} · {bearing} {Mathf.CeilToInt(delta.magnitude)}m";
+            _sideQuestLine.gameObject.SetActive(true);
+            return true;
+        }
+
+        private void RefreshHubWayfinder()
+        {
+            if (_sideQuestLine == null) return;
+            if (_hubBoard == null && Time.unscaledTime >= _nextHubBoardSearch)
+            {
+                _nextHubBoardSearch = Time.unscaledTime + 3f;
+                _hubBoard = Object.FindAnyObjectByType<RainbowHubRouteBoard>();
+            }
+            if (_splatMotor == null) _splatMotor = Object.FindAnyObjectByType<SplatMotor>();
+            if (_hubBoard == null || _splatMotor == null) return;
+            Vector3 origin = _splatMotor.transform.position;
+            Vector3 target = _hubBoard.transform.position;
+            float distance = Vector3.ProjectOnPlane(target - origin, Vector3.up).magnitude;
+            bool gamepad = _inputReader != null && _inputReader.ActiveBindingGroup.IndexOf(
+                "Gamepad", System.StringComparison.OrdinalIgnoreCase) >= 0;
+            if (distance < 7f)
+            {
+                SetSideQuestHint(gamepad ? "Star-road board · D-pad choose · Interact travel"
+                    : "Star-road board · Z/X choose · E travel");
+                return;
+            }
+            Vector3 steering = target;
+            if (RainbowTrailNavigator.TryGetSteeringPoint(origin, target, out var point)) steering = point;
+            Vector3 direction = Vector3.ProjectOnPlane(steering - origin, Vector3.up).normalized;
+            var camera = Camera.main;
+            Vector3 forward = Vector3.ProjectOnPlane(
+                camera != null ? camera.transform.forward : _splatMotor.transform.forward, Vector3.up).normalized;
+            if (forward.sqrMagnitude < .01f) forward = Vector3.forward;
+            float angle = Vector3.SignedAngle(forward, direction, Vector3.up);
+            string bearing = BearingForSector(Mathf.RoundToInt(angle / 45f));
+            SetSideQuestHint($"Hub board {bearing} · {distance:0}m · Follow trail");
+        }
+
         private void RefreshRelayWayfinder()
         {
-            if (!_crafted || _sideQuestLine == null || _questDirector == null
-                || !_questDirector.HasReachedCheckpoint("Checkpoint_GulchFar")
-                || Time.unscaledTime < _relayHintRefreshAt)
+            if (_sideQuestLine == null || _questDirector == null
+                || Time.unscaledTime < _relayHintRefreshAt )
             {
                 return;
             }
@@ -1046,6 +1198,58 @@ namespace SpaceAndCrafts.UI
             }
 
             if (_splatMotor == null) _splatMotor = Object.FindAnyObjectByType<SplatMotor>();
+            if (_arrivalBoss == null)
+                _arrivalBoss = Object.FindAnyObjectByType<ScrapStormSentinel>(FindObjectsInactive.Include);
+            if (IsRainbowHubOpen())
+            {
+                RefreshHubWayfinder();
+                return;
+            }
+            var needsPower = !CastleSignalPowered();
+            if (needsPower != _powerHintActive)
+            {
+                var justPowered = _powerHintActive && !needsPower;
+                _powerHintActive = needsPower;
+                if (justPowered)
+                    GameplayFeedback.Toast("Castle power restored! The center gate is opening.", 3f);
+                _bossApproachActive = false;
+                RefreshGoalCopy();
+            }
+            if (needsPower && RefreshCastlePowerHint()) return;
+            if (!_questDirector.HasReachedCheckpoint("Checkpoint_GulchFar"))
+            {
+                if (!needsPower) RefreshGulchWayfinder();
+                return;
+            }
+            var approachingBoss = _arrivalBoss != null && !_arrivalBoss.IsEncounterActive
+                && _questDirector != null && !_questDirector.IsQuestComplete("arrival_main")
+                && _splatMotor != null;
+            if (approachingBoss != _bossApproachActive)
+            {
+                _bossApproachActive = approachingBoss;
+                RefreshGoalCopy();
+                if (!approachingBoss) RefreshSideQuestCopy();
+            }
+            if (approachingBoss)
+            {
+                if (_castleGate == null) _castleGate = Object.FindAnyObjectByType<CastlePowerGate>();
+                bool needsPassage = _castleGate != null && !_castleGate.HasPassed;
+                var target = needsPassage ? _castleGate.transform.position : _arrivalBoss.transform.position;
+                var toBoss = target - _splatMotor.transform.position;
+                toBoss.y = 0f;
+                var view = Camera.main;
+                var viewForward = view != null ? view.transform.forward : _splatMotor.transform.forward;
+                viewForward.y = 0f;
+                if (viewForward.sqrMagnitude < 0.01f) viewForward = Vector3.forward;
+                var turn = Vector3.SignedAngle(viewForward, toBoss, Vector3.up);
+                var castleBearing = Mathf.Abs(turn) > 135f ? "back"
+                    : turn > 45f ? "right" : turn < -45f ? "left" : "ahead";
+                _sideQuestLine.text = needsPassage
+                    ? $"Center gate {castleBearing} {Mathf.CeilToInt(toBoss.magnitude)}m · Walk through"
+                    : $"Rattle {castleBearing} {Mathf.CeilToInt(toBoss.magnitude)}m · Watch the relay";
+                _sideQuestLine.gameObject.SetActive(true);
+                return;
+            }
             if (_arrivalRelay == null || !_arrivalRelay.gameObject.activeInHierarchy || !_arrivalRelay.IsExposed || _splatMotor == null)
             {
                 if (_relayHintVisible)
@@ -1077,9 +1281,7 @@ namespace SpaceAndCrafts.UI
                 _questDirector = Object.FindAnyObjectByType<WorldQuestDirector>();
             }
 
-            if (PlayerProgressSave.ShouldRestoreSessionProgress
-                && string.Equals(SceneManager.GetActiveScene().name, "RainbowWorld_Arrival")
-                && PlayerProgressSave.HasCompletedWorld("RainbowWorld_Arrival"))
+            if (IsRainbowHubOpen())
             {
                 return ArrivalCompleteGoalCopy;
             }
@@ -1089,27 +1291,16 @@ namespace SpaceAndCrafts.UI
                 return ArrivalCompleteGoalCopy;
             }
 
-            if (_crafted)
+            if (CastleSignalPowered())
             {
                 if (_questDirector != null && _questDirector.HasReachedCheckpoint("Checkpoint_GulchFar"))
-                {
-                    return $"{RattleRelayObjectiveLine}\n{GroundPoundHint()}";
-                }
-
-                return BoingUnlockedRattleGoalLine;
+                    return _bossApproachActive
+                        ? "Walk through the open center gate into the courtyard to face Rattle."
+                        : $"{RattleRelayObjectiveLine}\n{GroundPoundHint()}";
+                return "Castle powered! Follow the lantern trail across Gulch, then walk through the open gate.";
             }
 
-            if (_parts >= 3)
-            {
-                if (_hasSecretBadge)
-                {
-                    return "Build Turbo Boing at the Workshop.";
-                }
-
-                return "Build Boing-O-Matic at the Workshop.";
-            }
-
-            return "Find the parts for Boing-O-Matic.";
+            return "Explore for a Paper Pinwheel or Ribbon Bridge. Repair either Castle signal.";
         }
 
         private string MissingArrivalParts()

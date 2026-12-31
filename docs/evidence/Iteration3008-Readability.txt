@@ -1,0 +1,9 @@
+2026-12-30 | Iteration 3008 | Movement and combat readability
+
+Player action: Run and turn on land, then react to a craft enemy's strike.
+Pass condition: Active rig banks during turns, forward lens assistance settles, and the strike boundary appears during the tell.
+
+Isolated motion passed. Forward lens 0.444 m, turn bank 5.65 degrees, settled lens 0.028 m, idle visual step 0.000 m, head step 0.81 degrees. Jump and landing passed.
+Staged land combat observed scissors tell, stroke, recovery and boundary. Pencil aim lock stayed stable, dodge moved 0.39 m, water hit and stagger interrupted aim. Initial probe sampled an already locked shot too late; retest waited for a fresh lock and passed.
+WebGL build_4626cd9809e8 succeeded with 0 errors and 0 warnings, 124688655 bytes. Dedicated browser reached title and Arrival; preview closed. No natural combat, subjective animation or camera feel acceptance. Reference frame pacing remains unmeasured.
+Scores unchanged at 537/12 = 44.75, rounded 45. Game Length 10/100. No new duration measurement.

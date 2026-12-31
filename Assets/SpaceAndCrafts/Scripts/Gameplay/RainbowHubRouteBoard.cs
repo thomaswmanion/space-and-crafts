@@ -254,7 +254,7 @@ namespace SpaceAndCrafts.Gameplay
 
             if (destination == null)
             {
-                destinationLabel.text = $"STAR ROAD {SelectedWorldIndex:00}/{CampaignWorldCount}\nUNCHARTED KINGDOM\nSTILL BEING CHARTED\n{chooseHint}";
+                destinationLabel.text = $"ROAD {SelectedWorldIndex - FirstRouteWorldIndex + 1:00}/{CampaignWorldCount - FirstRouteWorldIndex + 1:00} | LEVEL {SelectedWorldIndex:00}\nUNCHARTED KINGDOM\nSTILL BEING CHARTED\n{chooseHint}";
                 destinationLabel.color = new Color(1f, 0.86f, 0.48f);
                 return;
             }
@@ -281,7 +281,7 @@ namespace SpaceAndCrafts.Gameplay
             }
 
             var actionHint = readyToTravel ? "GO" : "DETAILS";
-            destinationLabel.text = $"STAR ROAD {SelectedWorldIndex:00}/{CampaignWorldCount}\n{GetShortName(destination)}\n{state}\n{chooseHint} | {travelHint} {actionHint}";
+            destinationLabel.text = $"ROAD {SelectedWorldIndex - FirstRouteWorldIndex + 1:00}/{CampaignWorldCount - FirstRouteWorldIndex + 1:00} | LEVEL {SelectedWorldIndex:00}\n{GetShortName(destination)}\n{state}\n{chooseHint} | {travelHint} {actionHint}";
             destinationLabel.color = readyToTravel
                 ? new Color(0.45f, 1f, 0.72f)
                 : new Color(1f, 0.86f, 0.48f);

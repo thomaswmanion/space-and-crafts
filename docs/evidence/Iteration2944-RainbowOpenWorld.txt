@@ -1,0 +1,10 @@
+Iteration 2944 - Rainbow open world (2026-12-29)
+
+Player action: leave the original hub on foot, explore the outer land, gather field materials and assemble either of two inventions.
+Pass condition: connected sampled ground exceeds 714,000 m², the entrance is walkable, and gathered materials and both inventions survive Continue.
+
+The isolated Play Mode land batch passed. The motor walked from the hub to the outer landing without a warp. Collider sampling at five points per 25 m cell and a connected flood fill estimated 892,500 m² (125 regulation fields). This is a coarse ground estimate and excludes detailed obstacles, route quality and actual human traversal. The outer ridge limits access to the edge.
+
+The batch staged production gather and craft handlers for four materials and two recipes, checked inventory and invention state, and verified restoration after scene reload. It did not walk every region or verify the feel of each invention. Four additional regional activities and two observation experiments are implemented; full natural completion remains unverified.
+
+WebGL build build_bae4bfcf5779 succeeded with 0 errors and 0 warnings, 124526125 bytes, 218222 ms. Browser smoke reached Arrival. The screenshot includes the render inspector overlay; outer-land rendering and map usability were not visually verified. The task-owned preview was closed. See Iteration2944-Arrival-WebGL.png. Human playtime, reference-hardware FPS and full world art review remain unmeasured.

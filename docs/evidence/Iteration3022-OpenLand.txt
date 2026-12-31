@@ -1,0 +1,11 @@
+Iteration 3022 | 2026-12-30 | Hub atlas and open land
+
+The atlas includes the authored hub and connects its trail to the outer map. Hub ground is sampled on opening. Version 9 survey cells migrate to the expanded grid. Coverage below 1% is shown explicitly. Five outer districts have shallow ridges and swales. Imported Splat materials now receive the intended matte finish. Turbine pads follow local ground height and landing detection survives motor resets.
+
+Unity script compilation passed with existing obsolete API warnings. The first physical check activated two turbines with water but missed the sloped landing pad. After aligning pads to ground and correcting landing tracking, the isolated check passed. The final landing was at (-643, 7.55, -87.60), feet 7.54, intended pad 7.51. The launch was issued through the motor API. Map bounds, 1,800 cells, hub reveal and version 9 migration passed.
+
+Connected clearance estimated 945,800 m2 (132.5 fields) on a 10 m grid with straight capsule sweeps. It excludes fine obstacles, curved paths and actual traversal. Natural motion, visual finish, physical device launch and full Continue remain unreviewed.
+
+Overall 537/12 = 44.75 (45 rounded). Game Length 10/100. No new duration measurement.
+
+WebGL Iteration3022-OpenLand-WebGL succeeded with 0 errors and 0 warnings in 245 seconds. Headless Chrome reached Arrival and opened the atlas. The atlas shows the hub and the <1% coverage label. [Arrival](Iteration3022-Arrival-WebGL.png) and [atlas](Iteration3022-Atlas-WebGL.png) captures are static. The temporary preview and browser closed. The Splat finish was visible in the arrival image, but motion shimmer and district landforms were not visually accepted.

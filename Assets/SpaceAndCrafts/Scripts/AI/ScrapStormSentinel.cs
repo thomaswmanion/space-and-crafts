@@ -5,6 +5,7 @@ using SpaceAndCrafts.Audio;
 using SpaceAndCrafts.Cameras;
 using SpaceAndCrafts.Crafting;
 using SpaceAndCrafts.Core;
+using SpaceAndCrafts.Gameplay;
 using SpaceAndCrafts.Player;
 using SpaceAndCrafts.UI;
 using SpaceAndCrafts.VFX;
@@ -41,10 +42,13 @@ namespace SpaceAndCrafts.AI
         private int _hits;
         private int _phase = 1;
         private bool _busy;
+        private int _combatPatternIndex;
         private bool _defeated;
         private bool _combatStarted;
+        private float _relayClosesAt = -1f;
         private SplatMotor _playerMotor;
         private readonly RaycastHit[] _slamGroundHits = new RaycastHit[16];
+        private BossSlamGroundTelegraph _groundTelegraph;
         private Coroutine _combatLoop;
         private Vector3 _bodyBase;
         private Quaternion _bodyBaseRotation;
@@ -54,6 +58,7 @@ namespace SpaceAndCrafts.AI
         private CraftEnemyAnimator _craftBossAnimator;
         private float _slamTelegraphWeight;
         private float _slamImpactWeight;
+        private float _activeSlamRadius;
         private float _hitRecoilUntil = -1f;
         private float _phaseSurgeUntil = -1f;
         private bool _hasInvention;
@@ -65,6 +70,9 @@ namespace SpaceAndCrafts.AI
         private Quaternion _clawRBase;
         private readonly List<GameObject> _phaseMites = new();
 
+        public bool IsEncounterActive => _combatStarted && !_defeated;
+        public float RelayWindowRemaining01 => IsWeakPointOpenForVisuals
+            ? Mathf.Clamp01((_relayClosesAt - Time.time) / Mathf.Max(0.01f, PhaseWeakWindow())) : 0f;
         public int CurrentPhaseForVisuals => _phase;
         public int CurrentHitsForVisuals => _hits;
         public int HitsToDefeatForVisuals => Mathf.Max(1, hitsToDefeat);
@@ -147,10 +155,21 @@ namespace SpaceAndCrafts.AI
             if (weakPoint != null)
             {
                 weakPoint.SetExposed(false);
+                var marker = gameObject.AddComponent<RattleRelayDirectionMarker>();
+                marker.Configure(weakPoint);
             }
 
             ConfigureArenaCameraFraming();
             ConfigureBodyBlocker();
+            if (weakPoint != null && gameObject.scene.name.Contains("Arrival"))
+            {
+                foreach (var blocker in GetComponents<Collider>())
+                {
+                    if (blocker == null || blocker.isTrigger) continue;
+                    weakPoint.ConfigureReachableExposure(transform, blocker);
+                    break;
+                }
+            }
             SetDangerRing(0f, false);
 
             if (Application.isPlaying
@@ -417,13 +436,17 @@ namespace SpaceAndCrafts.AI
             _phaseSurgeUntil = Time.time + 0.85f;
             if (_phase == 2)
             {
-                RaiseSlamThreatCue(2.4f);
+                GameEvents.RaiseCombatThreatCue(new CombatThreatCue(
+                    CombatThreatSource.Rattle,
+                    "RATTLE · WIDER SLAMS — WATCH THE SECOND RING", 2.4f, 100));
                 TempSfxPlayer.PlayExpose();
                 SpawnPhaseMites(2);
             }
             else if (_phase == 3)
             {
-                RaiseSlamThreatCue(2.4f);
+                GameEvents.RaiseCombatThreatCue(new CombatThreatCue(
+                    CombatThreatSource.Rattle,
+                    "RATTLE · DOUBLE SLAM — WAIT FOR THE RELAY", 2.4f, 100));
                 TempSfxPlayer.PlayWarn(null);
                 SpawnPhaseMites(3);
             }
@@ -497,7 +520,22 @@ namespace SpaceAndCrafts.AI
                 {
                     var toPlayer = _playerMotor.transform.position - transform.position;
                     var startDistance = Mathf.Max(1f, combatStartDistance);
-                    _combatStarted = toPlayer.sqrMagnitude <= startDistance * startDistance;
+                    // The Castle's relay must receive power from either field
+                    // signal before Rattle can engage. Other arenas stay independent.
+                    var gateReady = !gameObject.scene.name.Contains("Arrival") || CastlePowerGate.PassageComplete();
+                    bool inRange = toPlayer.sqrMagnitude <= startDistance * startDistance;
+                    if (gameObject.scene.name.Contains("Arrival"))
+                    {
+                        // The Castle approach includes a long bridge. Starting the
+                        // attack cycle at the gate spends the first relay window
+                        // while Splat is still crossing it. Engage closer to the
+                        // chassis, on the courtyard side of the approach.
+                        float courtyardRange = Mathf.Min(startDistance, 12f);
+                        var horizontal = Vector3.ProjectOnPlane(toPlayer, Vector3.up);
+                        inRange = horizontal.sqrMagnitude <= courtyardRange * courtyardRange
+                            && Mathf.Abs(toPlayer.y) <= 4f;
+                    }
+                    _combatStarted = gateReady && inRange;
                 }
 
                 if (!_combatStarted)
@@ -548,17 +586,25 @@ namespace SpaceAndCrafts.AI
                     continue;
                 }
 
+                // Track Splat only between attack sequences. Once the wind-up
+                // begins, the chassis commits so a sidestep remains effective.
+                yield return FacePlayerBeforeAttack();
+                if (_defeated) yield break;
+
+                var pattern = _combatPatternIndex++;
                 yield return SlamCycle();
-                if (_phase >= 3 && !_defeated)
+                // Phase two alternates single and widening strikes. Phase three
+                // pairs a broad slam with a compact follow-up.
+                if ((_phase >= 3 || (_phase == 2 && pattern % 2 == 0)) && !_defeated)
                 {
                     // Final phase: crisp spark-hop beat before the follow-up double slam so the
                     // two-beat Mario-style combo reads unmistakably before the relay opens.
                     TempSfxPlayer.PlayWarn(null);
                     TempCraftSparkBurst.Spawn(transform.position + Vector3.up * 1.4f, 10, 0.35f);
-                    yield return new WaitForSeconds(0.24f);
+                    yield return new WaitForSeconds(_phase >= 3 ? 0.8f : 0.7f);
                     if (!_defeated)
                     {
-                        yield return SlamCycle();
+                        yield return SlamCycle(followup: true);
                     }
                 }
 
@@ -567,6 +613,7 @@ namespace SpaceAndCrafts.AI
                     var weakWindow = PhaseWeakWindow();
                     if (weakPoint != null)
                     {
+                        _relayClosesAt = Time.time + weakWindow;
                         weakPoint.SetExposed(true);
                         // Telegraph the punish window with the existing claw pivots
                         // so the player can read the opening before a projectile lands.
@@ -605,6 +652,28 @@ namespace SpaceAndCrafts.AI
             }
         }
 
+        private IEnumerator FacePlayerBeforeAttack()
+        {
+            if (_playerMotor == null) yield break;
+            var direction = Vector3.ProjectOnPlane(_playerMotor.transform.position - transform.position, Vector3.up);
+            if (direction.sqrMagnitude < 0.01f) yield break;
+            var start = transform.rotation;
+            var target = Quaternion.LookRotation(direction, Vector3.up);
+            var angle = Quaternion.Angle(start, target);
+            if (angle < 3f) yield break;
+            // Limit each turn so the weak point cannot snap through the player.
+            target = Quaternion.RotateTowards(start, target, 65f);
+            var duration = Mathf.Clamp(angle / 160f, 0.18f, 0.45f);
+            var elapsed = 0f;
+            while (elapsed < duration && !_defeated)
+            {
+                elapsed += Time.deltaTime;
+                transform.rotation = Quaternion.Slerp(start, target,
+                    Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / duration)));
+                yield return null;
+            }
+        }
+
         private IEnumerator WeakPointOpenPose(float duration)
         {
             if (body == null || weakPoint == null)
@@ -614,9 +683,19 @@ namespace SpaceAndCrafts.AI
             }
 
             var elapsed = 0f;
+            int lastCountdown = Mathf.CeilToInt(duration);
             while (elapsed < duration && weakPoint.IsExposed && !_defeated)
             {
                 elapsed += Time.deltaTime;
+                int countdown = Mathf.CeilToInt(Mathf.Max(0f, duration - elapsed));
+                if (countdown != lastCountdown && countdown > 0)
+                {
+                    lastCountdown = countdown;
+                    GameEvents.RaiseCombatThreatCue(new CombatThreatCue(
+                        CombatThreatSource.Rattle,
+                        RelayCountdownCaption(countdown, _hits, hitsToDefeat),
+                        1.1f, 110));
+                }
                 _weakPointPoseWeight = Mathf.SmoothStep(0f, 1f,
                     Mathf.Clamp01(elapsed / 0.2f));
                 // The commissioned FBX is a single unrigged mesh and has no
@@ -657,41 +736,53 @@ namespace SpaceAndCrafts.AI
             _weakPointPoseWeight = 0f;
         }
 
-        private float PhaseTelegraph() => telegraphDuration * (_phase == 1 ? 1f : _phase == 2 ? 0.8f : 0.65f);
+        public static string RelayCountdownCaption(int seconds, int hits, int required)
+            => $"RATTLE · RELAY OPEN {seconds}s — STOMP ({hits}/{required})";
 
-        private float PhaseRecover() => recoverDuration * (_phase == 1 ? 1f : _phase == 2 ? 0.75f : 0.55f);
+        private float PhaseTelegraph() => Mathf.Max(0.85f, telegraphDuration * (_phase == 1 ? 1f : _phase == 2 ? 0.9f : 0.8f));
+
+        private float PhaseRecover() => Mathf.Max(0.75f, recoverDuration * (_phase == 1 ? 1f : 0.9f));
 
         private float PhaseSlamRadius() => slamRadius * (_phase == 1 ? 1f : _phase == 2 ? 1.2f : 1.35f);
 
         private float PhaseSlamForce() => slamForce * (_phase == 1 ? 1f : _phase == 2 ? 1.15f : 1.3f);
 
-        private float PhaseWeakWindow() => weakPointWindow * (_phase == 1 ? 1f : _phase == 2 ? 0.95f : 0.9f);
+        private float PhaseWeakWindow() => Mathf.Max(4.2f, weakPointWindow * (_phase == 1 ? 1f : 1.12f));
 
-        private void RaiseSlamThreatCue(float duration)
+        private void RaiseSlamThreatCue(float duration, bool followup = false)
         {
-            var message = _phase >= 3
-                ? "RATTLE  ·  DOUBLE SLAM"
+            var message = followup && _phase >= 3
+                ? "RATTLE · INNER SLAM — STAY OUTSIDE THE RING"
+                : followup
+                    ? "RATTLE · WIDE FOLLOW-UP — JUMP THE EDGE"
+                    : _phase >= 3
+                ? "RATTLE · WIDE SLAM — INNER FOLLOW-UP"
                 : _phase == 2
-                    ? "RATTLE  ·  WIDER SLAM"
-                    : "RATTLE  ·  SLAM WIND-UP";
+                    ? "RATTLE · SHORT SLAM — WIDE FOLLOW-UP MAY COME"
+                    : "RATTLE · SLAM WIND-UP — JUMP THE RING";
             GameEvents.RaiseCombatThreatCue(new CombatThreatCue(
                 CombatThreatSource.Rattle, message, duration, 100));
         }
 
-        private IEnumerator SlamCycle()
+        private IEnumerator SlamCycle(bool followup = false)
         {
             _busy = true;
             TriggerVisual("Attack");
             body.localPosition = _bodyBase;
             body.localRotation = _bodyBaseRotation;
 
-            var tel = PhaseTelegraph();
-            var radius = PhaseSlamRadius();
+            // The final inner strike rebounds quickly after the broad impact.
+            // The wider second-phase strike gets a longer warning.
+            var tel = PhaseTelegraph() * (followup ? (_phase >= 3 ? 0.82f : 1.12f) : 1f);
+            // The second strike has its own clearly marked footprint. In the
+            // final phase the safe outer lane stays open during the inner hit.
+            var radius = PhaseSlamRadius() * (followup && _phase >= 3 ? 0.72f : !followup && _phase == 2 ? 0.83f : 1f);
+            _activeSlamRadius = radius;
             const float anticipationPortion = 0.26f;
             const float anticipationDip = 0.10f;
             var elapsed = 0f;
-            RaiseSlamThreatCue(tel + slamDuration + 0.2f);
-            TempSfxPlayer.PlayWarn(null);
+            RaiseSlamThreatCue(tel + slamDuration + 0.2f, followup);
+            TempSfxPlayer.PlayRattleWarning();
             SetDangerRing(0.2f, true);
             while (elapsed < tel)
             {
@@ -715,10 +806,13 @@ namespace SpaceAndCrafts.AI
                 // existing armored chassis communicate the slam through weight
                 // and rotation. Keep it on the visual body; collision and scale
                 // remain owned by the upright enemy root.
-                var bodyPitch = -10f * loaded + 4f * liftProgress;
+                var bodyPitch = -10f * loaded + 4f * liftProgress
+                    + (followup && _phase >= 3 ? 7f * liftProgress : 0f);
                 var bodyRoll = Mathf.Sin(t * Mathf.PI) * 2.5f;
                 body.localRotation = _bodyBaseRotation * Quaternion.Euler(bodyPitch, 0f, bodyRoll);
-                SetDangerRing(Mathf.Lerp(0.4f, radius, t), true);
+                // Align the expanding edge with the actual impact, including descent.
+                var impactProgress = Mathf.Clamp01(elapsed / Mathf.Max(0.01f, tel + slamDuration));
+                SetDangerRing(Mathf.Lerp(0.4f, radius, impactProgress), true);
                 var clawWindUp = t < anticipationPortion
                     ? Mathf.SmoothStep(0f, 0.55f, Mathf.Clamp01(t / anticipationPortion))
                     : Mathf.Lerp(0.55f, 1f, Mathf.Clamp01((t - anticipationPortion) / (1f - anticipationPortion)));
@@ -738,6 +832,8 @@ namespace SpaceAndCrafts.AI
                 _slamImpactWeight = t;
                 body.localPosition = Vector3.Lerp(start, _bodyBase, t);
                 body.localRotation = Quaternion.Slerp(startRotation, impactRotation, t);
+                var impactProgress = Mathf.Clamp01((tel + elapsed) / Mathf.Max(0.01f, tel + slamDuration));
+                SetDangerRing(Mathf.Lerp(0.4f, radius, impactProgress), true);
                 PoseClawsWindUp(1f - t);
                 yield return null;
             }
@@ -785,6 +881,17 @@ namespace SpaceAndCrafts.AI
 
         private void SetDangerRing(float radius, bool active)
         {
+            if (active && _groundTelegraph == null)
+                _groundTelegraph = BossSlamGroundTelegraph.Create(transform);
+
+            if (_groundTelegraph != null)
+            {
+                if (dangerRing != null) dangerRing.gameObject.SetActive(false);
+                if (active) _groundTelegraph.SetRadius(radius, _activeSlamRadius > 0f ? _activeSlamRadius : PhaseSlamRadius());
+                else _groundTelegraph.Hide();
+                return;
+            }
+
             if (dangerRing == null)
             {
                 return;
@@ -797,7 +904,7 @@ namespace SpaceAndCrafts.AI
             }
 
             dangerRing.position = transform.position + Vector3.up * 0.05f;
-            var maxR = PhaseSlamRadius();
+            var maxR = _activeSlamRadius > 0f ? _activeSlamRadius : PhaseSlamRadius();
             var thickness = Mathf.Lerp(0.08f, 0.18f, Mathf.Clamp01(radius / maxR));
             var parentScale = dangerRing.parent != null ? dangerRing.parent.lossyScale : Vector3.one;
             dangerRing.localScale = new Vector3(

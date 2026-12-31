@@ -1,0 +1,7 @@
+Iteration 2958 | 2026-12-29 | Control prompts and atlas
+Implemented: regional action prompts use active input bindings; text scale applies to nearby hints. Atlas and waystone menus show controller selection and prevent overlapping modals.
+Unity compile: 0 errors, 4 existing obsolete API warnings.
+Unity prompt probe: passed with temporary keyboard/gamepad devices, including ground-pound hints.
+Isolated Arrival Play Mode: virtual gamepad Select opened atlas, D-pad changed section and selection, South set waypoint, Select/East closed atlas. Probe restored state.
+WebGL build build_61bba6c5c469: succeeded, 124590518 bytes, 0 errors, 0 warnings. Chrome reached Level 1/10 and Arrival via title. Browser capture shows Arrival HUD.
+Limits: physical controller feel, nearby station hint layout at enlarged text scales and human duration remain unreviewed. Browser smoke did not exercise controller or station prompts. Preview closed; Unity port 7800 retained.

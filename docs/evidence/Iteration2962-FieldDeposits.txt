@@ -1,0 +1,6 @@
+Iteration 2962 | 2026-12-29 | Distributed field gathering
+Implemented: five grounded regional material deposits, distinct material shapes, inventory and workshop synchronization, nearest-source atlas waypoints, and Track sample in the combination table.
+Unity compile: 0 errors, 4 existing obsolete-API warnings. One transient Editor connection loss occurred during domain reload; the same Editor recovered on port 7800.
+Isolated Play Mode: all five sites grounded and all four material types had a field source. Staged interaction collected Ribbon Fiber, synchronized its workshop and duplicate nodes, cleared the tracked waypoint, and survived disk reload. Atlas tracked the nearby deposit.
+WebGL build build_2f6b76f656b6 succeeded, 124602075 bytes, 0 errors/warnings. Chrome reached Level 1/10 and Arrival. Preview closed.
+Limits: only one material was collected in the staged probe. Natural travel, all individual interactions, visual identification at distance, and the table's Track sample UI with physical controls remain unreviewed. Browser smoke did not visit the deposits.

@@ -1,0 +1,16 @@
+Iteration 3028 | 2026-12-30 local
+Player action: rotate a portable invention before placing it. Start, reverse, jump and stop as Splat.
+
+Implementation
+- Splat's grounded locomotion adds smoothed acceleration and braking torso lean.
+- Portable placement holds its initial heading, with Z/X or controller D-pad rotation in 15-degree steps. Preview and saved placement use the same orientation.
+- Added terrain-following Pulley Yard waymarks and four direction posts from Paperwind.
+
+Evidence
+- Isolated staged motion measured acceleration pose 0.85 and idle 0.000, landing 0.83, bank 5.65 degrees, 180/180 safe camera frames, obstruction detection and recovery. Human feel remains unreviewed.
+- The first attempts exposed a real input conflict with R restarting the level. Placement now uses Z/X. The test also had a stale preview position after a camera manipulation; the corrected test checks the saved placement and heading.
+- Standalone portable acceptance passed keyboard rotation, camera independence, locked and unsafe rejection, live placement, saved heading, launch, fresh kit restoration and removal save. Full scene reload and physical controller remain untested.
+- WebGL Iteration3028-CraftMotion-WebGL succeeded with 0 errors and warnings, 124758547 bytes, 176.35 s. Headless Chrome reached Arrival, moved with W, and opened atlas and journal without exceptions. [Moving screenshot](Iteration3028-Moving.png).
+- Trail appearance and natural traversal were not reviewed at the yard. A single screenshot does not establish motion quality. Reference FPS remains unmeasured.
+- Preview and isolated Chrome stopped. Unity Editor remains on 7800.
+Scores unchanged: 537/12 = 44.75 (45 rounded). Game Length 10/100; first-time playtime remains unmeasured.

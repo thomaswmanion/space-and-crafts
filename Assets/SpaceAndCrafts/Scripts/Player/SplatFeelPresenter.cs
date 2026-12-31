@@ -29,13 +29,18 @@ namespace SpaceAndCrafts.Player
         private Vector3 _defaultScale;
         private Vector3 _targetScale;
         private Transform _cachedVisualRoot;
+        private bool _cachedMeshyMode;
+        private float _nextVisualResolveAt;
         private Transform _skinnedSquashBone;
         private Vector3 _skinnedSquashBoneRestScale = Vector3.one;
         private Vector3 _skinnedSquashScale = Vector3.one;
         private Vector3 _skinnedSquashTarget = Vector3.one;
         private bool _initialSpawnSettleHandled;
         private bool _hasJumpedSinceSpawn;
-        private float _footTimer;
+        private float _stepDistance;
+        private float _lastStepAt = -1f;
+        private Vector3 _previousStepPosition;
+        private bool _hasStepPosition;
         private float _skinnedSquashRecoverAt;
         private SplatSkeletonAnimator _boundAnimator;
         private SplatMotor _boundMotor;
@@ -71,6 +76,9 @@ namespace SpaceAndCrafts.Player
 
         private void OnDisable()
         {
+            _hasStepPosition = false;
+            _stepDistance = 0f;
+            _lastStepAt = -1f;
             if (_boundAnimator != null)
             {
                 _boundAnimator.FootPlanted -= HandleFootPlanted;
@@ -193,7 +201,17 @@ namespace SpaceAndCrafts.Player
 
         private void ResolveVisualRoot()
         {
-            if (SplatMeshyVisualMode.IsEnabledOn(transform))
+            bool meshyMode = SplatMeshyVisualMode.IsEnabledOn(transform);
+            // Visual repair can replace the rig at runtime. Recheck periodically
+            // and immediately when the cached child is removed or disabled.
+            if (_cachedVisualRoot != null && visualRoot == _cachedVisualRoot
+                && _cachedVisualRoot != transform && _cachedVisualRoot.parent == transform
+                && _cachedVisualRoot.gameObject.activeSelf && _cachedMeshyMode == meshyMode
+                && Time.unscaledTime < _nextVisualResolveAt)
+                return;
+            _cachedMeshyMode = meshyMode;
+            _nextVisualResolveAt = Time.unscaledTime + 1f;
+            if (meshyMode)
             {
                 var meshy = SplatMeshyVisualMode.ResolveVisual(transform);
                 if (meshy != null && visualRoot != meshy)
@@ -240,40 +258,41 @@ namespace SpaceAndCrafts.Player
 
         private void TickFootsteps()
         {
-            // When the procedural rig is present, sound follows its actual
-            // stance transition. Keep the timer only for older visuals without it.
-            if (skeletonAnimator != null && skeletonAnimator.enabled)
+            // The procedural rig already emits stance events.
+            var position = transform.position;
+            var previous = _previousStepPosition;
+            _previousStepPosition = position;
+            var hadPosition = _hasStepPosition;
+            _hasStepPosition = true;
+            var displacement = Vector3.ProjectOnPlane(position - previous, Vector3.up).magnitude;
+            if (!hadPosition || Time.timeScale <= 0f || skeletonAnimator != null && skeletonAnimator.enabled
+                || motor == null || !motor.IsGrounded || motor.IsSkidding
+                || displacement > 2f)
             {
-                _footTimer = 0f;
-                return;
-            }
-
-            if (motor == null || !motor.IsGrounded)
-            {
-                _footTimer = 0f;
+                _stepDistance = 0f;
                 return;
             }
 
             var speed = motor.PlanarVelocity.magnitude;
-            if (speed < 1.5f)
+            if (speed < 1.5f || displacement < 0.001f)
             {
-                _footTimer = 0f;
+                _stepDistance = 0f;
                 return;
             }
 
-            _footTimer -= Time.deltaTime;
-            if (_footTimer > 0f)
-            {
-                return;
-            }
-
+            // Accumulate actual travel so pushing into a wall stays silent.
+            // Longer strides at speed keep the authored run from sounding frantic.
+            var stride = Mathf.Lerp(0.78f, 1.48f, Mathf.InverseLerp(1.5f, 7.5f, speed));
+            _stepDistance += displacement;
+            if (_stepDistance < stride || Time.time - _lastStepAt < 0.18f) return;
+            _stepDistance = Mathf.Min(_stepDistance - stride, stride * 0.5f);
+            _lastStepAt = Time.time;
             TempSfxPlayer.PlayFootstep();
-            _footTimer = Mathf.Lerp(0.38f, 0.22f, Mathf.InverseLerp(1.5f, 7.5f, speed));
         }
 
         private void HandleFootPlanted()
         {
-            if (motor == null || !motor.IsGrounded || motor.PlanarVelocity.magnitude < 1.5f)
+            if (Time.timeScale <= 0f || motor == null || !motor.IsGrounded || motor.PlanarVelocity.magnitude < 1.5f)
             {
                 return;
             }
@@ -281,8 +300,12 @@ namespace SpaceAndCrafts.Player
             TempSfxPlayer.PlayFootstep();
         }
 
+        public static float LandingImpactWeight(float speed) => Mathf.InverseLerp(2f, 14f, speed);
+
         private void HandleLanded()
         {
+            _stepDistance = 0f;
+            _lastStepAt = Time.time;
             LandedEventCountForDiagnostics++;
 
             // PlayerRespawn may place Splat above the checkpoint when the marker
@@ -299,14 +322,15 @@ namespace SpaceAndCrafts.Player
             }
 
             var pounding = motor != null && motor.IsGroundPounding;
+            var impactWeight = motor != null ? LandingImpactWeight(motor.LastLandingImpactSpeed) : 0f;
             if (_skinnedSquashBone != null)
             {
-                _skinnedSquashTarget = pounding ? skinnedGroundPoundSquash : skinnedLandSquash;
-                _skinnedSquashRecoverAt = Time.time + (pounding ? 0.28f : 0.2f);
+                _skinnedSquashTarget = pounding ? skinnedGroundPoundSquash : Vector3.Lerp(Vector3.one, skinnedLandSquash, Mathf.Lerp(.35f, 1f, impactWeight));
+                _skinnedSquashRecoverAt = Time.time + (pounding ? 0.28f : Mathf.Lerp(.10f, .20f, impactWeight));
             }
             else
             {
-                _targetScale = Vector3.Scale(_defaultScale, pounding ? GroundPoundSquash : landSquash);
+                _targetScale = Vector3.Scale(_defaultScale, pounding ? GroundPoundSquash : Vector3.Lerp(Vector3.one, landSquash, Mathf.Lerp(.35f, 1f, impactWeight)));
             }
 
             TempSfxPlayer.PlayLandImpact(motor != null ? motor.LastLandingImpactSpeed : 0f, pounding);
@@ -314,19 +338,24 @@ namespace SpaceAndCrafts.Player
             var contactY = controller != null
                 ? controller.bounds.min.y - controller.skinWidth
                 : transform.position.y;
-            var impactWeight = motor != null ? Mathf.InverseLerp(2f, 14f, motor.LastLandingImpactSpeed) : 0f;
+            // Place the ripple on the actual support plane, including slopes.
+            var origin = new Vector3(transform.position.x, contactY + .3f, transform.position.z);
+            if (motor != null && Physics.Raycast(origin, Vector3.down, out var support, .8f,
+                    motor.GroundSupportMask, QueryTriggerInteraction.Ignore))
+                SplatContactFeedback.Ensure(gameObject).Landing(support.point, support.normal, impactWeight, pounding);
             LastLandingDustForDiagnostics = TempLandDustBurst.Spawn(
                 transform.position, contactY, impactWeight, pounding);
             var cam = FindAnyObjectByType<PlatformingCameraRig>();
             if (cam != null)
             {
-                cam.Punch(pounding ? 0.14f : 0.035f);
+                cam.Punch(pounding ? 0.14f : Mathf.Lerp(0.012f, 0.055f, impactWeight));
             }
         }
 
         private void HandleJumped()
         {
             _hasJumpedSinceSpawn = true;
+            _stepDistance = 0f;
             // Scene overrides can outlive a tuning change. Keep jump feedback
             // deliberately subtle so no stale value can elongate the full hero.
             if (_skinnedSquashBone != null)

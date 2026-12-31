@@ -1,0 +1,15 @@
+{
+  "passed": true,
+  "owned": [
+    "material_rainbow_field_resin",
+    "material_rainbow_field_coil"
+  ],
+  "crafted": [
+    "rainbow_pressure_jet"
+  ],
+  "placementCount": 1,
+  "placedCount": 1,
+  "restored": true,
+  "elapsedSeconds": 172,
+  "errors": []
+}

@@ -1,0 +1,9 @@
+Iteration 3016 | 2026-12-30 | Horizon and motion
+
+The active Splat rig now filters low-speed contact noise with separate start/stop thresholds. Camera collision retains its last alternate orbit for 0.5 seconds and checks safety before reuse. Rainbow's hub-facing rim now rises gradually, with visual-only foothills outside the playable ground. The star mesh expanded to 6,500 stars with a brighter upper-sky band. Celestial bodies use a far-depth shader so land occludes them.
+
+Isolated staged traversal passed with 180/180 safe frames, 0.04 m maximum arm step, detected and displaced blocker, and recovered 5.45 m arm. Shadow alignment error was 0.025 m. This check preceded the final terrain adjustment. The initial sky preflight ran before the deferred sky build; a bounded wait fixed the harness.
+
+WebGL build Iteration3016d-HorizonMotion-WebGL succeeded with 0 errors and 1 toolchain warning. Browser smoke reached Arrival. The sky and horizon were inspected in the rendered build. The screenshot includes the debug inspector overlay. Natural control feel and full-region traversal remain unreviewed. No reference FPS or campaign duration measurement was added.
+
+The final connected-land check passed at 945,900 m² (132.5 soccer fields) on a 10 m clearance grid. This is a geometric estimate, excluding fine obstacles and actual motor traversal. [WebGL sky capture](Iteration3016-HorizonMotion-WebGL.png).

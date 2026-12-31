@@ -1,0 +1,9 @@
+Iteration 2988 — Field exploration
+Project-local date 2026-12-30
+
+Unity compile: 0 errors, 4 existing deprecation warnings.
+Isolated staged interaction: 6/6 rest checkpoints activated. Supported and unsupported placement guidance passed.
+Synthetic projectile on a temporary flat floor: stationary hit, moving miss, projectile resolved, 6.26 m movement. This does not verify natural terrain dodges.
+Earlier runs found a missing stop and competing interaction targets. Stops now search for clear ground away from other interactables; close rest markers have focus priority. Probe staging was isolated from scenery.
+WebGL build build_911a1ca5a436 succeeded, 124648473 bytes, 160512 ms, 0 warnings/errors.
+Chrome rendered Arrival. Screenshot: Iteration2988-WebGL-Arrival.png. The rest stops and placement HUD were not visually reviewed in the browser. Preview closed.

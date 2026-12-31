@@ -1,0 +1,6 @@
+2026-12-30 | Iteration 3000 | Iron and Magnet Garden
+Added a fifth collectible material, Iron Pebble. Combine it with Spring Coil to assemble a reusable Magnet Reel. Place reels near the three garden sockets to draw matching iron pucks into place. Water can also push the pucks. Added atlas tracking, grounded trail marks and portable-craft selection.
+
+Isolated Unity probe selected Coil + Iron through the combination table, assembled the reel, placed three reels using live interaction, and observed all three pucks dock and the claim and placements save. An earlier staged attempt failed with competing reels; socket-specific targeting corrected it. This is staged input and placement evidence.
+WebGL build build_df64ce27f814 succeeded in 160.3 s, 124,683,296 bytes, 0 warnings and 0 errors. A fresh isolated Chrome profile reached Arrival. See Iteration3000-Arrival.png. Preview closed; only Unity port 7800 remains.
+Natural discovery, water-only solving, visual quality at the garden, controller play and playtime remain unreviewed. No campaign-length increase.

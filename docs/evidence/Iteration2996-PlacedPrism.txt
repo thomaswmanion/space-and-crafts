@@ -1,0 +1,7 @@
+Iteration 2996 — Placed Prism Beacons
+Project-local date 2026-12-30
+
+Unity compiled with zero errors and four existing obsolete API warnings.
+Isolated staged live input placed and water-lit two distinct Prism Beacons at Signal Meadow and Prism Survey Dial. Both receiver claims and both lit placement records were verified on disk. The first run compared an earlier preview position; the probe was corrected to use the spawned position. A separate staged jet alternative passed with one launch and saved claim.
+Natural navigation, controller feel and full scene Continue reconstruction remain unreviewed.
+WebGL build build_9ed230b8b079 succeeded, 124658626 bytes, 172369 ms, zero warnings and errors. Chrome reached Arrival. Screenshot: Iteration2996-WebGL-Arrival.png. The task-owned preview was closed.

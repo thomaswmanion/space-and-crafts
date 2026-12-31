@@ -1,0 +1,183 @@
+{
+  "fieldTableOpened": true,
+  "fieldTableClosed": true,
+  "collected": [
+    "component_spring",
+    "material_rainbow_goo",
+    "component_metal_dish",
+    "component_power_crystal"
+  ],
+  "crafted": [
+    "boing_o_matic",
+    "craft_pinwheel_boost"
+  ],
+  "workshopReached": true,
+  "interacted": true,
+  "castlePowered": true,
+  "gatePassed": true,
+  "bossHits": 2,
+  "bossDefeated": false,
+  "rescueCompleted": false,
+  "hubUnlocked": false,
+  "rescue": false,
+  "stopReason": "no story progress",
+  "elapsedSeconds": 302,
+  "trail": [
+    {
+      "event": "target",
+      "id": "component_spring",
+      "position": {
+        "x": 0,
+        "y": 0.2949999272823334,
+        "z": -1.079999566078186
+      },
+      "distance": 11.92898771757303
+    },
+    {
+      "event": "target",
+      "id": "component_metal_dish",
+      "position": {
+        "x": -0.6618296504020691,
+        "y": 0.29499998688697815,
+        "z": -1.5847043991088867
+      },
+      "distance": 12.497884331643476
+    },
+    {
+      "event": "target",
+      "id": "component_spring",
+      "position": {
+        "x": -0.5975654721260071,
+        "y": 0.29499998688697815,
+        "z": 0.5594910979270935
+      },
+      "distance": 10.377003993101537
+    },
+    {
+      "event": "target",
+      "id": "component_metal_dish",
+      "position": {
+        "x": -0.7233065962791443,
+        "y": 0.2949999272823334,
+        "z": -1.1744447946548462
+      },
+      "distance": 12.083086577102709
+    },
+    {
+      "event": "target",
+      "id": "component_spring",
+      "position": {
+        "x": -0.5166974067687988,
+        "y": 0.2949999272823334,
+        "z": 0.862119734287262
+      },
+      "distance": 10.065330162480521
+    },
+    {
+      "event": "target",
+      "id": "component_metal_dish",
+      "position": {
+        "x": 1.1830250024795532,
+        "y": 0.2949999272823334,
+        "z": 9.439896583557129
+      },
+      "distance": 3.7764499834594534
+    },
+    {
+      "event": "target",
+      "id": "component_power_crystal",
+      "position": {
+        "x": -1.1980639696121216,
+        "y": 0.36342450976371765,
+        "z": 10.904129028320312
+      },
+      "distance": 5.617839836269832
+    },
+    {
+      "event": "target",
+      "id": "workshop",
+      "position": {
+        "x": 1.401707649230957,
+        "y": 0.48396748304367065,
+        "z": 14.910618782043457
+      },
+      "distance": 6.717251873031196
+    },
+    {
+      "event": "target",
+      "id": "pinwheel_station",
+      "position": {
+        "x": -1.2883578538894653,
+        "y": 0.7224240899085999,
+        "z": 23.661029815673828
+      },
+      "distance": 16.021451016928854
+    },
+    {
+      "event": "target",
+      "id": "arrival_signal_pinwheel",
+      "position": {
+        "x": 7.4702277183532715,
+        "y": 0.43518704175949097,
+        "z": 10.480398178100586
+      },
+      "distance": 7.499362880672157
+    },
+    {
+      "event": "target",
+      "id": "Checkpoint_GulchFar",
+      "position": {
+        "x": 10.27940845489502,
+        "y": 1.2697144746780396,
+        "z": 15.346515655517578
+      },
+      "distance": 23.070164632632807
+    },
+    {
+      "event": "target",
+      "id": "castle_gate",
+      "position": {
+        "x": 3.922515630722046,
+        "y": 1.248158574104309,
+        "z": 34.801353454589844
+      },
+      "distance": 12.813782163937127
+    },
+    {
+      "event": "no-story-progress",
+      "id": "boss_relay",
+      "position": {
+        "x": 1.3678781986236572,
+        "y": 1.419675350189209,
+        "z": 35.1855354309082
+      },
+      "focus": "",
+      "cameraView": {
+        "cameraPosition": {
+          "x": 0.5824239253997803,
+          "y": 4.843295574188232,
+          "z": 27.66315269470215
+        },
+        "playerViewport": {
+          "x": 0.4917858839035034,
+          "y": 0.47147783637046814,
+          "z": 7.921551704406738
+        },
+        "armBlocker": "",
+        "finalBlocker": "",
+        "sightHits": [],
+        "clearSamples": 3
+      },
+      "grounded": true,
+      "verticalVelocity": -5.848395824432373,
+      "target": {
+        "x": 0.07672438770532608,
+        "y": 3.319999933242798,
+        "z": 43.752342224121094
+      },
+      "targetDistance": 8.663559129808457,
+      "weakPointExposed": true
+    }
+  ],
+  "errors": []
+}

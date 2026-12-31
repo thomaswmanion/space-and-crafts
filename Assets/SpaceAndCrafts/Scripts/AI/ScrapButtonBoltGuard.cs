@@ -19,6 +19,10 @@ namespace SpaceAndCrafts.AI
         private const float LandingStompGraceSeconds = 0.15f;
         private const float StompTopCrossingToleranceMeters = 0.20f;
         private const float StompTopContactMarginMeters = 0.06f;
+        private const float WaterCounterRecoverySeconds = 1.25f;
+        private const float ChargeFrontTolerance = 0.2f;
+        private const float AimLockSeconds = 0.22f;
+        private const float AimTurnDegreesPerSecond = 160f;
         [SerializeField, Min(0.5f)] private float patrolRadius = 1.8f;
         [SerializeField, Min(0.1f)] private float patrolSpeed = 0.8f;
         [SerializeField, Min(1f)] private float noticeRadius = 4.5f;
@@ -38,14 +42,30 @@ namespace SpaceAndCrafts.AI
         private float _phase;
         private float _staggerUntil;
         private float _waterImmuneUntil;
+        private bool _waterCounterRecovery;
         private bool _aggro;
+        private float _nextSightCheck;
+        private bool _visiblePlayer;
+        private readonly RaycastHit[] _sightHits = new RaycastHit[16];
+        private readonly RaycastHit[] _cameraHits = new RaycastHit[16];
         [SerializeField] private Transform _body, _armL, _armR, _legL, _legR, _eyeGlow;
         private MaterialPropertyBlock _propertyBlock;
+        private GuardShoveCue _shoveCue;
 
         public bool IsWindingUpForDiagnostics => _state == State.Telegraph;
         public bool IsChargingForDiagnostics => _state == State.Charge;
         public bool IsWaterStaggeredForDiagnostics => Time.time < _staggerUntil;
+        public bool IsWaterCounterRecoveringForDiagnostics => _state == State.Recover && _waterCounterRecovery;
+        public float WaterCounterRecoveryRemainingForDiagnostics => IsWaterCounterRecoveringForDiagnostics
+            ? Mathf.Max(0f, _stateUntil - Mathf.Max(Time.time, _staggerUntil)) : 0f;
         public bool IsDefeated => _state == State.Defeated;
+
+        public static Vector3 UpdateTellAim(Vector3 current, Vector3 desired, float remaining, float dt)
+        {
+            if (remaining <= AimLockSeconds || desired.sqrMagnitude <= .01f) return current;
+            return Vector3.RotateTowards(current, desired,
+                AimTurnDegreesPerSecond * Mathf.Deg2Rad * Mathf.Max(0f, dt), 0f).normalized;
+        }
 
         public void BindArt(Transform body, Transform armL, Transform armR,
             Transform legL, Transform legR, Transform eyeGlow)
@@ -77,6 +97,7 @@ namespace SpaceAndCrafts.AI
 
         private void Update()
         {
+            if (_state != State.Telegraph && _shoveCue != null) _shoveCue.Hide();
             if (_state == State.Defeated) return;
             if (_player == null)
             {
@@ -87,7 +108,8 @@ namespace SpaceAndCrafts.AI
             var staggered = Time.time < _staggerUntil;
             var playerInvisible = _player != null && SplatAbilityController.IsPlayerInvisible(_player);
             var seesPlayer = !staggered && !playerInvisible && _player != null
-                && Flat(_player.position - transform.position).sqrMagnitude <= noticeRadius * noticeRadius;
+                && Flat(_player.position - transform.position).sqrMagnitude <= noticeRadius * noticeRadius
+                && Mathf.Abs(_player.position.y - transform.position.y) < 2f && CanSeePlayer();
             ReportAggro(seesPlayer || (!playerInvisible && (_state == State.Telegraph || _state == State.Charge)));
             if (staggered)
             {
@@ -99,7 +121,7 @@ namespace SpaceAndCrafts.AI
             {
                 case State.Patrol:
                     Patrol();
-                    if (seesPlayer)
+                    if (seesPlayer && CanShowWindup() && LandAttackSpacing.TryCommit(this, telegraphSeconds + chargeSeconds))
                     {
                         _chargeDirection = Flat(_player.position - transform.position).normalized;
                         if (_chargeDirection.sqrMagnitude < 0.01f) _chargeDirection = transform.forward;
@@ -116,8 +138,20 @@ namespace SpaceAndCrafts.AI
                         _stateUntil = Time.time + recoverySeconds;
                         break;
                     }
+                    // Track a moving player during the first part of the tell.
+                    // The final beat locks the shove direction so a sidestep
+                    // remains a reliable counter.
+                    _chargeDirection = UpdateTellAim(_chargeDirection,
+                        Flat(_player.position - transform.position).normalized,
+                        _stateUntil - Time.time, Time.deltaTime);
                     Face(_chargeDirection);
-                    SetPose(0f, 1f, 0.25f + 0.10f * Mathf.Sin(Time.time * 10f));
+                    var tell = 1f - Mathf.Clamp01((_stateUntil - Time.time) / Mathf.Max(.01f, telegraphSeconds));
+                    if (_shoveCue == null) _shoveCue = GuardShoveCue.Create(transform);
+                    if (_shoveCue != null)
+                        _shoveCue.Show(transform.position, _chargeDirection, _origin,
+                            patrolRadius + SupportMarginMeters, chargeSpeed * chargeSeconds, tell);
+                    SetPose(0f, Mathf.SmoothStep(.55f, 1f, tell),
+                        .25f + .10f * Mathf.Sin(Time.time * 10f));
                     if (Time.time >= _stateUntil)
                     {
                         _state = State.Charge;
@@ -132,6 +166,7 @@ namespace SpaceAndCrafts.AI
                         break;
                     }
                     var nextPosition = transform.position + _chargeDirection * (chargeSpeed * Time.deltaTime);
+
                     var fromOrigin = Flat(nextPosition - _origin);
                     var safeRadius = patrolRadius + SupportMarginMeters;
                     var reachedSafeEdge = fromOrigin.magnitude > safeRadius;
@@ -139,6 +174,15 @@ namespace SpaceAndCrafts.AI
                     {
                         nextPosition.x = _origin.x + fromOrigin.normalized.x * safeRadius;
                         nextPosition.z = _origin.z + fromOrigin.normalized.z * safeRadius;
+                    }
+                    // Validate the final clamped position as well as the leading foot.
+                    // Clamping after the ground check could put the guard over a ledge.
+                    if (!TryGroundPosition(ref nextPosition)
+                        || !HasLeadingSupport(nextPosition, _chargeDirection))
+                    {
+                        _state = State.Recover;
+                        _stateUntil = Time.time + recoverySeconds;
+                        break;
                     }
                     transform.position = nextPosition;
                     SetPose(0f, 0.75f, 0.08f);
@@ -149,8 +193,29 @@ namespace SpaceAndCrafts.AI
                     }
                     break;
                 case State.Recover:
-                    SetPose(0f, 0f, 0.10f);
-                    if (Time.time >= _stateUntil) _state = State.Patrol;
+                    // A committed shove leaves the guard planted. The arms drop
+                    // on impact, then wind back to neutral before the next patrol.
+                    var recoverLeft = Mathf.Clamp01((_stateUntil - Time.time) / Mathf.Max(0.1f, recoverySeconds));
+                    var slump = Mathf.SmoothStep(0f, 1f, Mathf.Min(1f, recoverLeft * 2f));
+                    SetPose(0f, 0f, Mathf.Lerp(0.10f, 0.04f, slump));
+                    if (_armL != null) _armL.localRotation *= Quaternion.Euler(32f * slump, 0f, -10f * slump);
+                    if (_armR != null) _armR.localRotation *= Quaternion.Euler(32f * slump, 0f, 10f * slump);
+                    if (_waterCounterRecovery && _eyeGlow != null)
+                    {
+                        var eye = _eyeGlow.GetComponent<Renderer>();
+                        if (eye != null && eye.sharedMaterial != null && eye.sharedMaterial.HasProperty(EmissionId))
+                        {
+                            if (_propertyBlock == null) _propertyBlock = new MaterialPropertyBlock();
+                            eye.GetPropertyBlock(_propertyBlock);
+                            _propertyBlock.SetColor(EmissionId, new Color(0.28f, 0.82f, 1f) * (0.35f + 0.35f * slump));
+                            eye.SetPropertyBlock(_propertyBlock);
+                        }
+                    }
+                    if (Time.time >= _stateUntil)
+                    {
+                        _waterCounterRecovery = false;
+                        _state = State.Patrol;
+                    }
                     break;
             }
         }
@@ -164,9 +229,75 @@ namespace SpaceAndCrafts.AI
                 inward.y = 0f;
                 Face(inward.normalized);
             }
-            transform.position += transform.forward * (patrolSpeed * Time.deltaTime);
+            var next = transform.position + transform.forward * (patrolSpeed * Time.deltaTime);
+            if (TryGroundPosition(ref next) && HasLeadingSupport(next, transform.forward)) transform.position = next;
+            else Face(-transform.forward);
             var gait = Mathf.Sin(Time.time * 8f + _phase) * 18f;
             SetPose(gait, 0f, 0.04f + Mathf.Sin(Time.time * 3f + _phase) * 0.025f);
+        }
+
+        // Start the shove only when its raised arms can be seen. Once committed,
+        // the guard finishes the tell even if the camera moves away.
+        private bool CanShowWindup()
+        {
+            var camera = Camera.main;
+            if (camera == null) return true;
+            var point = transform.position + Vector3.up * 0.9f;
+            var viewport = camera.WorldToViewportPoint(point);
+            if (viewport.z <= 0f || viewport.x < 0.06f || viewport.x > 0.94f
+                || viewport.y < 0.12f || viewport.y > 0.92f) return false;
+            var origin = camera.transform.position;
+            var delta = point - origin;
+            float distance = delta.magnitude;
+            if (distance < 0.05f) return true;
+            int count = Physics.RaycastNonAlloc(origin, delta / distance, _cameraHits,
+                distance - 0.05f, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                var hit = _cameraHits[i].collider;
+                if (hit == null || hit.transform.IsChildOf(transform)
+                    || hit.GetComponentInParent<SplatMotor>() != null) continue;
+                return false;
+            }
+            return true;
+        }
+
+        // Charges remain committed to their original direction, but cannot run
+        // off a ledge or hit Splat through a wall or from another terrace.
+        private bool TryGroundPosition(ref Vector3 position)
+        {
+            if (!Physics.Raycast(position + Vector3.up * 0.65f, Vector3.down,
+                    out var hit, 1.4f, SplatMotor.DefaultWalkableGroundMask,
+                    QueryTriggerInteraction.Ignore) || hit.normal.y < 0.6f
+                || Mathf.Abs(hit.point.y - transform.position.y) > 0.6f) return false;
+            position.y = hit.point.y;
+            return true;
+        }
+
+        private bool HasLeadingSupport(Vector3 position, Vector3 direction)
+        {
+            var leadingFoot = position + direction * SupportMarginMeters;
+            return TryGroundPosition(ref leadingFoot);
+        }
+        private bool CanSeePlayer()
+        {
+            if (Time.time < _nextSightCheck) return _visiblePlayer;
+            _nextSightCheck = Time.time + 0.12f;
+            var origin = transform.position + Vector3.up * 1.05f;
+            var direction = _player.position + Vector3.up * 0.8f - origin;
+            var distance = direction.magnitude;
+            if (distance < 0.01f) return _visiblePlayer = true;
+            var count = Physics.RaycastNonAlloc(origin, direction / distance, _sightHits,
+                distance, ~0, QueryTriggerInteraction.Ignore);
+            if (count == _sightHits.Length) return _visiblePlayer = false;
+            for (var i = 0; i < count; i++)
+            {
+                var col = _sightHits[i].collider;
+                if (col == null || col.transform == transform || col.transform.IsChildOf(transform)
+                    || col.GetComponentInParent<SplatMotor>() != null) continue;
+                return _visiblePlayer = false;
+            }
+            return _visiblePlayer = true;
         }
 
         private void SetPose(float gait, float windup, float bob)
@@ -244,6 +375,10 @@ namespace SpaceAndCrafts.AI
                 return;
             }
             if (Time.time < _nextContact || _state != State.Charge) return;
+            // Trigger overlap can precede the charge while Splat stands beside or
+            // behind the guard. Only the committed forward shove can hurt.
+            var contactOffset = Flat(other.bounds.center - transform.position);
+            if (Vector3.Dot(contactOffset, _chargeDirection) < -ChargeFrontTolerance) return;
             var respawn = other.GetComponentInParent<PlayerRespawn>();
             if (respawn == null || respawn.IsInvulnerable) return;
             var push = other.transform.position - transform.position;
@@ -251,6 +386,8 @@ namespace SpaceAndCrafts.AI
             respawn.ApplyKnockback(push, contactKnockback);
             TempSfxPlayer.PlayOuch();
             _nextContact = Time.time + 0.85f;
+            _state = State.Recover;
+            _stateUntil = Time.time + recoverySeconds;
         }
 
         private bool IsDescendingAcrossStompTop(Collider playerCollider)
@@ -304,11 +441,18 @@ namespace SpaceAndCrafts.AI
         public bool ReceiveWaterShot(Vector3 impactPoint, Vector3 shotDirection, float staggerSeconds)
         {
             if (_state == State.Defeated || staggerSeconds <= 0f || Time.time < _waterImmuneUntil) return false;
+            LandAttackSpacing.Release(this);
+            var interruptedShove = _state == State.Telegraph || _state == State.Charge;
             var duration = Mathf.Clamp(staggerSeconds, 0.25f, 1.1f);
             _staggerUntil = Time.time + duration;
             _waterImmuneUntil = Time.time + 1.1f;
-            if (_state == State.Charge || _state == State.Telegraph) _state = State.Recover;
-            _stateUntil = _staggerUntil + 0.4f;
+            if (interruptedShove)
+            {
+                _state = State.Recover;
+                _waterCounterRecovery = true;
+                _stateUntil = _staggerUntil + WaterCounterRecoverySeconds;
+                GameplayFeedback.Toast("Guard jammed! Stomp now.");
+            }
             return true;
         }
 

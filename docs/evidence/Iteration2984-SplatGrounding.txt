@@ -1,0 +1,9 @@
+Iteration 2984 — Splat idle pose and grounding
+Project-local date 2026-12-29
+
+Unity compile: 0 errors, 4 existing deprecation warnings.
+Isolated play: idle arm-down alignment 0.966, settled bank/pitch/landing 0, shadow visible 180 frames including 11 airborne, alignment error 0.025 m.
+Camera obstruction detected, view displaced and recovered safely. First run exposed a harness diagnostic reporting stored impact strength; corrected to report active pose weight. Retest passed.
+Game view idle and jump frames reviewed. WebGL build build_f6dead6d6c72 succeeded with 0 warnings/errors; Chrome reached Arrival and displayed the new pose.
+Evidence images: Iteration2984-Splat-Idle.png, Iteration2984-Splat-Jump.png, Iteration2984-WebGL-Idle.png.
+Limits: static captures and scripted input do not establish human feel or continuity across all actions and terrain. Preview closed.

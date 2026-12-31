@@ -1,6 +1,9 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
+using SpaceAndCrafts.Cameras;
+using SpaceAndCrafts.Gameplay;
+using SpaceAndCrafts.Player;
 
 namespace SpaceAndCrafts.Core
 {
@@ -14,6 +17,86 @@ namespace SpaceAndCrafts.Core
         [SerializeField] private float returnToHubDelay = 7.1f;
 
         private bool _returning;
+        private static bool _pendingHubReturn;
+        public static bool LastHubReturnPlacedForDiagnostics { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetReturnState()
+        {
+            _pendingHubReturn = false;
+            LastHubReturnPlacedForDiagnostics = false;
+        }
+
+        private System.Collections.IEnumerator Start()
+        {
+            if (!_pendingHubReturn || SceneManager.GetActiveScene().name != rainbowKingdomSceneName)
+                yield break;
+            _pendingHubReturn = false;
+            // Let the player and respawn components restore their scene state first.
+            yield return null;
+            LastHubReturnPlacedForDiagnostics = PlacePlayerNearHubRoutes();
+        }
+
+        private static bool PlacePlayerNearHubRoutes()
+        {
+            var board = FindAnyObjectByType<RainbowHubRouteBoard>();
+            var motor = FindAnyObjectByType<SplatMotor>();
+            if (board == null || motor == null) return false;
+            var controller = motor.GetComponent<CharacterController>();
+            if (controller == null) return false;
+            var forward = Vector3.ProjectOnPlane(board.transform.forward, Vector3.up).normalized;
+            if (forward.sqrMagnitude < .5f) forward = Vector3.back;
+            var scale = motor.transform.lossyScale;
+            float radius = controller.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z));
+            float height = Mathf.Max(radius * 2f, controller.height * Mathf.Abs(scale.y));
+            float bottom = (controller.center.y - controller.height * .5f) * scale.y;
+            for (int ring = 0; ring < 3; ring++)
+            for (int direction = 0; direction < 8; direction++)
+            {
+                var offset = Quaternion.Euler(0, direction * 45f, 0) * forward * (2.8f + ring * 1.3f);
+                var point = board.transform.position + offset;
+                var hits = Physics.RaycastAll(point + Vector3.up * 5f, Vector3.down, 12f,
+                    motor.GroundSupportMask, QueryTriggerInteraction.Ignore);
+                RaycastHit support = default;
+                float nearest = float.PositiveInfinity;
+                foreach (var hit in hits)
+                {
+                    if (hit.collider == null || hit.collider.transform.IsChildOf(motor.transform)
+                        || hit.normal.y < .7f || hit.distance >= nearest
+                        || Mathf.Abs(hit.point.y - board.transform.position.y) > 4f) continue;
+                    nearest = hit.distance;
+                    support = hit;
+                }
+                if (float.IsPositiveInfinity(nearest)) continue;
+                point.y = support.point.y - bottom + controller.skinWidth;
+                var facing = Vector3.ProjectOnPlane(board.transform.position - point, Vector3.up).normalized;
+                if (facing.sqrMagnitude < .5f) continue;
+                var rotation = Quaternion.LookRotation(facing, Vector3.up);
+                var center = point + rotation * Vector3.Scale(controller.center, scale);
+                var up = Vector3.up * Mathf.Max(0f, height * .5f - radius);
+                var overlaps = Physics.OverlapCapsule(center - up, center + up, radius * .92f,
+                    ~0, QueryTriggerInteraction.Ignore);
+                bool blocked = false;
+                foreach (var collider in overlaps)
+                {
+                    if (collider == support.collider || collider.transform.IsChildOf(motor.transform)) continue;
+                    blocked = true;
+                    break;
+                }
+                if (blocked) continue;
+                controller.enabled = false;
+                motor.transform.SetPositionAndRotation(point, rotation);
+                controller.enabled = true;
+                motor.HardResetState();
+                var respawn = motor.GetComponent<PlayerRespawn>();
+                if (respawn != null) respawn.SetCheckpoint(point, rotation);
+                var camera = FindAnyObjectByType<PlatformingCameraRig>();
+                if (camera != null) camera.RecenterBehindPlayer();
+                Physics.SyncTransforms();
+                return true;
+            }
+            return false;
+        }
 
         private void OnEnable()
         {
@@ -71,6 +154,8 @@ namespace SpaceAndCrafts.Core
         {
             if (Application.CanStreamedLevelBeLoaded(rainbowKingdomSceneName))
             {
+                LastHubReturnPlacedForDiagnostics = false;
+                _pendingHubReturn = true;
                 SceneManager.LoadScene(rainbowKingdomSceneName);
                 return;
             }

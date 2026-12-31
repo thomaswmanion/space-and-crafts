@@ -39,6 +39,8 @@ namespace SpaceAndCrafts.Crafting
         private Material _beaconRingMaterial;
         private GameObject _directionPreview;
         private Mesh _directionChevronMesh;
+        private LineRenderer _landingPreview;
+        private float _nextLandingPreview;
         private readonly Transform[] _directionChevrons = new Transform[3];
         private readonly RaycastHit[] _previewGroundHits = new RaycastHit[16];
         private SplatMotor _previewMotor;
@@ -147,6 +149,7 @@ namespace SpaceAndCrafts.Crafting
             if (_directionPreview == null) CreateDirectionPreview();
             if (_directionPreview == null) return;
             _directionPreview.SetActive(true);
+            UpdateLandingPreview(direction);
 
             for (var i = 0; i < _directionChevrons.Length; i++)
             {
@@ -174,6 +177,67 @@ namespace SpaceAndCrafts.Crafting
                     Quaternion.LookRotation(tangent, ground.normal));
                 var pulse = 0.9f + 0.1f * Mathf.Sin(Time.time * 5f - i * 0.9f);
                 chevron.localScale = Vector3.one * pulse;
+            }
+        }
+
+        // Approximate a level-ground landing from the same launch velocity used
+        // by TryLaunch. Only show a marker where a nearby walkable surface exists.
+        // Air steering and variable gravity can change the actual landing.
+        private void UpdateLandingPreview(Vector3 planarDirection)
+        {
+            if (_landingPreview == null && _directionPreview != null && _beaconRingMaterial != null)
+            {
+                var marker = new GameObject("~BoingEstimatedLanding");
+                marker.transform.SetParent(_directionPreview.transform, false);
+                _landingPreview = marker.AddComponent<LineRenderer>();
+                _landingPreview.useWorldSpace = true;
+                _landingPreview.loop = true;
+                _landingPreview.positionCount = 32;
+                _landingPreview.widthMultiplier = 0.055f;
+                _landingPreview.sharedMaterial = _beaconRingMaterial;
+                _landingPreview.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                _landingPreview.receiveShadows = false;
+            }
+            if (_landingPreview == null) return;
+            if (Time.unscaledTime < _nextLandingPreview) return;
+            _nextLandingPreview = Time.unscaledTime + 0.1f;
+
+            var velocity = ApplyBossRelayLaunchAssist(_previewMotor.transform.position,
+                transform.TransformDirection(launchDirection.normalized)) * launchSpeed;
+            // Estimate only the descending intersection near pad height.
+            const float approximateGravity = 46f;
+            var flight = 2f * velocity.y / approximateGravity;
+            var landing = transform.position + new Vector3(velocity.x, 0f, velocity.z) * flight;
+            var planarDistance = Vector3.ProjectOnPlane(landing - transform.position, Vector3.up).magnitude;
+            if (flight <= 0.1f || planarDistance < 3.2f || planarDistance > 16f)
+            {
+                _landingPreview.enabled = false;
+                return;
+            }
+
+            var count = Physics.RaycastNonAlloc(landing + Vector3.up * 1.5f, Vector3.down,
+                _previewGroundHits, 3f, _previewMotor.GroundSupportMask, QueryTriggerInteraction.Ignore);
+            var nearest = float.PositiveInfinity;
+            var ground = default(RaycastHit);
+            for (var i = 0; i < count; i++)
+            {
+                var hit = _previewGroundHits[i];
+                if (hit.collider == null || hit.collider.transform.IsChildOf(transform)
+                    || hit.collider.transform.IsChildOf(_previewMotor.transform)
+                    || hit.normal.y < 0.75f || hit.distance >= nearest) continue;
+                nearest = hit.distance;
+                ground = hit;
+            }
+            _landingPreview.enabled = !float.IsPositiveInfinity(nearest);
+            if (!_landingPreview.enabled) return;
+
+            var forward = Vector3.ProjectOnPlane(planarDirection, ground.normal).normalized;
+            var side = Vector3.Cross(ground.normal, forward).normalized;
+            for (var i = 0; i < 32; i++)
+            {
+                var angle = i * Mathf.PI * 2f / 32f;
+                _landingPreview.SetPosition(i, ground.point + ground.normal * 0.05f
+                    + side * (Mathf.Cos(angle) * 0.55f) + forward * (Mathf.Sin(angle) * 0.75f));
             }
         }
 

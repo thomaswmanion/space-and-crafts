@@ -1,0 +1,11 @@
+Iteration 2956 | 2026-12-29
+Gate: Complete all four regional quests after continuous travel, with live movement, crafting, water, phase and ground-pound inputs.
+
+The isolated Unity run passed all four quests and walked 2,070.6 m between regions. Debug steering and fixed captureFramerate were used. Materials were collected and the Pinwheel and Ribbon Bridge built through live interaction. No player or camera transform was repositioned by the continuous probe.
+
+The first run stopped at Lantern stage 0. The gate crossing no longer requires sampling the narrow center band; the probe approaches facing the barrier and pulses phase within reach. The rerun passed.
+
+Nearby active-station hints now explain actions. They hide while paused. Visual readability and controller usability remain unreviewed.
+
+Unity recompile: 0 errors, 4 existing obsolete FindObjectsSortMode warnings. WebGL build build_4ffff122b489 succeeded in 154078 ms, 124589431 bytes, 0 errors and 0 warnings. Fresh isolated Chrome reached Arrival in the exact build. Port 49435 was closed. [Arrival capture](Iteration2956-Arrival-WebGL.png).
+Human playtime, reference hardware frame time and first-time navigation remain unverified.

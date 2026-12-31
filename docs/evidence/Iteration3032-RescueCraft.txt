@@ -1,0 +1,22 @@
+Iteration 3032 | Local date 2026-12-30
+
+Delivered
+- Expanded valid imported Splat skinned local bounds by 25% of size and restored originals on destruction.
+- ScrapSpitter checks its ballistic path for solid cover before its tell and at release. A blocked shot cancels into recovery.
+- RainbowCraftSoundscape adds two procedurally generated, distance-faded and stereo-panned cloth and pulley sources, respecting ambient gain.
+- ArrivalObjectiveCoach points to the hub board after Rainbow completion, with selection and travel hints near the board.
+
+Verification
+- Unity compilation and isolated Play Mode succeeded.
+- Checked two skinned renderer bounds against original bounds and expected expansion.
+- Production Spitter clearance query passed open, covered and reopened collider tests.
+- Staged Rainbow completion showed far trail guidance and nearby board controls.
+- Two audio sources were present. Staged wind gain was 0.1297 near and 0.0001 far, with pulley gain 0.1361 after a direct water callback.
+- Initial test failed because an IEnumerator was not yielded. The sound probe also left the controller disabled during frames. Corrected the harness and reran successfully.
+- WebGL build succeeded with 0 errors and 0 warnings, 124,768,124 bytes, 172.42 seconds. Isolated headless Chrome boot and smoke completed with no JavaScript errors.
+- Preview and temporary Chrome profile cleaned up. Unity service remains on port 7800.
+
+Limits
+Bounds checks do not establish rendered screen-edge quality or performance. The Spitter test covers the clearance query, not a full natural fight. Hub guidance used a staged unlock and positions. Audio gain checks do not establish listening quality or device output. Browser smoke did not exercise these new interactions. No additional kingdoms or measured playtime were added.
+
+Scores unchanged at 537/12 = 44.75 (45 rounded), game length 10/100.

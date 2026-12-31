@@ -1,3 +1,5 @@
+> Current direction — [World and crafting vision](WORLD_AND_CRAFTING_VISION.md). Kingdoms support free exploration, optional quests and material-based STEM inventions. Rainbow’s rescue is a story route within the permanent open hub.
+
 # Ten Worlds Plan — Space & Crafts
 
 Production map for the first **10 planned worlds**, each with a **unique adventure invention**, and a **non-primitive visual bar**.
@@ -21,7 +23,7 @@ Pipeline order per asset:
 
 ## Shared loop (every world)
 
-EXPLORE → MATERIALS/COMPONENTS → PROBLEM → **UNIQUE BUILD** → USE FOR TRAVERSAL → SECRET → BOSS EXAM USING SAME INVENTION → GATEWAY / CURIOSITY PAYOFF
+Explore freely, gather materials, discover problems and build reusable inventions. Optional secrets and experiments reward curiosity. Each kingdom introduces a signature invention and a finale, with multiple routes where practical. See [World and crafting vision](WORLD_AND_CRAFTING_VISION.md).
 
 ## The ten worlds
 

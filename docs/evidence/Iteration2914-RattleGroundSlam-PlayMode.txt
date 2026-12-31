@@ -1,0 +1,11 @@
+Iteration 2914 - controlled Unity Play Mode
+Scene: RainbowWorld_Arrival
+Staged Splat 2 m horizontally from Rattle on supported ground.
+ApplySlamKnockback(radius=3.4, force=9.5): grounded count +1.
+At 1.5 m above the same ground: airborne count +0.
+Restored player position, rotation, motor and invulnerability.
+Direct invocation bypassed the live attack and does not verify timing,
+ripple readability, camera behavior or human dodge feel.
+Unity recompile: 0 errors, 0 warnings.
+Release WebGL: 124282798 bytes, 182.7 s, 0 errors, 0 warnings.
+Fresh isolated browser reached the adventure slot menu. Preview closed.

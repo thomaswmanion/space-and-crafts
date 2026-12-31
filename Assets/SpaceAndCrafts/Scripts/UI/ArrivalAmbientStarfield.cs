@@ -1,5 +1,3 @@
-using System;
-using SpaceAndCrafts.VFX;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.Rendering;
@@ -13,24 +11,12 @@ namespace SpaceAndCrafts.UI
     [DefaultExecutionOrder(10000)]
     public sealed class ArrivalAmbientStarfield : MonoBehaviour
     {
-        // The authored panorama carries the major starfield; this camera-following
-        // layer adds a fine-grain sprinkle. Keep stars concentrated above the land
-        // route and large enough to survive the bright cloud backdrop in WebGL.
-        private const int StarCount = 1850;
-        // Spend more of the particles in the upper sky where they remain visible
-        // above the bright land horizon, instead of wasting density behind ground.
-        private const float UpperSkyDensityExponent = 0.7f;
-        // Include the near-horizon band: the Arrival camera looks down over the
-        // land, so a positive-only hemisphere put every star above the frame.
-        // Opaque terrain still depth-occludes the shell where it crosses the land.
-        private const float MinSkyDirectionY = -0.25f;
         private Camera _camera;
-        private ParticleSystem _particles;
-        private ParticleSystem.Particle[] _particleBuffer;
         private float _radius;
         private bool _built;
         private Transform[] _landmarks;
         private Vector3[] _landmarkOrigins;
+        private readonly System.Collections.Generic.List<Mesh> _landmarkMeshes = new();
         private readonly System.Collections.Generic.List<Material> _landmarkMaterials = new();
         private readonly System.Collections.Generic.List<Texture2D> _landmarkTextures = new();
 
@@ -92,43 +78,8 @@ namespace SpaceAndCrafts.UI
             transform.position = _camera.transform.position;
             transform.rotation = Quaternion.identity;
 
-            var sharedStarMaterial = CraftVfxPool.Ensure().StarMaterial;
-            if (sharedStarMaterial == null)
-            {
-                Destroy(gameObject);
-                return;
-            }
-
-            _particles = gameObject.AddComponent<ParticleSystem>();
-            var main = _particles.main;
-            main.loop = false;
-            main.playOnAwake = false;
-            main.simulationSpace = ParticleSystemSimulationSpace.Local;
-            main.scalingMode = ParticleSystemScalingMode.Hierarchy;
-            main.startLifetime = 10000f;
-            main.startSpeed = 0f;
-            main.startSize = 0.5f;
-            main.startColor = Color.white;
-            main.maxParticles = StarCount;
-
-            var emission = _particles.emission;
-            emission.enabled = false;
-            var shape = _particles.shape;
-            shape.enabled = false;
-
-            var renderer = GetComponent<ParticleSystemRenderer>();
-            renderer.renderMode = ParticleSystemRenderMode.Billboard;
-            renderer.alignment = ParticleSystemRenderSpace.View;
-            renderer.sharedMaterial = sharedStarMaterial;
-            renderer.shadowCastingMode = ShadowCastingMode.Off;
-            renderer.receiveShadows = false;
-            renderer.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
-            renderer.localBounds = new Bounds(Vector3.zero, Vector3.one * (_radius * 2.1f));
-
-            EmitStars();
+            gameObject.AddComponent<ArrivalStarMesh>().Build(_camera, _radius);
             BuildCelestialLandmarks();
-            _particleBuffer = new ParticleSystem.Particle[StarCount];
-            _particles.Play(false);
         }
 
         // A few large, quiet silhouettes give the bright painterly cloud sky a
@@ -146,9 +97,9 @@ namespace SpaceAndCrafts.UI
             // while the player explores and orbits around the hub.
             var viewportAnchors = new[]
             {
-                new Vector2(0.40f, 0.78f),
-                new Vector2(0.72f, 0.78f),
-                new Vector2(0.62f, 0.91f)
+                new Vector2(0.41f, 0.93f),
+                new Vector2(0.72f, 0.91f),
+                new Vector2(0.58f, 0.995f)
             };
             var directions = new[]
             {
@@ -187,32 +138,71 @@ namespace SpaceAndCrafts.UI
 
                 if (i == 0)
                 {
-                    var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                    ring.name = "PaintedOrbitRing";
+                    var ring = new GameObject("PaintedOrbitRing");
                     ring.transform.SetParent(pivot, false);
-                    ring.transform.localPosition = new Vector3(0f, 0.03f, 0f);
-                    ring.transform.localRotation = Quaternion.Euler(18f, 0f, 12f);
-                    ring.transform.localScale = new Vector3(sizes[i] * 1.8f, 0.16f, sizes[i] * 1.8f);
-                    var ringCollider = ring.GetComponent<Collider>();
-                    if (ringCollider != null) Destroy(ringCollider);
-                    var ringRenderer = ring.GetComponent<Renderer>();
-                    ringRenderer.sharedMaterial = MakeLandmarkMaterial(new Color(0.97f, 0.82f, 0.58f), 7);
+                    ring.transform.rotation = _camera.transform.rotation * Quaternion.Euler(22f, 0f, -18f);
+                    var mesh = MakeOrbitRing(sizes[i]);
+                    _landmarkMeshes.Add(mesh);
+                    ring.AddComponent<MeshFilter>().sharedMesh = mesh;
+                    var ringRenderer = ring.AddComponent<MeshRenderer>();
+                    var ringMaterial = MakeLandmarkMaterial(new Color(0.97f, 0.82f, 0.58f), 7);
+                    if (ringMaterial.HasProperty("_Cull")) ringMaterial.SetFloat("_Cull", 0f);
+                    ringRenderer.sharedMaterial = ringMaterial;
                     ringRenderer.shadowCastingMode = ShadowCastingMode.Off;
                     ringRenderer.receiveShadows = false;
                 }
             }
         }
 
+        private static Mesh MakeOrbitRing(float planetDiameter)
+        {
+            const int segments = 64;
+            var vertices = new Vector3[(segments + 1) * 4];
+            var uv = new Vector2[vertices.Length];
+            var triangles = new int[segments * 12];
+            // Two separate bands leave a visible gap in the orbit.
+            var radii = new[] { .63f, .79f, .83f, 1.02f };
+            for (var i = 0; i <= segments; i++)
+            {
+                var angle = i * Mathf.PI * 2f / segments;
+                var direction = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                for (var j = 0; j < 4; j++)
+                {
+                    var n = i * 4 + j;
+                    vertices[n] = direction * (planetDiameter * radii[j]);
+                    uv[n] = new Vector2(i / (float)segments, j / 3f);
+                }
+                if (i == segments) continue;
+                for (var band = 0; band < 2; band++)
+                {
+                    var n = i * 4 + band * 2;
+                    var t = i * 12 + band * 6;
+                    triangles[t] = n; triangles[t+1] = n+4; triangles[t+2] = n+1;
+                    triangles[t+3] = n+1; triangles[t+4] = n+4; triangles[t+5] = n+5;
+                }
+            }
+            var mesh = new Mesh { name = "Double Painted Orbit" };
+            mesh.vertices = vertices;
+            mesh.uv = uv;
+            mesh.triangles = triangles;
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
         private Material MakeLandmarkMaterial(Color color, int seed)
         {
-            var shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color");
+            var shader = Resources.Load<Shader>("Rendering/ArrivalCelestialBody")
+                ?? Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color");
             var texture = MakePlanetTexture(color, seed);
             _landmarkTextures.Add(texture);
-            var material = new Material(shader) { color = Color.white, mainTexture = texture };
+            var material = new Material(shader);
             material.name = $"Mat_ArrivalCelestial_{seed}";
             if (material.HasProperty("_BaseMap")) material.SetTexture("_BaseMap", texture);
-            if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", color);
-            else material.color = color;
+            else material.mainTexture = texture;
+            // The generated texture already contains the pigment.
+            if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", Color.white);
+            else material.color = Color.white;
             _landmarkMaterials.Add(material);
             return material;
         }
@@ -238,7 +228,14 @@ namespace SpaceAndCrafts.UI
                     var bandWave = Mathf.Sin(latitude * 16f + Mathf.Sin(longitude * 9f + phase) * 0.9f + phase);
                     var cloudWave = Mathf.Sin(longitude * 19f + latitude * 31f + phase)
                         * Mathf.Sin(longitude * 7f - latitude * 17f + phase * 0.7f);
-                    var band = 0.70f + bandWave * 0.24f + cloudWave * 0.11f;
+                    // Bake a broad day/night gradient into the painted surface.
+                    // The planet rotates through the light as its bands drift.
+                    float longitudeAngle = longitude * Mathf.PI * 2f;
+                    float latitudeAngle = (latitude - .5f) * Mathf.PI;
+                    var normal = new Vector3(Mathf.Cos(latitudeAngle) * Mathf.Cos(longitudeAngle),
+                        Mathf.Sin(latitudeAngle), Mathf.Cos(latitudeAngle) * Mathf.Sin(longitudeAngle));
+                    float light = .44f + .56f * Mathf.Clamp01(Vector3.Dot(normal, new Vector3(.36f,.48f,.8f)));
+                    var band = (0.70f + bandWave * 0.24f + cloudWave * 0.11f) * light;
                     var polar = Mathf.SmoothStep(0.88f, 1f, Mathf.Abs(latitude * 2f - 1f)) * 0.16f;
                     pixels[y * width + x] = new Color(
                         Mathf.Clamp01(baseColor.r * (band + polar)),
@@ -253,49 +250,9 @@ namespace SpaceAndCrafts.UI
             return texture;
         }
 
-        private void EmitStars()
-        {
-            // A local seeded generator keeps placement stable without perturbing gameplay Random.
-            var random = new System.Random(193721);
-            for (var i = 0; i < StarCount; i++)
-            {
-                var skySample = Mathf.Pow((float)random.NextDouble(), UpperSkyDensityExponent);
-                var y = MinSkyDirectionY + skySample * (1f - MinSkyDirectionY);
-                var angle = (float)random.NextDouble() * Mathf.PI * 2f;
-                var ring = Mathf.Sqrt(1f - y * y);
-                var direction = new Vector3(Mathf.Cos(angle) * ring, y, Mathf.Sin(angle) * ring);
-                var distance = _radius * Mathf.Lerp(0.965f, 1f, (float)random.NextDouble());
-                var seed = (uint)random.Next(1, int.MaxValue);
-                // Make a sparse set of brighter hero stars large enough to read
-                // against the pastel cloud field without turning the sky noisy.
-                var glint = (seed % 100u) < 8u;
-                var size = glint
-                    ? Mathf.Lerp(7.4f, 9.0f, (float)random.NextDouble())
-                    : Mathf.Lerp(3.0f, 3.9f, (float)random.NextDouble());
-                var tint = i % 3 == 0
-                    ? new Color(1f, 0.74f, 0.24f, 1f)       // Warm gold against the pale cloud field.
-                    : i % 3 == 1
-                        ? new Color(0.18f, 0.72f, 0.90f, 1f) // Saturated aqua remains visible on blue sky.
-                        : new Color(0.48f, 0.30f, 0.82f, 1f); // Deeper violet gives the stars contrast.
-                if (glint)
-                {
-                    tint = Color.Lerp(tint, new Color(1f, 0.98f, 0.90f, 1f), 0.38f);
-                }
-                var emit = new ParticleSystem.EmitParams
-                {
-                    position = direction * distance,
-                    startSize = size,
-                    startLifetime = 10000f,
-                    startColor = tint,
-                    randomSeed = seed
-                };
-                _particles.Emit(emit, 1);
-            }
-        }
-
         private void LateUpdate()
         {
-            if (_camera == null || _particles == null)
+            if (_camera == null)
             {
                 return;
             }
@@ -317,34 +274,14 @@ namespace SpaceAndCrafts.UI
                 }
             }
 
-            // Build normally allocates this after emitting stars. Recover if a partial
-            // initialization or editor lifecycle transition leaves the live system without it.
-            if (_particleBuffer == null || _particleBuffer.Length < StarCount)
-            {
-                _particleBuffer = new ParticleSystem.Particle[StarCount];
-            }
-
-            var count = _particles.GetParticles(_particleBuffer);
-            var time = Time.unscaledTime;
-            for (var i = 0; i < count; i++)
-            {
-                var seed = _particleBuffer[i].randomSeed;
-                var phase = (seed % 10007u) * 0.00131f;
-                var glint = (seed % 100u) < 8u;
-                var baseAlpha = glint ? 1f : 0.98f;
-                var pulse = glint
-                    ? 0.72f + 0.28f * (0.5f + 0.5f * Mathf.Sin(time * 1.35f + phase))
-                    : 0.86f + 0.14f * (0.5f + 0.5f * Mathf.Sin(time * 0.47f + phase));
-                var color = _particleBuffer[i].startColor;
-                color.a = (byte)Mathf.RoundToInt(baseAlpha * pulse * 255f);
-                _particleBuffer[i].startColor = color;
-            }
-
-            _particles.SetParticles(_particleBuffer, count);
         }
 
         private void OnDestroy()
         {
+            foreach (var mesh in _landmarkMeshes)
+            {
+                if (mesh != null) Destroy(mesh);
+            }
             foreach (var material in _landmarkMaterials)
             {
                 if (material != null) Destroy(material);

@@ -1,0 +1,57 @@
+{
+  "collected": [
+    "component_spring",
+    "material_rainbow_goo",
+    "component_metal_dish",
+    "component_power_crystal"
+  ],
+  "crafted": [
+    "boing_o_matic"
+  ],
+  "workshopReached": true,
+  "interacted": true,
+  "elapsedSeconds": 48,
+  "trail": [
+    {
+      "event": "target",
+      "id": "component_spring",
+      "position": {
+        "x": 0,
+        "y": 0.2949999272823334,
+        "z": -1.079999566078186
+      },
+      "distance": 11.92898771757303
+    },
+    {
+      "event": "target",
+      "id": "component_metal_dish",
+      "position": {
+        "x": 1.0158674716949463,
+        "y": 0.29499998688697815,
+        "z": 9.707317352294922
+      },
+      "distance": 3.529276289534416
+    },
+    {
+      "event": "target",
+      "id": "component_power_crystal",
+      "position": {
+        "x": -1.4548813104629517,
+        "y": 0.46134939789772034,
+        "z": 11.370508193969727
+      },
+      "distance": 5.435074182091236
+    },
+    {
+      "event": "target",
+      "id": "workshop",
+      "position": {
+        "x": 1.5750677585601807,
+        "y": 0.6632646322250366,
+        "z": 14.797898292541504
+      },
+      "distance": 6.865219521958608
+    }
+  ],
+  "errors": []
+}

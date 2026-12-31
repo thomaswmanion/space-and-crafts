@@ -55,6 +55,7 @@ namespace SpaceAndCrafts.Player
         [SerializeField, Min(0.01f)] private float descentPoseResponse = 14f;
 
         private bool _hasGroundedState;
+        private bool _releasingPersonalityBlend;
         private bool _wasGrounded;
         private bool _fallPoseFallbackActive;
         private bool _landedDuringHitReaction;
@@ -68,17 +69,60 @@ namespace SpaceAndCrafts.Player
         private bool _isOdysseyRig;
         private float _restLocalY;
         private bool _hasRestLocalY;
+        private float _stableSoleCorrection;
+        private bool _hasStableSoleCorrection;
         private Transform[] _animatedTransforms = System.Array.Empty<Transform>();
         private Vector3[] _restScales = System.Array.Empty<Vector3>();
         private SkinnedMeshRenderer[] _skinnedRenderers = System.Array.Empty<SkinnedMeshRenderer>();
         private Transform _idleHead;
         private Transform _idleLeftArm;
         private Transform _idleRightArm;
+        private Transform _leftHand, _rightHand;
+        public float LeftIdleArmDownForDiagnostics => ArmDown(_idleLeftArm, _leftHand);
+        public float RightIdleArmDownForDiagnostics => ArmDown(_idleRightArm, _rightHand);
+        private static float ArmDown(Transform arm, Transform hand)
+        {
+            if (arm == null || hand == null) return 0f;
+            return Vector3.Dot((hand.position - arm.position).normalized, Vector3.down);
+        }
         private Transform _odysseyBody;
+        private Quaternion _bodyBeforeOverlay, _leftBeforeOverlay, _rightBeforeOverlay, _headBeforeOverlay;
+        private bool _overlayCaptured;
+        private float _travelPitch, _travelRoll;
+        private Vector3 _previousPlanarVelocity, _accelerationPose;
+        public float AccelerationPoseForDiagnostics => _accelerationPose.magnitude;
+        private bool _hasPlanarVelocity;
+        private float _turnYaw, _turnBank;
+        private float _turnBalanceWeight;
+        private float _ascentReach;
+        private float _previousFacingYaw;
+        private bool _hasFacingYaw;
         private Transform _odysseyCap;
         private Transform _odysseyEyeL;
         private Transform _odysseyEyeR;
         private float _idleLifeWeight;
+        private float _idleSettledTime;
+        private float _landingPoseAt = -1f;
+        private float _landingPoseStrength;
+        private float CurrentLandingPoseWeight
+        {
+            get
+            {
+                float age = Time.time - _landingPoseAt;
+                if (_landingPoseAt < 0f || motor == null || !motor.IsGrounded || age >= 0.24f
+                    || Time.time < _hitReactionUntil || motor.IsGroundPounding) return 0f;
+                return Mathf.Sin(Mathf.PI * Mathf.Pow(Mathf.Clamp01(age / 0.24f), 0.45f))
+                    * _landingPoseStrength;
+            }
+        }
+        public float LandingPoseStrengthForDiagnostics => CurrentLandingPoseWeight;
+        public float LandingPoseAtForDiagnostics => _landingPoseAt;
+        public float TurnBankForDiagnostics => _turnBank;
+        public float TravelPitchForDiagnostics => _travelPitch;
+        private float _lastDescentSpeed;
+        private Vector3 _smoothedLocalTravel;
+        private float _locomotionSpeed;
+        private bool _locomotionMoving;
         private float _descentPoseWeight;
         private float _skidLeanAngle;
         private Quaternion _slopeTilt = Quaternion.identity;
@@ -191,6 +235,14 @@ namespace SpaceAndCrafts.Player
 
         private void LateUpdate()
         {
+            if (_isOdysseyRig && _odysseyBody != null)
+            {
+                _bodyBeforeOverlay = _odysseyBody.localRotation;
+                if (_idleHead != null) _headBeforeOverlay = _idleHead.localRotation;
+                if (_idleLeftArm != null) _leftBeforeOverlay = _idleLeftArm.localRotation;
+                if (_idleRightArm != null) _rightBeforeOverlay = _idleRightArm.localRotation;
+                _overlayCaptured = true;
+            }
             if (!_isOdysseyRig)
             {
                 // Legacy Meshy clips can contain unwanted animated scale channels.
@@ -211,12 +263,34 @@ namespace SpaceAndCrafts.Player
             ApplyDirectionalHitLean();
             ApplySlopeAndSkidPolish();
             ApplyDescentBrace();
+            ApplyOrdinaryAscentPose();
             ApplyCraftedTakeoffPose();
+            ApplyTravelAndLandingPose();
             SeatVisualOnGround();
+        }
+
+        private void RestorePoseOverlay()
+        {
+            if (!_overlayCaptured) return;
+            if (_odysseyBody != null) _odysseyBody.localRotation = _bodyBeforeOverlay;
+            if (_idleHead != null) _idleHead.localRotation = _headBeforeOverlay;
+            if (_idleLeftArm != null) _idleLeftArm.localRotation = _leftBeforeOverlay;
+            if (_idleRightArm != null) _idleRightArm.localRotation = _rightBeforeOverlay;
+            _overlayCaptured = false;
         }
 
         private void OnDisable()
         {
+            _hasStableSoleCorrection = false;
+            RestorePoseOverlay();
+            _hasFacingYaw = false;
+            _turnYaw = _turnBank = _turnBalanceWeight = _ascentReach = 0f;
+            _travelPitch = _travelRoll = 0f;
+            _previousPlanarVelocity = _accelerationPose = Vector3.zero;
+            _hasPlanarVelocity = false;
+            _smoothedLocalTravel = Vector3.zero;
+            _locomotionSpeed = 0f;
+            _locomotionMoving = false;
             GameEvents.LevelCompleted -= HandleLevelCompleted;
             GameEvents.GatewaySignalReceived -= HandleGatewaySignalReceived;
             GameEvents.SecretWonderClaimed -= HandleSecretWonderClaimed;
@@ -237,6 +311,8 @@ namespace SpaceAndCrafts.Player
 
         private void Update()
         {
+            // Remove procedural offsets before the Animator evaluates.
+            RestorePoseOverlay();
             CacheAnimator();
             if (_animatedTransforms.Length == 0 && animator != null)
             {
@@ -264,6 +340,20 @@ namespace SpaceAndCrafts.Player
             var speed = motor != null && motor.isActiveAndEnabled
                 ? motor.LastAppliedPlanarVelocity.magnitude
                 : 0f;
+            // Controller contact can produce tiny alternating displacement samples
+            // against walls and uneven ground. Use separate start/stop thresholds
+            // and a time based response to keep the feet from flickering between
+            // idle and walk as the contact solver settles.
+            if (_locomotionMoving)
+                _locomotionMoving = speed > 0.12f;
+            else
+                _locomotionMoving = speed >= 0.25f;
+            var targetSpeed = _locomotionMoving ? speed : 0f;
+            var responseRate = targetSpeed > _locomotionSpeed ? 18f : 22f;
+            _locomotionSpeed = Mathf.Lerp(_locomotionSpeed, targetSpeed,
+                1f - Mathf.Exp(-responseRate * Time.deltaTime));
+            if (_locomotionSpeed < 0.01f) _locomotionSpeed = 0f;
+            speed = _locomotionSpeed;
             var walkSpeed = Mathf.Max(0.01f, fullWalkSpeed);
             var runSpeed = Mathf.Max(walkSpeed + 0.01f, fullRunSpeed);
             const float walkBlendThreshold = 0.45f;
@@ -283,10 +373,21 @@ namespace SpaceAndCrafts.Player
                     // side-pose tail. Physics and higher-priority action/reaction
                     // transitions still run normally.
                     animator.SetFloat(MoveSpeedId, 0f);
+                    _releasingPersonalityBlend = true;
                 }
                 else
                 {
-                    animator.SetFloat(MoveSpeedId, normalizedBlend, speedDampTime, Time.deltaTime);
+                    // Release the idle override smoothly when the one-shot ends.
+                    // Movement remains immediate while the blend tree catches up.
+                    if (_releasingPersonalityBlend)
+                    {
+                        float blend = Mathf.Lerp(animator.GetFloat(MoveSpeedId), normalizedBlend,
+                            1f - Mathf.Exp(-18f * Time.deltaTime));
+                        animator.SetFloat(MoveSpeedId, blend);
+                        if (Mathf.Abs(blend - normalizedBlend) < 0.01f)
+                            _releasingPersonalityBlend = false;
+                    }
+                    else animator.SetFloat(MoveSpeedId, normalizedBlend);
                 }
             }
 
@@ -501,12 +602,21 @@ namespace SpaceAndCrafts.Player
                     // or nearby slope and make the visual bob independently of
                     // the collision state that says the player is grounded.
                     var supportY = motor.GroundSupportPoint.y;
-                    var desiredWorldY = supportY - groundedSoleInset;
                     var parentScaleY = transform.parent != null
                         ? Mathf.Max(0.01f, Mathf.Abs(transform.parent.lossyScale.y))
                         : 1f;
                     var parentY = transform.parent != null ? transform.parent.position.y : 0f;
-                    var desiredLocalY = (desiredWorldY - parentY) / parentScaleY;
+                    // Filter the correction relative to the moving capsule. Filtering
+                    // world height would leave the feet trailing on slopes. Small
+                    // contact changes from adjacent terrain triangles are held until
+                    // they exceed a few millimetres.
+                    var correction = (supportY - groundedSoleInset - parentY) / parentScaleY - _restLocalY;
+                    if (!_hasStableSoleCorrection || Mathf.Abs(correction - _stableSoleCorrection) > .006f / parentScaleY)
+                    {
+                        _stableSoleCorrection = correction;
+                        _hasStableSoleCorrection = true;
+                    }
+                    var desiredLocalY = _restLocalY + _stableSoleCorrection;
                     var clampedLocalY = Mathf.Clamp(desiredLocalY,
                         _restLocalY - maxGroundCorrection, _restLocalY + maxGroundCorrection);
                     var lp = transform.localPosition;
@@ -518,6 +628,7 @@ namespace SpaceAndCrafts.Player
                 }
                 else
                 {
+                    _hasStableSoleCorrection = false;
                     var lp = transform.localPosition;
                     var blend = 1f - Mathf.Exp(-14f * Time.deltaTime);
                     lp.x = 0f;
@@ -572,6 +683,112 @@ namespace SpaceAndCrafts.Player
             {
                 _odysseyBody.localRotation *= Quaternion.Euler(_skidLeanAngle, 0f, 0f);
             }
+        }
+
+        // Layer bounded travel and landing poses over the authored clip.
+        private void ApplyTravelAndLandingPose()
+        {
+            if (motor == null) return;
+            if (!motor.IsGrounded)
+                _lastDescentSpeed = Mathf.Max(0f, -motor.VerticalVelocity);
+
+            // Use actual displacement for visual lean as well as the locomotion
+            // blend. Requested velocity can remain high against a wall or while
+            // the motor is disabled for a rescue shot.
+            // The visual transform carries slope tilt from the previous pose.
+            // Resolve travel in the motor frame so that tilt cannot feed back
+            // into next frame's lean on uneven ground.
+            var travel = motor.isActiveAndEnabled
+                ? motor.transform.InverseTransformDirection(motor.LastAppliedPlanarVelocity)
+                : Vector3.zero;
+            _smoothedLocalTravel = Vector3.Lerp(_smoothedLocalTravel, travel,
+                1f - Mathf.Exp(-12f * Time.deltaTime));
+            if (!_isOdysseyRig || _odysseyBody == null) return;
+
+            var groundedTravel = motor.IsGrounded && !motor.IsSkidding;
+            var forward = Mathf.Clamp(_smoothedLocalTravel.z / 7.75f, -1f, 1f);
+            var lateral = Mathf.Clamp(_smoothedLocalTravel.x / 7.75f, -1f, 1f);
+            var response = 1f - Mathf.Exp(-10f * Time.deltaTime);
+            _travelPitch = Mathf.Lerp(_travelPitch, groundedTravel ? 4f * forward : 0f, response);
+            _travelRoll = Mathf.Lerp(_travelRoll, groundedTravel ? -5f * lateral : 0f, response);
+            // Measure acceleration in world space so turning in place does not
+            // produce a false start or stop. Convert only the result to local space.
+            var dt = Time.deltaTime;
+            var velocity = motor.isActiveAndEnabled ? motor.LastAppliedPlanarVelocity : Vector3.zero;
+            var acceleration = _hasPlanarVelocity && dt > 0.0001f
+                ? (velocity - _previousPlanarVelocity) / dt : Vector3.zero;
+            _previousPlanarVelocity = velocity;
+            _hasPlanarVelocity = true;
+            var localAcceleration = motor.transform.InverseTransformDirection(acceleration);
+            var locomotion = animator != null && animator.runtimeAnimatorController != null
+                && animator.GetCurrentAnimatorStateInfo(0).fullPathHash == LocomotionStateId
+                && !animator.IsInTransition(0);
+            var accelerationTarget = groundedTravel && locomotion && Time.time >= _hitReactionUntil
+                ? Vector3.ClampMagnitude(new Vector3(localAcceleration.x, 0f, localAcceleration.z) / 22f, 1f)
+                : Vector3.zero;
+            _accelerationPose = Vector3.Lerp(_accelerationPose, accelerationTarget,
+                1f - Mathf.Exp(-14f * dt));
+            // Bank into actual facing changes, independent of camera orbit.
+            var facing = motor.transform.eulerAngles.y;
+            var turnRate = _hasFacingYaw && dt > 0.0001f
+                ? Mathf.Clamp(Mathf.DeltaAngle(_previousFacingYaw, facing) / dt, -360f, 360f)
+                : 0f;
+            _previousFacingYaw = facing;
+            _hasFacingYaw = true;
+            var turnWeight = groundedTravel ? Mathf.Clamp01(_smoothedLocalTravel.magnitude / 2f) : 0f;
+            var turnTarget = Mathf.Clamp(turnRate / 220f, -1f, 1f) * turnWeight;
+            _turnYaw = Mathf.Lerp(_turnYaw, 8f * turnTarget, 1f - Mathf.Exp(-12f * dt));
+            _turnBank = Mathf.Lerp(_turnBank, -6f * turnTarget, 1f - Mathf.Exp(-12f * dt));
+            var motionPose = groundedTravel && locomotion && Time.time >= _hitReactionUntil
+                ? _accelerationPose : Vector3.zero;
+            _odysseyBody.localRotation *= Quaternion.Euler(_travelPitch + 7f * motionPose.z,
+                _turnYaw, _travelRoll + _turnBank - 5f * motionPose.x);
+
+            // Counterbalance a grounded turn with the arms while leaving the
+            // authored run cycle in charge of the straight-ahead stride.
+            // The overlay is restored before the next animation evaluation.
+            var balanceTarget = groundedTravel && Time.time >= _hitReactionUntil
+                ? Mathf.Clamp01(_smoothedLocalTravel.magnitude / 7.75f) : 0f;
+            _turnBalanceWeight = Mathf.MoveTowards(_turnBalanceWeight, balanceTarget, 8f * dt);
+            if (Time.time >= _hitReactionUntil && _turnBalanceWeight > 0.001f)
+            {
+                var bank = Mathf.Clamp(_turnBank / 6f, -1f, 1f);
+                var balance = bank * _turnBalanceWeight;
+                // Lead the turn with the head so the new direction reads before
+                // the body finishes banking. Fade through takeoff and braking.
+                if (_idleHead != null)
+                    _idleHead.localRotation *= Quaternion.Euler(0f, -10f * balance, 0f);
+                if (_idleLeftArm != null)
+                    _idleLeftArm.localRotation *= Quaternion.Euler(
+                        9f * balance, 0f, 12f * Mathf.Abs(balance));
+                if (_idleRightArm != null)
+                    _idleRightArm.localRotation *= Quaternion.Euler(
+                        -9f * balance, 0f, -12f * Mathf.Abs(balance));
+            }
+
+            // Fast compression, slower recovery. Rotate joints to preserve sole seating.
+            var pulse = CurrentLandingPoseWeight;
+            if (pulse <= 0f) return;
+            _odysseyBody.localRotation *= Quaternion.Euler(12f * pulse, 0f, 0f);
+            if (_idleLeftArm != null)
+                _idleLeftArm.localRotation *= Quaternion.Euler(-8f * pulse, 0f, 7f * pulse);
+            if (_idleRightArm != null)
+                _idleRightArm.localRotation *= Quaternion.Euler(-8f * pulse, 0f, -7f * pulse);
+        }
+
+        private void ApplyOrdinaryAscentPose()
+        {
+            if (!_isOdysseyRig || motor == null || _odysseyBody == null) return;
+            var target = !motor.IsGrounded && !_inventionLaunchActive && !motor.IsGroundPounding
+                && Time.time >= _hitReactionUntil
+                ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1f, 9f, motor.VerticalVelocity)) : 0f;
+            _ascentReach = Mathf.Lerp(_ascentReach, target, 1f - Mathf.Exp(-14f * Time.deltaTime));
+            if (_ascentReach < 0.001f) return;
+            _odysseyBody.localRotation *= Quaternion.Euler(-3f * _ascentReach, 0f, 0f);
+            if (_idleLeftArm != null)
+                _idleLeftArm.localRotation *= Quaternion.Euler(-5f * _ascentReach, 0f, 4f * _ascentReach);
+            if (_idleRightArm != null)
+                _idleRightArm.localRotation *= Quaternion.Euler(-5f * _ascentReach, 0f, -4f * _ascentReach);
         }
 
         private void ApplyCraftedTakeoffPose()
@@ -741,9 +958,26 @@ namespace SpaceAndCrafts.Player
             _odysseyEyeR = FindRigTransform("EyeR");
             _isOdysseyRig = _odysseyBody != null && _odysseyEyeL != null && _odysseyEyeR != null;
 
+            // Imported skinned bounds can exclude the cap or an extended limb
+            // during a pose. Use a stable, conservative local envelope so the
+            // renderer cannot disappear at the edge of the camera frustum.
+            if (_isOdysseyRig)
+            {
+                foreach (var renderer in _skinnedRenderers)
+                {
+                    if (renderer == null || renderer.sharedMesh == null) continue;
+                    var bounds = renderer.sharedMesh.bounds;
+                    bounds.Expand(0.3f);
+                    bounds.Encapsulate(renderer.localBounds);
+                    renderer.localBounds = bounds;
+                }
+            }
+
             _idleHead = FindRigTransform("Head") ?? _odysseyBody;
             _idleLeftArm = FindRigTransform("LeftArm");
             _idleRightArm = FindRigTransform("RightArm");
+            _leftHand = FindRigTransform("LeftHand");
+            _rightHand = FindRigTransform("RightHand");
             _restScales = new Vector3[_animatedTransforms.Length];
             for (var i = 0; i < _animatedTransforms.Length; i++)
             {
@@ -773,8 +1007,13 @@ namespace SpaceAndCrafts.Player
                 idle = animator.GetCurrentAnimatorStateInfo(0).IsName("Locomotion");
             }
 
-            _idleLifeWeight = Mathf.MoveTowards(_idleLifeWeight, idle ? 1f : 0f,
-                Time.deltaTime * 3f);
+            // Brief pauses during steering should not repeatedly start the
+            // idle overlay. Let the feet settle before introducing sway.
+            _idleSettledTime = idle ? _idleSettledTime + Time.deltaTime : 0f;
+            var idleTarget = idle ? Mathf.SmoothStep(0f, 1f,
+                Mathf.Clamp01((_idleSettledTime - 0.12f) / 0.28f)) : 0f;
+            _idleLifeWeight = Mathf.MoveTowards(_idleLifeWeight, idleTarget,
+                Time.deltaTime * (idle ? 3f : 8f));
             if (_idleLifeWeight <= 0f)
             {
                 return;
@@ -788,12 +1027,14 @@ namespace SpaceAndCrafts.Player
             {
                 // Keep the authored idle clip's breathing/blink as the main motion;
                 // this additive layer should read as a tiny living tilt, not a wobble.
-                var gentleYaw = Mathf.Sin(phase) * 2.5f * _idleLifeWeight;
-                var gentleRoll = Mathf.Sin(phase * 0.5f + 0.3f) * 1.0f * _idleLifeWeight;
+                var gentleYaw = Mathf.Sin(phase) * 1.5f * _idleLifeWeight;
+                var gentleRoll = Mathf.Sin(phase * 0.5f + 0.3f) * 0.6f * _idleLifeWeight;
                 if (_odysseyBody != null)
                 {
                     _odysseyBody.localRotation *= Quaternion.Euler(0f, gentleYaw, gentleRoll);
                 }
+                LowerIdleArm(_idleLeftArm, _leftHand, -1f);
+                LowerIdleArm(_idleRightArm, _rightHand, 1f);
                 return;
             }
 
@@ -816,6 +1057,19 @@ namespace SpaceAndCrafts.Player
             {
                 _idleRightArm.localRotation *= Quaternion.Euler(0f, 0f, -armSway);
             }
+        }
+
+        private void LowerIdleArm(Transform arm, Transform hand, float side)
+        {
+            if (arm == null || hand == null) return;
+            var direction = hand.position - arm.position;
+            if (direction.sqrMagnitude < 0.0001f) return;
+            // Aim in world space to accommodate the imported bone axes.
+            // The normal overlay restoration restores the authored pose next frame.
+            var target = (Vector3.down + transform.right * (side * 0.25f)
+                + transform.forward * 0.10f).normalized;
+            var rotation = Quaternion.FromToRotation(direction, target) * arm.rotation;
+            arm.rotation = Quaternion.Slerp(arm.rotation, rotation, _idleLifeWeight);
         }
 
         private void BindMotor()
@@ -870,6 +1124,9 @@ namespace SpaceAndCrafts.Player
 
         private void HandleLanded()
         {
+            _landingPoseAt = Time.time;
+            _landingPoseStrength = Mathf.Lerp(0.35f, 1f, Mathf.InverseLerp(2f, 16f,
+                motor != null ? motor.LastLandingImpactSpeed : _lastDescentSpeed));
             if (Time.time < _hitReactionUntil)
             {
                 // Keep the hit pose intact, then play the landing once the short

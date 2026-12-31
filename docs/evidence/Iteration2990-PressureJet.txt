@@ -1,0 +1,8 @@
+Iteration 2990 — Pressure Jet and connected clearance
+Project-local date 2026-12-30
+
+Unity compile: 0 errors, 4 existing deprecation warnings.
+Isolated staged run: recipe built, one water launch, crafted landing completed, portable placement saved and removed. Landing position (-502.00, 14.30, 43.20), pad center (-502.00, 14.11, 42.30).
+Earlier runs exposed a blocking wheel collider, landing proof cleared before the trial could read it, and stale save-record references after Load. Corrected and retested.
+Connected clearance estimate: 941,500 m² (131.9 regulation fields), 9,415 connected 10 m cells. Capsule overlaps and cardinal sweeps include scene obstacles. Fine obstacles, curved routes, actual traversal and activity density remain unverified.
+WebGL build build_c3308238d7de succeeded, 124647863 bytes, 162467 ms, 0 warnings/errors. Chrome rendered Arrival. Screenshot: Iteration2990-WebGL-Arrival.png. The jet was not visually reviewed in the browser. Preview closed.

@@ -1,0 +1,14 @@
+Iteration 2934 - Land crafts, tracking and response (2026-12-29)
+
+Implemented
+- Creek Wind Chart at the supported lookout uses the Paper Pinwheel and records a persistent discovery.
+- The field journal lists the chart and can track the next unrecorded discovery with a live bearing and distance. Tracking clears on completion or by cycling past the last discovery.
+- Guard shove recovery has a settling pose. Water interrupting a locked Pencil Popper charge grants a longer recovery window.
+- Splat removes inward planar velocity when brushing a vertical wall, preserving movement along it.
+- Added an isolated land-batch menu and extended the route checks for chart interaction, journal tracking and reload.
+
+Verification
+- Editor land batch passed both crafts, wind chart, meadow and overlook discoveries, signal repairs, circuit, folds, west bridge, checkpoint recovery, journal tracking and reload. The route uses debug steering and staged dive cue checks.
+- C# compile passed. Release WebGL build e749a7aad1dd succeeded, 124427855 bytes, 166.3 s, 0 errors and warnings.
+- Browser smoke reached Unity splash only; final browser gameplay appearance remains unreviewed. Preview closed and Editor run-in-background restored to false. Only port 7800 remains.
+- Live Pencil/Guard recovery, water interruption and wall-slide feel remain unverified. No human duration or reference-device performance was measured.

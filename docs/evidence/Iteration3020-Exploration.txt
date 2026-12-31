@@ -1,0 +1,13 @@
+Iteration 3020 | 2026-12-30 | Exploration and field experiments
+
+Implemented a persistent atlas survey grid, regional approach markers, the Turbine Survey with water and crafted-landing alternatives, and stable airborne reversal direction.
+
+Unity script compilation passed with existing obsolete API warnings. The isolated probe passed bounds, repeat reveals, all 1,584 cells and copied-list reconstruction. Turbine ground support, activation order 3/1/2, saved masks 4/5/7, duplicate rejection and completion claim passed through direct production activation. This did not exercise water or landing input, disk Continue, natural navigation or motion feel.
+
+Overall 537/12 = 44.75 (45 rounded). Game Length 10/100. No new measured duration.
+
+The first WebGL atlas capture exposed a clipped legend and the hub approach outside the survey rectangle. The final revision reveals nearby edge cells and shortens the legend. Its map probe passed bounds, edge reveal, repeat reveal and copied-list restoration. The first probe failure came from an incorrect assumption that visiting an already visible center cannot reveal neighboring cells; the probe was corrected.
+
+WebGL Iteration3020b-Exploration-WebGL succeeded with 0 errors and 0 warnings in 165 seconds. Headless Chrome reached Arrival and opened the atlas. [Atlas capture](Iteration3020-Atlas-WebGL.png). The coverage label rounds small percentages to 0% at the starting position. Full Continue, physical turbine input and natural exploration remain unreviewed. Preview and browser closed.
+
+A second headless input pass held W for 10 seconds before opening the atlas. The selected landmark distance changed from 265 m to 260 m. The survey still displays 0% because the small surveyed fraction rounds down. A finer starting-coverage label remains a follow-up.

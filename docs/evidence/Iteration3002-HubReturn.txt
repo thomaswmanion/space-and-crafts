@@ -1,0 +1,6 @@
+2026-12-30 | Iteration 3002 | Rescue and hub return
+Rescue staging suspends Splat's abilities and interaction and restores their prior states. Rainbow road geometry now uses authored gate origins. Level completion in another kingdom returns the player to clear, supported ground near the Rainbow route board and recenters the camera.
+
+The staged Rattle fight reached rescue, camera, saved reward and nine-route reload checks. The full travel probe then failed because no later kingdom is enabled as playable in the release catalog or included in the build. An earlier attempt hit an overly strict approach-distance check despite a successful hit; the probe approach was corrected before the rerun.
+A separate isolated editor test loaded the authored World 02 scene directly, raised its completion event, and verified return near the board on walkable ground, saved rewards and nine routes. This bypassed release board travel and does not establish World 02 gameplay or release travel.
+WebGL build build_ccc1a9ba434f succeeded in 163.8 s, 124,684,110 bytes, 0 warnings and 0 errors. Fresh Chrome reached Arrival. See Iteration3002-Arrival.png. Preview closed; only Unity port 7800 remains.

@@ -1,0 +1,7 @@
+Iteration 2940 - Castle entry (2026-12-29)
+Player action: walk through the powered center gate before fighting Rattle.
+Pass: a forward doorway crossing authorizes the encounter; going around the gate or respawning cannot authorize it.
+
+Implemented: gate crossing detection, Rattle activation guard, rotating hinges and sequential approach studs, painted turns from both perimeter lanes, one-time power toast and gate bearing. The objective coach switches to the relay after passage. Staged Editor probes have an explicit bypass.
+C# compilation passed after correcting an instance call in the staged probe. Continuous virtual-keyboard play crossed the gate at the center, defeated Rattle, rescued the King and restored progress. No warp was detected; automated active time 86.5s is not human duration. The final coach wording change followed that run.
+Initial WebGL build warned about uncompiled changes. The second build succeeded with 0 errors and warnings (build_101afd19400f, 124474399 bytes). Browser reached Arrival; gate and opening animation were not viewed in WebGL. Preview closed.

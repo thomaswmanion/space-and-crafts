@@ -21,6 +21,11 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--help' || arg === '-h') options.help = true;
+    else if (arg === '--render-probe') options.renderProbe = true;
+    else if (arg === '--inspect-arrival') {
+      options.renderProbe = true;
+      options.inspectArrival = true;
+    }
     else if (['--build', '--port', '--profile', '--chrome'].includes(arg)) {
       if (!argv[i + 1]) throw new Error(`Missing value for ${arg}`);
       const value = argv[++i];
@@ -43,6 +48,8 @@ Options:
   --port NUMBER   Loopback HTTP port (default: 49435; fails if occupied)
   --profile PATH  Isolated Chrome profile (default: Temp/WebGLHeldInputHarness/ChromeProfile)
   --chrome PATH   Chrome executable (default: installed Chrome, then Edge)
+  --render-probe  Enable the opt-in Unity renderer inspector
+  --inspect-arrival  Load Arrival directly for rendering inspection
 
 The dedicated browser profile preserves this harness origin's saves between
 runs. It never uses the user's normal Chrome profile. Type help in the prompt
@@ -239,7 +246,9 @@ async function main() {
       server.once('error', reject);
       server.listen(options.port, '127.0.0.1', resolve);
     });
-    const url = `http://127.0.0.1:${options.port}/`;
+    const url = `http://127.0.0.1:${options.port}/` +
+      (options.renderProbe ? '?renderprobe=1' : '') +
+      (options.inspectArrival ? '&inspectscene=arrival' : '');
     child = spawn(chromePath, [
       `--user-data-dir=${options.profile}`,
       '--remote-debugging-port=0',
@@ -252,8 +261,31 @@ async function main() {
     const target = targets.find(item => item.type === 'page' && item.url.startsWith(url));
     if (!target) throw new Error('Could not find the harness page in its isolated Chrome profile.');
     targetCdp = new CdpConnection(target.webSocketDebuggerUrl);
+    const renderReports = [];
+    const browserDiagnostics = [];
+    targetCdp.socket.addEventListener('message', event => {
+      try {
+        const packet = JSON.parse(event.data);
+        if (packet.method === 'Runtime.consoleAPICalled') {
+          const message = packet.params.args.map(arg => arg.value ?? arg.description ?? '').join(' ');
+          if (message.includes('[WebGLRenderInspector]')) renderReports.push(message);
+          if (packet.params.type === 'error' || packet.params.type === 'warning' || message.includes('Unity')) {
+            browserDiagnostics.push(`${packet.params.type}: ${message.slice(0, 1200)}`);
+          }
+        } else if (packet.method === 'Runtime.exceptionThrown') {
+          browserDiagnostics.push(`exception: ${packet.params.exceptionDetails.exception?.description ?? packet.params.exceptionDetails.text}`);
+        } else if (packet.method === 'Log.entryAdded' && packet.params.entry.level === 'error') {
+          browserDiagnostics.push(`browser: ${packet.params.entry.text}`);
+        } else if (packet.method === 'Network.loadingFailed') {
+          browserDiagnostics.push(`network: ${packet.params.errorText}`);
+        }
+        if (browserDiagnostics.length > 100) browserDiagnostics.shift();
+      } catch { }
+    });
     await targetCdp.send('Page.enable');
     await targetCdp.send('Runtime.enable');
+    await targetCdp.send('Log.enable');
+    await targetCdp.send('Network.enable');
     await targetCdp.send('Page.bringToFront');
     console.log(`Serving ${buildRoot}`);
     console.log(`Isolated origin: ${url}`);
@@ -341,6 +373,7 @@ async function main() {
   move-to X Y        Move the pointer without changing held buttons
   focus              Focus #unity-canvas without clicking or moving the mouse
   screenshot         Save current browser view under Temp/WebGLHeldInputHarness/captures
+  inspect X Y        Inspect viewport fractions from bottom left with --render-probe
   status             Report page title, canvas size, and visible body text
   help               Show this help
   quit               Release keys and close this task-owned Chrome/server`);
@@ -416,8 +449,23 @@ async function main() {
           });
           const result = value.result?.value ?? value;
           console.log(`focus: ${result.focused ? 'Unity canvas focused' : 'Unity canvas focus failed'}${result.reason ? ` (${result.reason})` : ''}`);
+        } else if (command === 'inspect') {
+          const x = Number(args[0]), y = Number(args[1]);
+          if (!options.renderProbe || args.length !== 2 || !Number.isFinite(x) || !Number.isFinite(y)
+            || x < 0 || x > 1 || y < 0 || y > 1)
+            throw new Error('Usage: --render-probe, then inspect X Y (0..1, bottom left).');
+          renderReports.length = 0;
+          const result = await targetCdp.send('Runtime.evaluate', {
+            expression: `(() => { if (!window.__spaceCraftsRenderProbe) return false; window.__spaceCraftsRenderProbe.SendMessage('WebGL Render Inspector', 'InspectNormalized', '${x},${y}'); return true; })()`,
+            returnByValue: true
+          });
+          if (!result.result?.value) throw new Error('Render probe is not ready.');
+          await new Promise(resolve => setTimeout(resolve, 500));
+          console.log(renderReports.join('\n') || 'No inspector report received.');
         } else if (command === 'screenshot') await capture();
-        else if (command === 'status') {
+        else if (command === 'console') {
+          console.log(browserDiagnostics.join('\n') || 'No browser diagnostics captured.');
+        } else if (command === 'status') {
           const value = await targetCdp.send('Runtime.evaluate', { expression: `(() => ({ title: document.title, canvases: [...document.querySelectorAll('canvas')].map(c => ({ width: c.width, height: c.height, rect: (() => { const r = c.getBoundingClientRect(); return {x:Math.round(r.x),y:Math.round(r.y),width:Math.round(r.width),height:Math.round(r.height)}; })() })), text: document.body.innerText.slice(0, 1200) }))()`, returnByValue: true });
           console.log(JSON.stringify(value.result?.value ?? value, null, 2));
         } else throw new Error('Unknown command. Type help.');

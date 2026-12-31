@@ -1,0 +1,15 @@
+Iteration 2928 - Rainbow land and rendering (2026-12-29)
+
+Implemented
+- Slope-responsive Splat spine lean and camera pitch with airborne and manual-look damping.
+- Ground-supported creek craft branch and wide lookout ramp/deck; route probe checks ramp and deck support.
+- Doom Orb fuse and damage constrained to the same supported terrace.
+- WebGL-safe trail paint shader and runtime URP surface assignment for signal, fold, discovery, garden, castle approach and field craft primitives.
+- Opt-in WebGL renderer inspector and held-input harness inspection commands.
+
+Evidence and limits
+- Isolated Editor Gulch land probe PASS with debug steering, checkpoint reached, 45/45 creek support samples, zero rescue warps, 0/262 camera center off-frame and 262/262 body in frame. Lookout ramp/deck support checked. This preceded render-only changes.
+- Original Precision WebGL inspector identified Hidden/InternalErrorShader on Vesper SignalPost0 SignalWheel/Fold/Cube at viewport (0.82, 0.72). The primitive material fix uses the serialized URP template.
+- Final PrimitiveFix Release WebGL build succeeded, 124420907 bytes, 3 scenes, 188.3 seconds, 0 errors, 2 toolchain warnings. Final source compiled without errors.
+- The final browser inspection remained on the title scene after staging attempts. Final Arrival appearance and shader repair are unverified in the browser. Earlier Arrival screenshots show pre-fix output only.
+- Natural controls, live Orb combat, listening, full clear time and reference 60 FPS remain unverified. Preview closed; Editor service retained on 7800.

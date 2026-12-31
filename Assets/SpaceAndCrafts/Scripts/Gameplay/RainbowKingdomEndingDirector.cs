@@ -1,6 +1,7 @@
 using System.Collections;
 using SpaceAndCrafts.AI;
 using SpaceAndCrafts.Art;
+using SpaceAndCrafts.Audio;
 using SpaceAndCrafts.Core;
 using SpaceAndCrafts.Player;
 using SpaceAndCrafts.UI;
@@ -45,12 +46,18 @@ namespace SpaceAndCrafts.Gameplay
         private bool _rewardRaised;
         private SplatMotor _stagedMotor;
         private bool _stagedMotorWasEnabled;
+        private SplatAbilityController _stagedAbilities;
+        private SplatInteractor _stagedInteractor;
+        private bool _stagedAbilitiesWereEnabled;
+        private bool _stagedInteractorWasEnabled;
         private bool _heroStagedAtSafeGround;
         private bool _heroWasGroundedBeforeStage;
         private bool _heroPositionPreservedForEnding;
         private float _heroStageDisplacement;
         private Vector3 _kingCaptiveWorldPosition;
         private bool _kingCaptiveWorldPositionCaptured;
+        private Transform _nearbyPlayer;
+        private float _nextPlayerSearch;
 
         // The rescue root also owns the oversized card-stock restraint prop.
         // Frame only the character artwork during the King close-up.
@@ -69,6 +76,16 @@ namespace SpaceAndCrafts.Gameplay
         public bool KingVisibleForDiagnostics => kingRoot != null && kingRoot.gameObject.activeInHierarchy;
         public bool KingStandingForDiagnostics => IsKingRenderedUpright();
         public bool KingFacesSplatForDiagnostics => DoesKingFaceSplat();
+
+        // The authored character root faces local +Z. The visual child retains
+        // its FBX axis conversion while the root turns on the ground plane.
+        public static void FaceKingToward(Transform root, Vector3 target)
+        {
+            if (root == null) return;
+            var direction = Vector3.ProjectOnPlane(target - root.position, Vector3.up);
+            if (direction.sqrMagnitude > 0.0001f)
+                root.rotation = Quaternion.LookRotation(direction, Vector3.up);
+        }
 
         private bool IsKingRenderedUpright()
         {
@@ -153,6 +170,32 @@ namespace SpaceAndCrafts.Gameplay
             GameEvents.BossDefeated += HandleBossDefeated;
         }
 
+        private void LateUpdate()
+        {
+            // Once freed, the King acknowledges nearby visitors on the plaza.
+            // Leave the captive pose and the live rescue staging untouched.
+            if ((!_rewardRaised && !_shipWasUnlockedAtSceneLoad) || kingRoot == null
+                || !kingRoot.gameObject.activeInHierarchy) return;
+            if (_nearbyPlayer == null && Time.unscaledTime >= _nextPlayerSearch)
+            {
+                _nextPlayerSearch = Time.unscaledTime + 1f;
+                var player = GameObject.FindGameObjectWithTag("Player");
+                _nearbyPlayer = player != null ? player.transform : null;
+            }
+            if (_nearbyPlayer == null) return;
+            if (!TryGetVisitorFacing(kingRoot.position, _nearbyPlayer.position, out var facing)) return;
+            kingRoot.rotation = Quaternion.RotateTowards(kingRoot.rotation, facing, 100f * Time.deltaTime);
+        }
+
+        public static bool TryGetVisitorFacing(Vector3 king, Vector3 visitor, out Quaternion facing)
+        {
+            var direction = Vector3.ProjectOnPlane(visitor - king, Vector3.up);
+            facing = Quaternion.identity;
+            if (direction.sqrMagnitude < .25f || direction.sqrMagnitude > 49f) return false;
+            facing = Quaternion.LookRotation(direction, Vector3.up);
+            return true;
+        }
+
         private void OnDisable()
         {
             GameEvents.BossDefeated -= HandleBossDefeated;
@@ -175,8 +218,6 @@ namespace SpaceAndCrafts.Gameplay
                 return false;
             }
 
-            StageHeroForEnding();
-
             if (_sequenceStarted)
             {
                 // A previously rescued save starts with the reward scene state
@@ -197,6 +238,7 @@ namespace SpaceAndCrafts.Gameplay
                 return true;
             }
 
+            StageHeroForEnding();
             _sequenceStarted = true;
             _sequenceRunning = true;
             StartCoroutine(RescueSequence());
@@ -283,6 +325,14 @@ namespace SpaceAndCrafts.Gameplay
                 _stagedMotor = motor;
                 _stagedMotorWasEnabled = motor.enabled;
                 motor.enabled = false;
+                // Freeze gameplay actions during the rescue alongside movement.
+                // Restore the original component states when the sequence ends.
+                _stagedAbilities = motor.GetComponent<SplatAbilityController>();
+                _stagedInteractor = motor.GetComponent<SplatInteractor>();
+                _stagedAbilitiesWereEnabled = _stagedAbilities != null && _stagedAbilities.enabled;
+                _stagedInteractorWasEnabled = _stagedInteractor != null && _stagedInteractor.enabled;
+                if (_stagedAbilitiesWereEnabled) _stagedAbilities.enabled = false;
+                if (_stagedInteractorWasEnabled) _stagedInteractor.enabled = false;
                 _heroStagedAtSafeGround = true;
                 _heroStageDisplacement = Vector3.Distance(originalPosition, playerObject.transform.position);
 #if UNITY_EDITOR
@@ -416,6 +466,10 @@ namespace SpaceAndCrafts.Gameplay
 
         private void RestoreStagedMotor()
         {
+            if (_stagedAbilities != null) _stagedAbilities.enabled = _stagedAbilitiesWereEnabled;
+            if (_stagedInteractor != null) _stagedInteractor.enabled = _stagedInteractorWasEnabled;
+            _stagedAbilities = null;
+            _stagedInteractor = null;
             if (_stagedMotor != null)
             {
                 _stagedMotor.enabled = _stagedMotorWasEnabled;
@@ -428,16 +482,27 @@ namespace SpaceAndCrafts.Gameplay
 #if UNITY_EDITOR
             Debug.Log("[ArrivalEnding] Restraint release sequence started.", this);
 #endif
+            // Show the relay releasing the gate before the restraint opens.
+            // The effect is presentation-only and never controls progression.
+            var defeatedRelay = FindAnyObjectByType<ScrapStormSentinel>();
+            if (defeatedRelay != null)
+                yield return RelayReleaseTrail(defeatedRelay.transform.position + Vector3.up * 1.1f,
+                    restraintRoot.position + Vector3.up * 0.5f);
+
             var closedPosition = restraintRoot.localPosition;
             var openPosition = closedPosition + restraintOpenOffset;
             var elapsed = 0f;
+            var releaseBurstEmitted = false;
             while (elapsed < restraintOpenDuration)
             {
                 elapsed += Time.deltaTime;
                 var t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / restraintOpenDuration));
                 restraintRoot.localPosition = Vector3.Lerp(closedPosition, openPosition, t);
-                if (t > 0.28f && t < 0.35f)
+                if (!releaseBurstEmitted && t >= 0.3f)
                 {
+                    releaseBurstEmitted = true;
+                    TempSfxPlayer.PlayExpose();
+                    StartCoroutine(RescueRibbonPulse(restraintRoot.position, 1.8f, 0.85f));
                     TempCraftSparkBurst.Spawn(restraintRoot.position, 18, 0.7f);
                 }
 
@@ -454,19 +519,21 @@ namespace SpaceAndCrafts.Gameplay
 #if UNITY_EDITOR
             Debug.Log("[ArrivalEnding] King freed; celebration started.", this);
 #endif
-            GameplayFeedback.Toast("The King is free.", 2.2f);
+            GameplayFeedback.Toast("King: You brought the colors back!", 2.2f);
             yield return CelebrateKing();
 
             // This is the only gameplay call site for the ship unlock. It runs
             // after the visible restraint release and King's celebration beat.
             shipRoot.gameObject.SetActive(true);
+            TempSfxPlayer.PlayStarSeed();
+            StartCoroutine(RescueRibbonPulse(shipRoot.position + Vector3.up, 2.6f, 1.2f));
             TempCraftSparkBurst.Spawn(shipRoot.position, 22, 0.85f);
             GameEvents.RaiseSpaceshipUnlocked(spaceshipId);
             _rewardRaised = true;
 #if UNITY_EDITOR
             Debug.Log("[ArrivalEnding] Scoutship revealed and unlock raised.", this);
 #endif
-            GameplayFeedback.Toast("Scoutship unlocked.", 2.4f);
+            GameplayFeedback.Toast(ScoutshipRouteHint(), 3.5f);
 
             if (shipRevealHold > 0f)
             {
@@ -479,6 +546,143 @@ namespace SpaceAndCrafts.Gameplay
             }
 
             CompleteLevelOnce();
+        }
+
+        private static string ScoutshipRouteHint()
+        {
+            var board = FindAnyObjectByType<RainbowHubRouteBoard>();
+            var player = GameObject.FindGameObjectWithTag("Player");
+            if (board == null || player == null)
+                return "Scoutship unlocked! Browse the star roads at the hub's route board.";
+
+            var destination = board.transform.position;
+            var offset = Vector3.ProjectOnPlane(destination - player.transform.position, Vector3.up);
+            if (offset.magnitude < 7f)
+                return "Scoutship unlocked! Interact with the hub board to choose a star road.";
+            var next = destination;
+            if (RainbowTrailNavigator.TryGetSteeringPoint(player.transform.position, destination, out var point))
+                next = point;
+            var camera = Camera.main;
+            var forward = Vector3.ProjectOnPlane(camera != null ? camera.transform.forward : player.transform.forward, Vector3.up);
+            if (forward.sqrMagnitude < .01f) forward = Vector3.forward;
+            var direction = Vector3.ProjectOnPlane(next - player.transform.position, Vector3.up);
+            int sector = Mathf.RoundToInt(Vector3.SignedAngle(forward, direction, Vector3.up) / 45f) & 7;
+            string[] bearings = { "ahead", "ahead-right", "right", "back-right", "behind", "back-left", "left", "ahead-left" };
+            return $"Scoutship unlocked! Follow the trail {bearings[sector]} to the hub board · {Mathf.RoundToInt(offset.magnitude)} m.";
+        }
+
+        private IEnumerator RelayReleaseTrail(Vector3 start, Vector3 end)
+        {
+            var shader = Shader.Find("Sprites/Default");
+            if (shader == null) yield break;
+            var root = new GameObject("~RelayReleaseTrail");
+            var material = new Material(shader);
+            var strands = new LineRenderer[3];
+            var colors = new[] { new Color(1f, 0.62f, 0.32f),
+                new Color(0.38f, 0.94f, 0.85f), new Color(0.69f, 0.57f, 1f) };
+            for (var i = 0; i < strands.Length; i++)
+            {
+                var child = new GameObject("ReleaseStrand");
+                child.transform.SetParent(root.transform, false);
+                var line = child.AddComponent<LineRenderer>();
+                line.positionCount = 18;
+                line.sharedMaterial = material;
+                line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                line.receiveShadows = false;
+                strands[i] = line;
+            }
+
+            var elapsed = 0f;
+            const float duration = 0.8f;
+            try
+            {
+                while (elapsed < duration)
+                {
+                    elapsed += Time.deltaTime;
+                    var t = Mathf.Clamp01(elapsed / duration);
+                    for (var i = 0; i < strands.Length; i++)
+                    {
+                        var head = Mathf.Clamp01(t * 1.2f - i * 0.08f);
+                        var tail = Mathf.Max(0f, head - 0.48f);
+                        var color = colors[i];
+                        color.a = Mathf.Clamp01((1f - t) * 5f);
+                        strands[i].startColor = color;
+                        strands[i].endColor = color;
+                        strands[i].widthMultiplier = 0.085f;
+                        for (var n = 0; n < 18; n++)
+                        {
+                            var u = Mathf.Lerp(tail, head, n / 17f);
+                            var point = Vector3.Lerp(start, end, u);
+                            point.y += Mathf.Sin(u * Mathf.PI) * (1.4f + i * 0.18f);
+                            strands[i].SetPosition(n, point);
+                        }
+                    }
+                    yield return null;
+                }
+            }
+            finally
+            {
+                if (root != null) Destroy(root);
+                if (material != null) Destroy(material);
+            }
+        }
+
+        // A short three-band pulse links the release and ship reveal visually.
+        // It runs alongside the existing beats and never changes their timing.
+        private IEnumerator RescueRibbonPulse(Vector3 center, float radius, float duration)
+        {
+            var shader = Shader.Find("Sprites/Default");
+            if (shader == null) yield break;
+            var root = new GameObject("~RescueRibbonPulse");
+            var material = new Material(shader);
+            var rings = new LineRenderer[3];
+            var colors = new[] { new Color(1f, 0.55f, 0.3f), new Color(0.36f, 0.95f, 0.8f),
+                new Color(0.65f, 0.53f, 1f) };
+            for (var i = 0; i < rings.Length; i++)
+            {
+                var child = new GameObject("RibbonBand");
+                child.transform.SetParent(root.transform, false);
+                var line = child.AddComponent<LineRenderer>();
+                line.useWorldSpace = false;
+                line.loop = true;
+                line.positionCount = 32;
+                line.sharedMaterial = material;
+                line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                line.receiveShadows = false;
+                rings[i] = line;
+            }
+            var elapsed = 0f;
+            try
+            {
+                while (elapsed < duration && root != null)
+                {
+                    elapsed += Time.deltaTime;
+                    var t = Mathf.Clamp01(elapsed / duration);
+                    root.transform.position = center + Vector3.up * (t * 0.65f);
+                    for (var i = 0; i < rings.Length; i++)
+                    {
+                        var u = Mathf.Clamp01((t - i * 0.1f) / (1f - i * 0.1f));
+                        var r = Mathf.Lerp(0.22f, radius, 1f - (1f - u) * (1f - u));
+                        var color = colors[i];
+                        color.a = (1f - u) * 0.8f;
+                        rings[i].startColor = color;
+                        rings[i].endColor = color;
+                        rings[i].widthMultiplier = 0.065f * (1f - u);
+                        for (var n = 0; n < 32; n++)
+                        {
+                            var a = n * Mathf.PI * 2f / 32f;
+                            rings[i].SetPosition(n, new Vector3(Mathf.Cos(a) * r,
+                                Mathf.Sin(a) * r * 0.65f + i * 0.09f, 0f));
+                        }
+                    }
+                    yield return null;
+                }
+            }
+            finally
+            {
+                if (root != null) Destroy(root);
+                if (material != null) Destroy(material);
+            }
         }
 
         private IEnumerator CelebrateKing()
@@ -508,6 +712,10 @@ namespace SpaceAndCrafts.Gameplay
                     kingVisualRoot.localRotation = Quaternion.Slerp(captiveRotation, standingRotation, standT);
                 }
 
+                // Ease a wave toward Splat after the King rises, then return to rest.
+                var waveT = Mathf.Clamp01((t - 0.48f) / 0.52f);
+                var waveEnvelope = Mathf.Sin(waveT * Mathf.PI);
+                var wave = waveEnvelope * (62f + 19f * Mathf.Sin(waveT * Mathf.PI * 4f));
                 if (kingLeftArm != null)
                 {
                     kingLeftArm.localRotation = leftStart * Quaternion.Euler(0f, 0f, -28f * bounce);
@@ -515,7 +723,7 @@ namespace SpaceAndCrafts.Gameplay
 
                 if (kingRightArm != null)
                 {
-                    kingRightArm.localRotation = rightStart * Quaternion.Euler(0f, 0f, 28f * bounce);
+                    kingRightArm.localRotation = rightStart * Quaternion.Euler(0f, 0f, 28f * bounce + wave);
                 }
 
                 yield return null;
@@ -630,7 +838,7 @@ namespace SpaceAndCrafts.Gameplay
                     // The reward marker sits beyond Splat from the gate. Turn
                     // the King's authored +Z-facing front back toward Splat;
                     // otherwise the player sees only his back at the reunion.
-                    kingRoot.rotation = Quaternion.LookRotation(-awayFromGate, Vector3.up);
+                    FaceKingToward(kingRoot, splatPosition);
 #if UNITY_EDITOR
                     Debug.Log($"[ArrivalEnding] King staged on open-plaza side: separation={Vector3.Distance(splatPosition, supportedKing):F2}m, awayFromCaptive={Vector3.Dot((supportedKing - splatPosition).normalized, awayFromGate):F2}.", this);
 #endif

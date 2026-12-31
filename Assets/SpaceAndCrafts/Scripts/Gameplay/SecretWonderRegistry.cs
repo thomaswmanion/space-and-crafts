@@ -57,6 +57,18 @@ namespace SpaceAndCrafts.Gameplay
 
         public bool HasClaimed(string wonderId) => _claimed.Contains(wonderId);
 
+        // Runtime activities can have persistent rewards without a pickup beacon.
+        // Restoring never emits a new claim event or writes the save again.
+        public bool RestoreSavedClaim(string wonderId)
+        {
+            if (!PlayerProgressSave.ShouldRestoreSessionProgress || string.IsNullOrWhiteSpace(wonderId))
+                return false;
+            var savedIds = PlayerProgressSave.Current?.claimedWonderIds;
+            if (savedIds == null || !savedIds.Contains(wonderId)) return false;
+            _claimed.Add(wonderId);
+            return true;
+        }
+
         private void RestoreClaimedFromSave()
         {
             if (!PlayerProgressSave.ShouldRestoreSessionProgress)

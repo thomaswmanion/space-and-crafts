@@ -1,0 +1,7 @@
+Iteration 2972 | Local date 2026-12-29
+Gate: combine Fiber + Coil and Resin + Petal, then use both inventions in the world.
+Unity compile: 0 errors, 4 existing obsolete API warnings.
+Isolated Play Mode: staged gathering and approaches, live bench interaction, movement launch, aimed water hit, disk claim and registry claim restoration all passed.
+Limits: natural gathering, table interaction/layout, visual readability and full scene reconstruction unreviewed.
+WebGL build build_4cf04516040f succeeded, 124614739 bytes, 167016 ms, 0 warnings and 0 errors. Chrome reached Arrival; new inventions were not visited in WebGL. Screenshot: Iteration2972-Arrival-WebGL.png.
+Task-owned preview port 49435 closed. Unity service remains on 7800.

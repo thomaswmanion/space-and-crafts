@@ -59,6 +59,8 @@ namespace SpaceAndCrafts.Art
         private readonly RaycastHit[] _groundContactHits = new RaycastHit[16];
         private readonly List<Vector3> _groundContactBakedVertices = new List<Vector3>(2048);
         private Mesh _groundContactBakedMesh;
+        private readonly List<Material> _ownedSurfaceMaterials = new List<Material>();
+        private Transform _cachedMeshyRoot;
         private SplatSkeletonAnimator _poseAnimator;
         private SplatMotor _groundMotor;
         private string _groundContactCacheDiagnostics = "not cached";
@@ -116,7 +118,11 @@ namespace SpaceAndCrafts.Art
             if (SplatMeshyVisualMode.IsEnabledOn(transform))
             {
                 _poseAnimator = null;
-                var meshRoot = SplatMeshyVisualMode.ResolveVisual(transform);
+                // The selected rig is stable during play. Avoid rescanning every
+                // child and allocating skinned-renderer arrays on every frame.
+                var meshRoot = _cachedMeshyRoot;
+                if (meshRoot == null || meshRoot.parent != transform || !meshRoot.gameObject.activeSelf)
+                    meshRoot = _cachedMeshyRoot = SplatMeshyVisualMode.ResolveVisual(transform);
                 if (!MeshyModeRoots.Contains(transform.GetEntityId()) || meshRoot == null
                     || !meshRoot.gameObject.activeSelf)
                 {
@@ -124,6 +130,8 @@ namespace SpaceAndCrafts.Art
                 }
                 return;
             }
+
+            _cachedMeshyRoot = null;
 
             if (MeshyModeRoots.Contains(transform.GetEntityId()))
             {
@@ -148,6 +156,13 @@ namespace SpaceAndCrafts.Art
 
         private void OnDestroy()
         {
+            foreach (var material in _ownedSurfaceMaterials)
+                if (material != null)
+                {
+                    if (Application.isPlaying) Object.Destroy(material);
+                    else Object.DestroyImmediate(material);
+                }
+            _ownedSurfaceMaterials.Clear();
             if (_groundContactBakedMesh != null)
             {
                 if (Application.isPlaying) Object.Destroy(_groundContactBakedMesh);
@@ -1665,11 +1680,35 @@ namespace SpaceAndCrafts.Art
                 return;
             }
 
-            foreach (var renderer in renderers)
+            for (int i = 0; i < renderers.Length; i++)
             {
+                var renderer = renderers[i];
                 if (renderer != null)
                 {
                     renderer.enabled = true;
+                    // Imported rigs can retain coincident copies of the same skin.
+                    // Keep one only when mesh, bones and transform all agree.
+                    if (renderer is SkinnedMeshRenderer skin && skin.sharedMesh != null)
+                    {
+                        for (int j = 0; j < i; j++)
+                        {
+                            if (!(renderers[j] is SkinnedMeshRenderer prior) || !prior.enabled
+                                || prior.sharedMesh != skin.sharedMesh || prior.rootBone != skin.rootBone
+                                || prior.localToWorldMatrix != skin.localToWorldMatrix) continue;
+                            var a = prior.bones;
+                            var b = skin.bones;
+                            if (a.Length != b.Length) continue;
+                            var ma = prior.sharedMaterials;
+                            var mb = skin.sharedMaterials;
+                            if (ma.Length != mb.Length) continue;
+                            bool same = true;
+                            for (int k = 0; k < a.Length; k++)
+                                if (a[k] != b[k]) { same = false; break; }
+                            for (int k = 0; same && k < ma.Length; k++)
+                                if (ma[k] != mb[k]) same = false;
+                            if (same) { skin.enabled = false; break; }
+                        }
+                    }
                 }
             }
 
@@ -2048,6 +2087,7 @@ namespace SpaceAndCrafts.Art
             {
                 BrightenMaterials(visual);
             }
+            if (visual != null) SplatCapDetails.Install(visual);
         }
 
         private static void AlignSkinnedSolesToController(Transform root, Transform visual)
@@ -2164,7 +2204,8 @@ namespace SpaceAndCrafts.Art
                     || n.Contains("PurpleFoot") || n.Contains("BackwardsCap");
 
                 // sharedMaterials in edit mode — materials property instantiates leaks.
-                var mats = Application.isPlaying ? rend.materials : rend.sharedMaterials;
+                var owner = root.GetComponentInParent<SplatVisualRepair>();
+                var mats = rend.sharedMaterials;
                 for (var i = 0; i < mats.Length; i++)
                 {
                     var mat = mats[i];
@@ -2173,11 +2214,12 @@ namespace SpaceAndCrafts.Art
                         continue;
                     }
 
-                    if (!Application.isPlaying)
-                    {
-                        mat = new Material(mat) { name = mat.name + "_SplatBright" };
-                        mats[i] = mat;
-                    }
+                    // Repair may run again after a scene or visual swap. Never
+                    // tint the same material repeatedly or mutate shared assets.
+                    if (mat.name.EndsWith("_SplatBright", System.StringComparison.Ordinal)) continue;
+                    mat = new Material(mat) { name = mat.name + "_SplatBright" };
+                    mats[i] = mat;
+                    if (owner != null) owner._ownedSurfaceMaterials.Add(mat);
 
                     if (mat.HasProperty("_BaseColor"))
                     {
@@ -2263,10 +2305,7 @@ namespace SpaceAndCrafts.Art
                     }
                 }
 
-                if (!Application.isPlaying)
-                {
-                    rend.sharedMaterials = mats;
-                }
+                rend.sharedMaterials = mats;
             }
         }
 

@@ -1,0 +1,10 @@
+Iteration 2921 - Rainbow land exploration and field crafts
+Unity compile: 0 errors, 0 warnings.
+Isolated Play Mode: two field crafts completed, meadow discovery claimed,
+overlook ramp traversed on foot and overlook discovery claimed. No frame warp.
+Floater cue creation was checked in a staged test. Debug steering and interaction
+input drove the production motor and interaction path.
+Two setup attempts exposed a duplicate material pickup and a test target offset.
+The final probe chose the nearest pickup and walked to the actual overlook beacon.
+Human control feel, live Floater combat, animation and final WebGL appearance
+remain unverified. No full WebGL build for this batch. Optional minutes unmeasured.

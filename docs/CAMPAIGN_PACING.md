@@ -1,5 +1,7 @@
 # Space & Crafts — Campaign Pacing Plan
 
+The [open-world vision](WORLD_AND_CRAFTING_VISION.md) makes Rainbow a permanent explorable hub. Target roughly 714,000 m² of connected walkable land, with optional discoveries and STEM crafting experiments. The 10–20 minute rescue is one possible story route within it. Measure optional time separately and never count empty travel as content.
+
 This is the provisional length budget for the ten-level campaign. It makes room for the requested long adventure while keeping the first Rainbow Kingdom slice small enough to finish and review. Durations below are planning targets; none are yet measured player times.
 
 ## Length targets
@@ -59,3 +61,23 @@ Add a separate row for every anonymous tester and kingdom. Do not fill this tabl
 | 10 | Not measured | — | Not measured | — | Prototype; not in the playable campaign build. |
 
 **Status:** target and measurement method are defined; playtime is not yet demonstrated. Update this ledger from observed sessions, not estimates, and revise the per-level budget if the measured total falls outside acceptance.
+
+## In-game timing coverage
+
+Iteration 2942 records first-clear optional activity time after the first accepted action in the meadow kite, fold trail, water garden, Castle mosaic and trail circuit, and on entering the Gulch Salvage Yard. Time counts near the current activity anchor while active play is detected. Leaving the area, pausing, loading or becoming idle stops classification. Partial activity time can be retained on later attempts. Untracked exploration and travel remain in other active time, so this is a lower bound on optional exploration. Older saves with prior active time show the other-time split as unknown. The human session ledger above remains unmeasured.
+
+## Iteration 2944 scale check
+
+A 25 m collider grid estimated 892,500 m² of connected ground, about 125 regulation fields. This estimate excludes detailed obstacles and does not establish human traversal time or content density. The entrance and staged material recipes passed in isolated Play Mode. Record actual optional time separately after natural first-time sessions.
+
+## Iteration 2946 pacing status
+
+The atlas, material table and optional patrols expand the activities available in Rainbow. The connected-ground estimate remains 892,500 m² before detailed obstacles. No human playtime has been measured. Keep the 10–20 minute rescue route and optional hub time separate in the session ledger.
+
+## Iteration 2948 pacing status
+
+Starloom Springs, regional restoration payoffs and two additional material recipes add optional activities. The staged checks do not establish human duration. Game Length remains 10/100 until first-time play is measured.
+
+## Iteration 2950 pacing status
+
+The two field trials add optional activities near the workshop. Automated traversal does not establish human duration. Game Length remains 10/100 until first-time play is measured.

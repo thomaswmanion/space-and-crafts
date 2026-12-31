@@ -30,11 +30,16 @@ namespace SpaceAndCrafts.Cameras
         private float _pitch = 6f;
         private Vector3 _followVelocity;
         private float _currentDistance;
+        private bool _hasRecoveryOffset;
+        private Vector3 _recoveryOffset;
         private float _currentHeightOffset;
         private float _groundLiftSmoothed;
         private float _guideUntil;
         private float _guideYaw;
         private float _guidePitch;
+        private Vector3 _guideAimPoint;
+        private float _guideAimWeight;
+        private bool _hasGuideAimPoint;
         private float _guideReturnYaw;
         private float _guideReturnPitch;
         private bool _guideActive;
@@ -62,7 +67,23 @@ namespace SpaceAndCrafts.Cameras
         private float _airborneFocusDrop;
         private float _airborneFocusDropVelocity;
         private float _slopePitchAssist;
+        private float _craftedFlightFraming;
+        private Vector3 _smoothedLead;
+        private float _landingFraming;
+        private float _combatFraming;
+        private float _nextBossLookup;
+        private SpaceAndCrafts.AI.ScrapStormSentinel _framingBoss;
+        private bool _wasAirborne;
+        private float _descentSpeed;
+        private float _skyFramingLift;
+        private Vector3 _lensAttentionOffset;
+        private float _lastManualLookTime = -10f;
+        private const float ManualLookOwnershipSeconds = 0.65f;
+        public static bool IsManualLookOwned(float now, float lastLook) =>
+            now - lastLook < ManualLookOwnershipSeconds;
+        private float _framingAssistWeight = 1f;
 
+        public Vector3 LensAttentionOffsetForDiagnostics => _lensAttentionOffset;
         public float OrbitDistanceForDiagnostics => _currentDistance;
         public float YawForDiagnostics => _yaw;
         public float PitchForDiagnostics => _pitch;
@@ -124,9 +145,21 @@ namespace SpaceAndCrafts.Cameras
             _lookSmoothed = Vector2.zero;
             _lookVelocity = Vector2.zero;
             _guideUntil = 0f;
+            _guideActive = false;
+            _guideReturnPending = false;
+            _hasGuideAimPoint = false;
+            _guideAimWeight = 0f;
             _recentering = false;
             _autoYawHold = 0f;
             _groundLiftSmoothed = 0f;
+            _craftedFlightFraming = 0f;
+            _smoothedLead = Vector3.zero;
+            _landingFraming = 0f;
+            _combatFraming = 0f;
+            _wasAirborne = false;
+            _descentSpeed = 0f;
+            _skyFramingLift = 0f;
+            _lensAttentionOffset = Vector3.zero;
         }
 
         private void Start()
@@ -164,9 +197,28 @@ namespace SpaceAndCrafts.Cameras
             _autoYawHold = 0f;
         }
 
+        /// <summary>Frame a nearby interaction along the camera's orbit through its pivot.</summary>
+        public void GuideLookAtTarget(Vector3 worldPoint, float duration)
+        {
+            Vector3 pivot = cameraPivot != null ? cameraPivot.position
+                : followTarget != null ? followTarget.position + Vector3.up : transform.position;
+            Vector3 delta = worldPoint - pivot;
+            float horizontal = Vector3.ProjectOnPlane(delta, Vector3.up).magnitude;
+            float pitch = Mathf.Atan2(-delta.y, Mathf.Max(.1f, horizontal)) * Mathf.Rad2Deg;
+            GuideLookAt(worldPoint, duration, pitch);
+            _guideAimPoint = worldPoint;
+            _hasGuideAimPoint = _guideActive;
+            // Orbit around the player pivot. The camera's current position can
+            // be several metres to the side of the desired orbit direction.
+            Vector3 planar = Vector3.ProjectOnPlane(delta, Vector3.up);
+            if (_guideActive && planar.sqrMagnitude > .01f)
+                _guideYaw = Quaternion.LookRotation(planar, Vector3.up).eulerAngles.y;
+        }
+
         /// <summary>Briefly blends orbit toward a world point (level-complete gateway tease). Yields if the player actively looks.</summary>
         public void GuideLookAt(Vector3 worldPoint, float duration, float pitchDegrees = 18f)
         {
+            _hasGuideAimPoint = false;
             var to = worldPoint - transform.position;
             to.y = 0f;
             if (to.sqrMagnitude < 0.01f)
@@ -269,6 +321,7 @@ namespace SpaceAndCrafts.Cameras
                 playerActivelyLooking = IsPlayerActivelyLooking();
                 if (playerActivelyLooking)
                 {
+                    _lastManualLookTime = Time.time;
                     // Never fight the player: manual look cancels hints/recenter immediately.
                     _guideUntil = 0f;
                     _guideActive = false;
@@ -338,8 +391,21 @@ namespace SpaceAndCrafts.Cameras
                         settings.GamepadLookMultiplier);
                     var lookScale = input.LookIsGamepadStick ? _gamepadLookMultiplier : 1f;
                     var raw = input.Look * lookScale;
-                    var lookSmooth = Mathf.Max(0.0001f, settings.LookSmoothTime);
-                    _lookSmoothed = Vector2.SmoothDamp(_lookSmoothed, raw, ref _lookVelocity, lookSmooth);
+                    // Give deliberate stick turns and reversals immediate authority.
+                    // Retain smoothing near center to suppress small stick noise.
+                    var strength = Mathf.Clamp01(raw.magnitude);
+                    var reversing = Vector2.Dot(raw, _lookSmoothed) < 0f;
+                    var response = reversing ? 0.25f : Mathf.Lerp(1f, 0.35f, strength);
+                    var lookSmooth = Mathf.Max(0.0001f, settings.LookSmoothTime * response);
+                    // Use the same bounded timestep as orbit integration. A hitch
+                    // should not advance the filter farther than the camera moves.
+                    _lookSmoothed = Vector2.SmoothDamp(_lookSmoothed, raw, ref _lookVelocity,
+                        lookSmooth, Mathf.Infinity, dt);
+                    if (raw.sqrMagnitude < 0.000001f && _lookSmoothed.sqrMagnitude < 0.0001f)
+                    {
+                        _lookSmoothed = Vector2.zero;
+                        _lookVelocity = Vector2.zero;
+                    }
                     _yaw += _lookSmoothed.x * settings.OrbitSensitivity * dt;
                     _pitch -= _lookSmoothed.y * settings.PitchSensitivity * dt;
                 }
@@ -350,6 +416,7 @@ namespace SpaceAndCrafts.Cameras
             }
 
             var targetPos = followTarget.position;
+            var desiredLead = Vector3.zero;
             // Look ahead only when the movement is following the player's current
             // camera-relative intent. Boss/contact knockback can leave a large
             // planar velocity while the player is holding the opposite direction;
@@ -367,12 +434,46 @@ namespace SpaceAndCrafts.Cameras
                 var moveIntent = input != null
                     ? cameraForward * input.Move.y + cameraRight * input.Move.x
                     : Vector3.zero;
-                if (moveIntent.sqrMagnitude > 0.01f && planarVelocity.sqrMagnitude > 0.25f
-                    && Vector3.Dot(planarVelocity.normalized, moveIntent.normalized) >= 0.35f)
+                if (moveIntent.sqrMagnitude > 0.01f && planarVelocity.sqrMagnitude > 0.25f)
                 {
-                    targetPos += Vector3.ClampMagnitude(planarVelocity * 0.09f, 0.65f);
+                    // Fade the lead through turns and braking instead of snapping
+                    // it off at a single alignment threshold.
+                    var alignment = Vector3.Dot(planarVelocity.normalized, moveIntent.normalized);
+                    var confidence = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.2f, 0.85f, alignment));
+                    desiredLead = Vector3.ClampMagnitude(planarVelocity * 0.12f, 0.85f) * confidence;
                 }
             }
+
+            // Ease the look-ahead through turns and stops; a hit impulse must not
+            // drag the view in the direction of knockback.
+            _smoothedLead = Vector3.Lerp(_smoothedLead, desiredLead,
+                1f - Mathf.Exp(-(desiredLead.sqrMagnitude > 0.01f ? 5f : 9f) * dt));
+            targetPos += _smoothedLead;
+
+            if (_motor != null)
+            {
+                if (!_motor.IsGrounded)
+                {
+                    _wasAirborne = true;
+                    _descentSpeed = Mathf.Max(_descentSpeed, -_motor.VerticalVelocity);
+                }
+                else if (_wasAirborne)
+                {
+                    _landingFraming = Mathf.Clamp01(_descentSpeed / 14f);
+                    _wasAirborne = false;
+                    _descentSpeed = 0f;
+                }
+                if (Time.unscaledTime >= _nextBossLookup && _framingBoss == null)
+                {
+                    _nextBossLookup = Time.unscaledTime + 1f;
+                    _framingBoss = FindAnyObjectByType<SpaceAndCrafts.AI.ScrapStormSentinel>();
+                }
+            }
+            _landingFraming = Mathf.MoveTowards(_landingFraming, 0f, 3.8f * dt);
+            var combatTarget = _framingBoss != null && _framingBoss.IsEncounterActive
+                && (_framingBoss.transform.position - followTarget.position).sqrMagnitude < 625f ? 1f : 0f;
+            _combatFraming = Mathf.Lerp(_combatFraming, combatTarget,
+                1f - Mathf.Exp(-(combatTarget > _combatFraming ? 3f : 5f) * dt));
 
             var currentFollowPosition = transform.position;
             var horizontalCurrent = new Vector3(currentFollowPosition.x, 0f, currentFollowPosition.z);
@@ -382,7 +483,7 @@ namespace SpaceAndCrafts.Cameras
                 horizontalCurrent,
                 horizontalTarget,
                 ref horizontalVelocity,
-                settings.FollowSmoothTime);
+                settings.FollowSmoothTime, Mathf.Infinity, dt);
 
             // Large jump and touchdown velocities made the shared X/Y/Z damping
             // leave Splat near the bottom crop for several frames after landing.
@@ -395,7 +496,7 @@ namespace SpaceAndCrafts.Cameras
                 currentFollowPosition.y,
                 targetPos.y,
                 ref verticalVelocity,
-                verticalFollowSmoothTime);
+                verticalFollowSmoothTime, Mathf.Infinity, dt);
 
             transform.position = new Vector3(
                 horizontalPosition.x,
@@ -437,23 +538,47 @@ namespace SpaceAndCrafts.Cameras
             _airborneTilt = Mathf.SmoothDamp(_airborneTilt, targetAirborneTilt,
                 ref _airborneTiltVelocity, airborneTiltSmoothTime);
 
-            // Subtle slope-pitch comfort on rolling hills when grounded and moving.
+            // Ignore small terrain-normal fluctuations and fade slope assistance
+            // with actual travel speed. Manual look takes priority over the assist.
             var targetSlopePitch = 0f;
-            if (_motor != null && _motor.IsGrounded && _motor.PlanarVelocity.sqrMagnitude > 1f)
+            if (_motor != null && _motor.IsGrounded)
             {
-                var moveDir = _motor.PlanarVelocity.normalized;
-                var uphillDot = Vector3.Dot(moveDir, -new Vector3(_motor.GroundNormal.x, 0f, _motor.GroundNormal.z));
-                targetSlopePitch = Mathf.Clamp(-uphillDot * 10f, -4f, 6f);
+                var velocity = _motor.LastAppliedPlanarVelocity;
+                var speed = velocity.magnitude;
+                if (speed > 0.5f)
+                {
+                    var normal = _motor.GroundNormal;
+                    var grade = Vector3.Dot(velocity / speed, new Vector3(normal.x, 0f, normal.z));
+                    var usableGrade = Mathf.Sign(grade) * Mathf.Max(0f, Mathf.Abs(grade) - 0.035f);
+                    var travelWeight = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.5f, 3f, speed));
+                    var lookWeight = 1f - Mathf.Clamp01(_lookSmoothed.magnitude * 2f);
+                    targetSlopePitch = Mathf.Clamp(-usableGrade * 10f, -4f, 6f)
+                        * travelWeight * lookWeight;
+                }
             }
-            _slopePitchAssist = Mathf.Lerp(_slopePitchAssist, targetSlopePitch, 1f - Mathf.Exp(-3.5f * dt));
+            var slopeRate = Mathf.Abs(targetSlopePitch) < Mathf.Abs(_slopePitchAssist) ? 3f : 5f;
+            _slopePitchAssist = Mathf.Lerp(_slopePitchAssist, targetSlopePitch, 1f - Mathf.Exp(-slopeRate * dt));
 
-            var framedPitch = Mathf.Clamp(_pitch + _airborneTilt + _slopePitchAssist,
+            // Fade automatic pitch assistance while the player is looking.
+            // Keep the assistance integrators warm so releasing look does not snap.
+            var assistTarget = Time.time - _lastManualLookTime > 0.7f ? 1f : 0f;
+            _framingAssistWeight = Mathf.Lerp(_framingAssistWeight, assistTarget,
+                1f - Mathf.Exp(-(assistTarget < _framingAssistWeight ? 16f : 4f) * dt));
+            var framedPitch = Mathf.Clamp(_pitch + (_airborneTilt + _slopePitchAssist) * _framingAssistWeight,
                 settings.MinPitch, settings.MaxPitch);
             cameraPivot.rotation = Quaternion.Euler(framedPitch, _yaw, 0f);
 
             var speed01 = _motor != null ? Mathf.Clamp01(_motor.PlanarVelocity.magnitude / 8.2f) : 0f;
             var hintDist = _hasSoftHint ? _softHintExtraDistance * _softHintWeight : 0f;
-            var preferredArmDistance = settings.Distance + hintDist;
+            // Crafted flights benefit from a little extra view of the landing area.
+            // Keep orbit input untouched and let the normal collision solver constrain
+            // the extended arm. Fade back on landing or when launch proof expires.
+            var craftedFlight = _motor != null && !_motor.IsGrounded
+                && _motor.WasRecentlyLaunchedByCraftedInvention ? 1f : 0f;
+            _craftedFlightFraming = Mathf.Lerp(_craftedFlightFraming, craftedFlight,
+                1f - Mathf.Exp(-6f * dt));
+            var preferredArmDistance = settings.Distance + hintDist + 0.65f * _craftedFlightFraming
+                + 0.5f * _combatFraming + 0.25f * _landingFraming;
             var desiredDistance = preferredArmDistance;
             if (collision != null)
             {
@@ -528,13 +653,108 @@ namespace SpaceAndCrafts.Cameras
                         preferredWorld, cameraPivot.position,
                         minimumReadableArmDistance, out var alternateOrbitPosition))
                 {
-                    desiredWorld = alternateOrbitPosition;
+                    // Follow the moving orbit origin while easing between safe
+                    // recovery choices. Never interpolate through a wall.
+                    var targetOffset = alternateOrbitPosition - finalCastOrigin;
+                    var blendedOffset = _hasRecoveryOffset
+                        ? Vector3.Lerp(_recoveryOffset, targetOffset, 1f - Mathf.Exp(-9f * dt))
+                        : targetOffset;
+                    var blendedPosition = finalCastOrigin + blendedOffset;
+                    desiredWorld = collision.IsRecoveryPoseSafe(finalCastOrigin, blendedPosition, cameraPivot.position)
+                        ? blendedPosition : alternateOrbitPosition;
+                    _recoveryOffset = desiredWorld - finalCastOrigin;
+                    _hasRecoveryOffset = true;
+                }
+                else
+                {
+                    // Ease back from a side orbit only while the entire blended
+                    // pose remains clear. Manual look and scripted shots win.
+                    if (_hasRecoveryOffset && Time.time - _lastManualLookTime > .2f
+                        && !_guideActive && !_guideReturnPending && !_recentering)
+                    {
+                        var normalOffset = desiredWorld - finalCastOrigin;
+                        var offset = Vector3.Lerp(_recoveryOffset, normalOffset, 1f - Mathf.Exp(-6f * dt));
+                        var candidate = finalCastOrigin + offset;
+                        if ((offset - normalOffset).sqrMagnitude > .0025f
+                            && collision.IsRecoveryPoseSafe(finalCastOrigin, candidate, cameraPivot.position))
+                        {
+                            desiredWorld = candidate;
+                            _recoveryOffset = offset;
+                        }
+                        else _hasRecoveryOffset = false;
+                    }
+                    else _hasRecoveryOffset = false;
                 }
             }
             gameCamera.transform.position = desiredWorld;
 
             // Aim the lens back at the pivot so Splat and the route ahead share a balanced frame.
             var cameraToFocus = cameraPivot.position - gameCamera.transform.position;
+            // On open ground, leave room for the horizon and celestial landmarks.
+            // Yield to manual look, scripted shots, combat and landing framing.
+            var skyLiftTarget = _motor != null && _motor.IsGrounded && !_guideActive &&
+                !_guideReturnPending && !_recentering && _combatFraming < .1f &&
+                _landingFraming < .1f && Time.time - _lastManualLookTime > .7f &&
+                Mathf.Abs(_pitch - startingPitch) < 10f ? Mathf.Min(_currentDistance * .065f, .5f) : 0f;
+            _skyFramingLift = Mathf.Lerp(_skyFramingLift, skyLiftTarget, 1f - Mathf.Exp(-3f * dt));
+            cameraToFocus += Vector3.up * _skyFramingLift;
+            // Keep movement yaw and collision casts unchanged. A small lens-only
+            // adjustment shares the frame with the landing direction or Rattle.
+            // Manual orbit and scripted shots always take precedence.
+            var attention = Vector3.zero;
+            var manualQuiet = Mathf.Clamp01((Time.time - _lastManualLookTime - .25f) / .6f);
+            if (!_guideActive && !_guideReturnPending && !_recentering && manualQuiet > 0f)
+            {
+                if (_motor != null && !_motor.IsGrounded)
+                {
+                    attention = Vector3.ClampMagnitude(Vector3.ProjectOnPlane(_motor.PlanarVelocity,
+                        Vector3.up) * .085f, .65f) * Mathf.Clamp01(shadowHeight / 1.5f);
+                }
+                else if (_combatFraming > .01f && _framingBoss != null)
+                {
+                    var toBoss = _framingBoss.transform.position + Vector3.up * 1.4f - cameraPivot.position;
+                    var angle = Vector3.Angle(cameraToFocus, toBoss);
+                    // Avoid pulling the view toward a boss behind the player.
+                    var visibility = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(35f, 75f, angle));
+                    attention = Vector3.ClampMagnitude(toBoss, 1f) * .65f * _combatFraming * visibility;
+                    // Include the floor beneath Rattle during the slam warning so
+                    // the danger area stays in view. Manual orbit still wins.
+                    attention.y -= .45f * _framingBoss.SlamTelegraphWeightForVisuals
+                        * _combatFraming * visibility;
+                }
+                else if (_motor != null && _motor.IsGrounded && input != null)
+                {
+                    // Share a little more of the path ahead during deliberate ground
+                    // travel. Do not follow sideways impulses or backward movement.
+                    var forward = Vector3.ProjectOnPlane(cameraPivot.forward, Vector3.up).normalized;
+                    var right = Vector3.Cross(Vector3.up, forward);
+                    var intent = forward * input.Move.y + right * input.Move.x;
+                    var velocity = Vector3.ProjectOnPlane(_motor.PlanarVelocity, Vector3.up);
+                    if (intent.sqrMagnitude > .01f && velocity.sqrMagnitude > .25f)
+                    {
+                        var alignment = Mathf.Clamp01(Vector3.Dot(intent.normalized, velocity.normalized));
+                        var ahead = Mathf.Clamp01(Vector3.Dot(forward, velocity.normalized));
+                        var strength = speed01 * alignment * ahead * (1f - _combatFraming) * (1f - _landingFraming);
+                        attention = (forward * .45f - Vector3.up * .18f) * strength;
+                    }
+                }
+                attention *= manualQuiet;
+            }
+            _lensAttentionOffset = Vector3.Lerp(_lensAttentionOffset, attention,
+                1f - Mathf.Exp(-(manualQuiet < .1f ? 14f : 6f) * dt));
+            cameraToFocus += _lensAttentionOffset;
+            // A nearby interaction can sit above or beside the orbit pivot.
+            // Aim the lens at the actual socket while the orbit eases into place.
+            // Manual look cancels the guide and smoothly releases this adjustment.
+            float aimTargetWeight = _guideActive && _hasGuideAimPoint ? 1f : 0f;
+            _guideAimWeight = Mathf.Lerp(_guideAimWeight, aimTargetWeight,
+                1f - Mathf.Exp(-6f * dt));
+            if (_guideAimWeight > .001f)
+            {
+                Vector3 aim = _guideAimPoint - gameCamera.transform.position;
+                if (aim.sqrMagnitude > .0001f && cameraToFocus.sqrMagnitude > .0001f)
+                    cameraToFocus = Vector3.Slerp(cameraToFocus, aim.normalized * cameraToFocus.magnitude, _guideAimWeight);
+            }
             if (cameraToFocus.sqrMagnitude > 0.0001f)
             {
                 gameCamera.transform.rotation = Quaternion.LookRotation(cameraToFocus, Vector3.up);
@@ -543,13 +763,15 @@ namespace SpaceAndCrafts.Cameras
             collision?.UpdateOcclusionFade();
 
             var hintFov = _hasSoftHint ? _softHintExtraFov * _softHintWeight : 0f;
-            var fovBreath = settings.FieldOfView + speed01 * 2.5f + hintFov;
+            var fovBreath = settings.FieldOfView + speed01 * 2.5f + hintFov + 2f * _craftedFlightFraming
+                + 1.5f * _combatFraming + 1.2f * _landingFraming;
             gameCamera.fieldOfView = Mathf.Lerp(gameCamera.fieldOfView, fovBreath, 1f - Mathf.Exp(-5.5f * dt));
         }
 
         private void ApplySoftFramingHint(float dt, bool playerActivelyLooking)
         {
-            if (!_hasSoftHint || playerActivelyLooking || _softHintWeight <= 0.01f)
+            if (!_hasSoftHint || playerActivelyLooking || _softHintWeight <= 0.01f
+                || IsManualLookOwned(Time.time, _lastManualLookTime))
             {
                 return;
             }
@@ -630,7 +852,8 @@ namespace SpaceAndCrafts.Cameras
             }
 
             var moveMag = input.Move.magnitude;
-            if (playerActivelyLooking || moveMag < settings.AutoYawMoveThreshold)
+            if (playerActivelyLooking || IsManualLookOwned(Time.time, _lastManualLookTime)
+                || moveMag < settings.AutoYawMoveThreshold)
             {
                 _autoYawHold = 0f;
                 return;

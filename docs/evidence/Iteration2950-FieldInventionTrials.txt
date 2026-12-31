@@ -1,0 +1,7 @@
+Iteration 2950 | 2026-12-29
+Gate: craft Windcloth Lift and Spring Span, use them on land, and restore rewards on Continue.
+Unity compilation passed. Focused field-use check passed, then the isolated Rainbow Land Batch passed fieldUse=True, fieldQuests=True and reload=True.
+The batch used debug movement and staged placement near the workshop. Splat entered the real lift trigger, landed on the supported pad, and crossed the deployed plank colliders. Both trial and STEM observation claims survived reload. Four recipe combinations were built through the table.
+The field-use check initially failed on landing and span support. Landing now requires the actual pad collider, and bridge endpoints follow sampled ground. Controller-foot probes identify the deck.
+WebGL build build_86e9b0eaa811 succeeded: 0 errors, 0 warnings, 124572673 bytes, 171797 ms. Fresh-profile browser reached Arrival with the field HUD. Screenshot: Iteration2950-Arrival-WebGL.png. Outer-land trials were not visited in WebGL. Preview closed.
+Natural first-time navigation, controller feel, human duration and reference-hardware FPS remain unverified.

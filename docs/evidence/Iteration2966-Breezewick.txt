@@ -1,0 +1,9 @@
+Iteration 2966 | Local date 2026-12-29
+Gate: meet the Breezewick keeper, select an owned craft, physically use it, and retain the chosen repair.
+
+Unity compilation: 0 errors, 4 existing obsolete FindObjects warnings.
+Isolated Play Mode: choice 1 and choice 2 PASS separately. Real interaction and motor input advanced to stage 2. Disk claim, disk choice and registry claim restoration true for both. Locked choice rejected before staged blueprint ownership.
+Limits: approach and blueprint ownership staged. Scene reconstruction, natural discovery, visual quality and human duration unreviewed.
+
+WebGL build build_c1fe317929ea: succeeded, 124613685 bytes, 165037 ms, 0 errors, 1 warning about uncompiled editor code changes. Player scripts compiled during build. Chrome reached Arrival; the new quest was not visited in WebGL. Arrival screenshot: Iteration2966-Arrival-WebGL.png.
+Task-owned preview port 49435 closed. Unity service remains on 7800.

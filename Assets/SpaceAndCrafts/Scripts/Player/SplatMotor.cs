@@ -28,6 +28,12 @@ namespace SpaceAndCrafts.Player
         private Vector3 _groundSupportPoint;
         private float _coyoteTimer;
         private float _jumpBufferTimer;
+        private bool _descendingJumpQueued;
+        private float _bufferedJumpHoldRemaining;
+        private const float BufferedJumpMinimumHold = 0.085f;
+        private float _landingResponseUntil = -1f;
+        private Vector3 _wallNormalThisMove;
+        private bool _resolvingMove;
         private bool _jumpCutAvailable;
         private float _ungroundedLockout;
         private bool _skipGravityThisFrame;
@@ -49,8 +55,13 @@ namespace SpaceAndCrafts.Player
         private float _stompBounceProtectedUntil;
         private Vector3 _aimFacingDirection;
         private bool _aimFacingActive;
+        private float _airTurnSign = 1f;
 
         public bool IsGrounded { get; private set; }
+        public string LastObstructionForDiagnostics { get; private set; } = "";
+        public Vector3 LastObstructionNormalForDiagnostics { get; private set; }
+        public float LastObstructionTimeForDiagnostics { get; private set; } = -100f;
+        public Vector3 RequestedMoveForDiagnostics { get; private set; }
         public Vector3 GroundNormal => _groundNormal;
         /// <summary>The walkable contact selected by the motor's current grounding probe.</summary>
         public Vector3 GroundSupportPoint => _groundSupportPoint;
@@ -68,8 +79,10 @@ namespace SpaceAndCrafts.Player
         public float LastLandingFeetY { get; private set; } = float.NaN;
         public Vector3 LastLandingPosition { get; private set; }
         public int LastLandingSequenceId => _landingSequenceId;
+        public bool LastLandingFromCraftedLaunch { get; private set; }
         public int AirborneStompSequenceId => _airborneStompSequenceId;
         public bool IsGroundPounding => _groundPounding;
+        public int GroundPoundStartCountForDiagnostics { get; private set; }
         public bool IsStompBounceProtected => Time.time < _stompBounceProtectedUntil;
         public bool WalkableSupportUnderCapsuleForDiagnostics => HasWalkableSupportBelow();
         public int WalkableSupportProbeIndexForDiagnostics { get; private set; } = -1;
@@ -97,6 +110,9 @@ namespace SpaceAndCrafts.Player
             IsSkidding = false;
             _coyoteTimer = 0f;
             _jumpBufferTimer = 0f;
+            _descendingJumpQueued = false;
+            _bufferedJumpHoldRemaining = 0f;
+            _landingResponseUntil = -1f;
             _jumpCutAvailable = false;
             _ungroundedLockout = 0f;
             _skipGravityThisFrame = false;
@@ -109,6 +125,7 @@ namespace SpaceAndCrafts.Player
             _unsteeredPlanarLaunchCarryUntil = 0f;
             LastLandingImpactSpeed = 0f;
             LastLandingTime = -1f;
+            LastLandingFromCraftedLaunch = false;
             LastAppliedPlanarVelocity = Vector3.zero;
             LastLandingApproachFeetY = float.NaN;
             LastLandingPreviousAirborneFeetY = float.NaN;
@@ -117,6 +134,7 @@ namespace SpaceAndCrafts.Player
             _lastAirborneFeetY = float.NaN;
             _aimFacingActive = false;
             _aimFacingDirection = Vector3.zero;
+            _airTurnSign = 1f;
             _airborneStompSequenceId = 0;
             _consumedAirborneStompSequenceId = -1;
             _landingSequenceId = 0;
@@ -189,6 +207,8 @@ namespace SpaceAndCrafts.Player
 
             _coyoteTimer = 0f;
             _jumpCutAvailable = false;
+            _descendingJumpQueued = false;
+            _bufferedJumpHoldRemaining = 0f;
             _skipGravityThisFrame = true;
             BeginAirborne();
             if (worldVelocity.y > 0.1f)
@@ -225,6 +245,8 @@ namespace SpaceAndCrafts.Player
             _velocity.y = Mathf.Max(_velocity.y, bounceVelocity);
             _coyoteTimer = 0f;
             _jumpBufferTimer = 0f;
+            _descendingJumpQueued = false;
+            _bufferedJumpHoldRemaining = 0f;
             _jumpCutAvailable = true;
             _skipGravityThisFrame = true;
             BeginAirborne();
@@ -309,7 +331,24 @@ namespace SpaceAndCrafts.Player
             LastRequestedMoveForDiagnostics = moveStep;
             var beforeMove = transform.position;
             var feetBeforeMoveY = _controller.bounds.min.y;
+            _wallNormalThisMove = Vector3.zero;
+            RequestedMoveForDiagnostics = moveStep;
+            _resolvingMove = true;
             _controller.Move(moveStep);
+            _resolvingMove = false;
+            if (_wallNormalThisMove.sqrMagnitude > 0.01f && !_groundPounding)
+            {
+                // Remove only velocity into the wall. Preserve the tangent so
+                // steering along a ledge feels immediate after brushing it.
+                var planar = new Vector3(_velocity.x, 0f, _velocity.z);
+                var intoWall = Vector3.Dot(planar, _wallNormalThisMove);
+                if (intoWall < 0f)
+                {
+                    planar -= _wallNormalThisMove * intoWall;
+                    _velocity.x = planar.x;
+                    _velocity.z = planar.z;
+                }
+            }
             LastAppliedMoveForDiagnostics = transform.position - beforeMove;
             var frameDuration = Mathf.Max(Time.deltaTime, 0.0001f);
             LastAppliedPlanarVelocity = new Vector3(
@@ -322,6 +361,23 @@ namespace SpaceAndCrafts.Player
             // immediate post-jump controller contact reported by Unity.
             UpdateGrounding(feetBeforeMoveY);
             _lastAirborneFeetY = IsGrounded ? float.NaN : _controller.bounds.min.y;
+        }
+
+        private void OnControllerColliderHit(ControllerColliderHit hit)
+        {
+            if (!_resolvingMove) return;
+            // Keep the latest steep contact briefly for opt-in traversal diagnostics.
+            // Walkable ground contacts should not overwrite an obstruction.
+            if (Mathf.Abs(hit.normal.y) < 0.65f && hit.collider != null)
+            {
+                LastObstructionForDiagnostics = hit.collider.name;
+                LastObstructionNormalForDiagnostics = hit.normal;
+                LastObstructionTimeForDiagnostics = Time.time;
+            }
+            if (Mathf.Abs(hit.normal.y) > 0.35f) return;
+            var normal = Vector3.ProjectOnPlane(hit.normal, Vector3.up);
+            if (normal.sqrMagnitude > 0.01f)
+                _wallNormalThisMove = normal.normalized;
         }
 
         private Vector3 ComputeFrameDisplacement(float dt)
@@ -364,6 +420,8 @@ namespace SpaceAndCrafts.Player
 
             if (IsGrounded)
             {
+                if (!wasGrounded)
+                    LastLandingFromCraftedLaunch = WasRecentlyLaunchedByCraftedInvention;
                 _craftedLaunchProvenUntil = 0f;
                 _coyoteTimer = settings.CoyoteTime;
                 if (!wasGrounded)
@@ -372,6 +430,10 @@ namespace SpaceAndCrafts.Player
                     // replaces it; the landing animation uses the real impact.
                     LastLandingImpactSpeed = Mathf.Max(0f, -_velocity.y);
                     LastLandingTime = Time.time;
+                    // Briefly restore steering authority after a hard landing.
+                    // This never locks input or alters crafted airborne momentum.
+                    _landingResponseUntil = Time.time + Mathf.Lerp(0.04f, 0.12f,
+                        Mathf.InverseLerp(3f, 16f, LastLandingImpactSpeed));
                     LastLandingApproachFeetY = !float.IsNaN(landingApproachFeetY)
                         ? landingApproachFeetY
                         : _lastAirborneFeetY;
@@ -517,8 +579,11 @@ namespace SpaceAndCrafts.Player
             }
 
             _groundPounding = true;
+            GroundPoundStartCountForDiagnostics++;
             _jumpCutAvailable = false;
             _jumpBufferTimer = 0f;
+            _descendingJumpQueued = false;
+            _bufferedJumpHoldRemaining = 0f;
             _velocity = new Vector3(_velocity.x * settings.GroundPoundPlanarCarry,
                 -28f, _velocity.z * settings.GroundPoundPlanarCarry);
             BeginAirborne();
@@ -526,6 +591,7 @@ namespace SpaceAndCrafts.Player
 
         private void UpdateTimers(float dt)
         {
+            _bufferedJumpHoldRemaining = Mathf.Max(0f, _bufferedJumpHoldRemaining - dt);
             if (!IsGrounded)
             {
                 _coyoteTimer -= dt;
@@ -534,10 +600,12 @@ namespace SpaceAndCrafts.Player
             if (input.JumpPressedThisFrame)
             {
                 _jumpBufferTimer = settings.JumpBufferTime;
+                _descendingJumpQueued = !IsGrounded && _velocity.y < 0f && _coyoteTimer <= 0f;
             }
             else
             {
                 _jumpBufferTimer -= dt;
+                if (_jumpBufferTimer <= 0f) _descendingJumpQueued = false;
             }
         }
 
@@ -625,6 +693,18 @@ namespace SpaceAndCrafts.Player
                 accel = desired.sqrMagnitude > currentPlanar.sqrMagnitude
                     ? settings.Acceleration
                     : settings.Deceleration;
+                if (IsGrounded)
+                {
+                    // Stop promptly on release while retaining low-speed stick precision.
+                    if (desiredSpeed < 0.05f)
+                        accel *= 1.2f;
+                    else if (currentSpeed < settings.MaxSpeed * 0.25f)
+                        accel *= 1.12f;
+
+                    // A landing should flow directly into the next step.
+                    if (Time.time < _landingResponseUntil && desiredSpeed > 0.25f)
+                        accel *= 1.18f;
+                }
             }
 
             if (!IsGrounded)
@@ -643,7 +723,58 @@ namespace SpaceAndCrafts.Player
                 }
             }
 
-            var planar = Vector3.MoveTowards(currentPlanar, desired, accel * dt);
+            Vector3 planar;
+            var alignmentForSteer = currentSpeed > 0.5f && desiredSpeed > 0.25f
+                ? Vector3.Dot(currentPlanar / currentSpeed, desired / desiredSpeed) : 1f;
+            if (!IsGrounded && !_groundPounding)
+            {
+                // Releasing the stick in the air should preserve the jump arc.
+                // Steer around that arc at a bounded angular rate instead of
+                // braking through zero on every midair direction change.
+                if (desiredSpeed < 0.05f)
+                {
+                    planar = Vector3.MoveTowards(currentPlanar, Vector3.zero,
+                        Mathf.Max(0f, settings.AirDriftDeceleration) * dt);
+                }
+                else if (currentSpeed < 0.05f)
+                {
+                    planar = Vector3.MoveTowards(currentPlanar, desired, accel * dt);
+                }
+                else
+                {
+                    var turnRate = Mathf.Max(0f, settings.AirSteeringDegrees) * Mathf.Deg2Rad;
+                    if (IsAtJumpApex) turnRate *= Mathf.Max(1f, settings.ApexAirControlMultiplier);
+                    var from = currentPlanar / currentSpeed;
+                    var to = desired / desiredSpeed;
+                    var cross = Vector3.Cross(from, to).y;
+                    var dot = Mathf.Clamp(Vector3.Dot(from, to), -1f, 1f);
+                    var signedAngle = Mathf.Atan2(cross, dot);
+                    // Near a 180-degree reversal the cross product is almost zero.
+                    // Keep the last deliberate turn direction through this seam
+                    // so tiny stick or camera changes cannot flip the air arc.
+                    if (dot < -0.96f)
+                        signedAngle = Mathf.Abs(signedAngle) * _airTurnSign;
+                    else if (Mathf.Abs(cross) > 0.05f)
+                        _airTurnSign = Mathf.Sign(cross);
+                    var turn = Mathf.Clamp(signedAngle, -turnRate * dt, turnRate * dt);
+                    var direction = Quaternion.AngleAxis(turn * Mathf.Rad2Deg, Vector3.up) * from;
+                    var speed = Mathf.MoveTowards(currentSpeed, desiredSpeed, accel * dt);
+                    planar = direction * speed;
+                }
+            }
+            else if (IsGrounded && !_groundPounding && !_aimFacingActive && !isReversing
+                && alignmentForSteer < 0.85f && alignmentForSteer > -0.25f)
+            {
+                // On a broad turn, carry speed around the arc. Moving directly
+                // between velocity vectors otherwise brakes every diagonal turn.
+                var direction = Vector3.RotateTowards(currentPlanar / currentSpeed,
+                    desired / desiredSpeed, accel * dt / Mathf.Max(currentSpeed, 1f), 0f);
+                planar = direction * Mathf.MoveTowards(currentSpeed, desiredSpeed, accel * dt);
+            }
+            else
+            {
+                planar = Vector3.MoveTowards(currentPlanar, desired, accel * dt);
+            }
             _velocity.x = planar.x;
             _velocity.z = planar.z;
 
@@ -679,7 +810,7 @@ namespace SpaceAndCrafts.Player
             var canJump = _jumpBufferTimer > 0f && _coyoteTimer > 0f;
             if (!canJump)
             {
-                if (!input.JumpHeld && _jumpCutAvailable && _velocity.y > 0f)
+                if (!input.JumpHeld && _bufferedJumpHoldRemaining <= 0f && _jumpCutAvailable && _velocity.y > 0f)
                 {
                     _velocity.y += settings.Gravity * (settings.JumpCutGravityMultiplier - 1f) * dt;
                 }
@@ -688,6 +819,10 @@ namespace SpaceAndCrafts.Player
             }
 
             var jumpVelocity = Mathf.Sqrt(Mathf.Abs(2f * settings.Gravity * settings.JumpHeight));
+            // A tap just before landing should produce a usable hop even if the
+            // button was released while the landing buffer was waiting.
+            _bufferedJumpHoldRemaining = _descendingJumpQueued ? BufferedJumpMinimumHold : 0f;
+            _descendingJumpQueued = false;
             _velocity.y = jumpVelocity;
             _jumpBufferTimer = 0f;
             _coyoteTimer = 0f;
@@ -734,7 +869,7 @@ namespace SpaceAndCrafts.Player
 
             var gravity = settings.Gravity;
             var apexThreshold = Mathf.Max(0.1f, settings.ApexHangVelocityThreshold);
-            var cuttingJump = !input.JumpHeld && _jumpCutAvailable && _velocity.y > 0f;
+            var cuttingJump = !input.JumpHeld && _bufferedJumpHoldRemaining <= 0f && _jumpCutAvailable && _velocity.y > 0f;
             if (!cuttingJump && Mathf.Abs(_velocity.y) <= apexThreshold)
             {
                 // Buoyant Mario-style apex hang-time makes mid-air landing adjustments effortless.

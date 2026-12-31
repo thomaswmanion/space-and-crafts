@@ -96,12 +96,22 @@ namespace SpaceAndCrafts.DebugTools
             var firstShotAccepted = guard.ReceiveWaterShot(
                 guard.transform.position + Vector3.up * 0.6f, -away, 0.8f);
             if (!firstShotAccepted || !guard.IsWaterStaggeredForDiagnostics
-                || guard.IsWindingUpForDiagnostics || guard.IsChargingForDiagnostics)
+                || guard.IsWindingUpForDiagnostics || guard.IsChargingForDiagnostics
+                || !guard.IsWaterCounterRecoveringForDiagnostics
+                || guard.WaterCounterRecoveryRemainingForDiagnostics < 1.1f)
             {
                 Finish(false, $"Water hit did not interrupt the telegraph: accepted={firstShotAccepted}, staggered={guard.IsWaterStaggeredForDiagnostics}, telegraph={guard.IsWindingUpForDiagnostics}, charge={guard.IsChargingForDiagnostics}.");
                 yield break;
             }
             Record("Water hit during Telegraph was accepted, staggered the Guard, and cancelled the shove.");
+
+            yield return new WaitForSeconds(0.85f);
+            if (!guard.IsWaterCounterRecoveringForDiagnostics || guard.IsChargingForDiagnostics
+                || guard.WaterCounterRecoveryRemainingForDiagnostics <= 0f)
+            {
+                Finish(false, "Guard did not retain the safe counter window after the stagger.");
+                yield break;
+            }
 
             elapsed = 0f;
             while (elapsed < StateTimeoutSeconds && !guard.IsChargingForDiagnostics)

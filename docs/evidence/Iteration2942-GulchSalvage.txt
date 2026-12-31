@@ -1,0 +1,10 @@
+Iteration 2942 - Gulch Salvage Yard and optional timing (2026-12-29)
+Player action: restore a field signal, enter the west Gulch yard, clear its Mite, Button-Bolt Guard and Pencil patrol, and return over the bridge.
+Pass: the patrol activates on supported land, the clear persists after Continue, and optional activity time is saved separately.
+
+Implemented GulchSalvageEncounter and GulchSalvageYardVisual, integrated through ArrivalTrailCraftsDirector. The yard uses grounded scrap cover and a signal pennant. A field signal unlocks the patrol; leaving resets it. The journal describes the activity and tracks its location.
+LocalPlayClock now classifies first-clear optional time after intentional activity actions for the yard, meadow kite, fold trail, water garden, Castle mosaic and trail circuit. It stops counting away from the activity and on pause/idle. The journal shows tracked optional and other active time. Existing unclassified saves remain unknown for the other-time split. The ledger persists per-activity totals and completion.
+
+C# compiled. The isolated land batch walked into the yard, staged gravity-driven contact stomps against all three real enemy handlers, returned via the bridge deck and verified reward reload. It also ran the deterministic optional-ledger probe. The latest isolated save contained 7.4s of tracked optional time across five activities; synthetic debug time is not human pacing evidence.
+Initial staged stomp tests failed because the test did not establish a grounded motor state between teleports; the corrected staging established a new airborne sequence. The first return path hit the side of the bridge; the final path used its near bank and deck. Final land batch passed.
+WebGL build build_7c19100968e2 succeeded with 0 errors and 0 warnings, 124482604 bytes, 232969 ms. Browser smoke pending.

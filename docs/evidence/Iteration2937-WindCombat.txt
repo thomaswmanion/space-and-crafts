@@ -1,0 +1,17 @@
+Iteration 2937 - Wind, traversal and combat (2026-12-29)
+
+Implemented
+- SplatMotor and SplatMotorSettings retain airborne drift and steer momentum through bounded turns, with tunable air deceleration, turn rate and apex control.
+- ScrapStormSentinel tracks Splat between attacks with a bounded turn. Phase two alternates short and wide follow-ups; phase three pairs broad and inner slams with distinct warning text, timing and chassis motion.
+- LandAttackSpacing coordinates nearby Guard and Spitter committed attack tells. Water interruptions release the reservation.
+- KingdomWindBunting and the included KingdomCloth shader add grounded timber posts, sagging rope and wind-responsive sewn pennants along the meadow, Gulch and Castle approach.
+- The isolated land probe checks the cloth mesh and supported shader. The boss probe records actual pound starts and sends camera-relative down plus jump after descent.
+
+Verification
+- C# compilation passed. The isolated debug-steered land batch passed crafts, kite, banner presses, cloth shader, wind chart, discoveries, signals, circuit, folds, bridge, recovery, journal, tracking and reload.
+- The staged Rattle-to-hub run passed three production keyboard pound hits, phase pattern gates, rescue close-up facing, ship/world save, nine roads and reload. Initial attempts failed the pound gate because the old test sent camera-dependent movement near contact; the revised input method passed.
+- Enemy attack spacing compiled; a natural multi-enemy fight and human movement feel have not been reviewed. The land route uses debug steering.
+- Human first-clear duration and reference-device performance remain unmeasured.
+
+- WebGL build build_a64f7f2bb4a1 succeeded in 295.7 seconds, 124430125 bytes, with 0 errors and warnings. Editor background override restored to false.
+- Browser smoke reached Arrival. [Opening capture](Iteration2937-Arrival-WebGL.png) includes the opt-in inspector. The known URP FSR warning recurred; cloth motion and combat feel remain unreviewed. Preview closed.

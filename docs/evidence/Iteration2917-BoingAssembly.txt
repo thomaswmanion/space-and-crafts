@@ -1,0 +1,8 @@
+Iteration 2917 - isolated Arrival Play Mode
+Production motor with debug steering collected spring, dish and crystal continuously.
+Workshop became the real SplatInteractor focus; debug Interact pressed once.
+LevelSession confirmed boing_o_matic and the assembly flourish spawned.
+Unity compile: 0 errors, 0 warnings.
+Release WebGL: 124293927 bytes, 183.7 s, 0 errors, 0 warnings.
+Fresh browser reached the menu; preview closed.
+Human device traversal, visual timing and WebGL assembly remain unverified.

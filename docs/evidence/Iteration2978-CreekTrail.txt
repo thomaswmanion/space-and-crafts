@@ -1,0 +1,9 @@
+Iteration 2978 — Creekside trail
+Project-local date 2026-12-29
+
+Unity compile: 0 errors, 4 existing deprecation warnings.
+Isolated play: 41 ground samples passed. Live motor followed atlas steering for 132.4 m to the crossing from a staged trail start.
+WebGL build build_14c1d7cec40f: succeeded, 0 errors or warnings, 124640472 bytes, 178718 ms.
+Chrome reached Arrival. Screenshot: Iteration2978-Arrival-WebGL.png.
+Limits: natural navigation, creek visuals in WebGL, human playtime and full-scene Continue remain unreviewed.
+Preview closed after smoke.

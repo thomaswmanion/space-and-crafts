@@ -27,6 +27,7 @@ namespace SpaceAndCrafts.AI
         private const float WindupDuration = WindupRiseDuration + MinimumFullPoseHoldDuration;
         private const float AttackThreatCueDurationSeconds = WindupDuration + 0.18f;
         private const float InterruptedWindupRetryDelay = 0.25f;
+        private const float WaterInterruptedRecoverySeconds = 0.75f;
         private const float InterruptedWindupRecoveryDuration = 0.22f;
         private const float VisibilityCheckInterval = 0.1f;
         private const float MinTelegraphViewportX = 0.06f;
@@ -34,10 +35,14 @@ namespace SpaceAndCrafts.AI
         private const float MinTelegraphViewportY = 0.14f;
         private const float MaxTelegraphViewportY = 0.92f;
         private readonly RaycastHit[] _visibilityHitBuffer = new RaycastHit[24];
+        private readonly RaycastHit[] _trajectoryHits = new RaycastHit[24];
 
         private Transform _splat;
         private float _nextFire;
         private float _windupStartedAt = -1f;
+        private Vector3 _lockedAimPosition;
+        private bool _aimLocked;
+        private PencilAimCue _aimCue;
         private bool _aggroReported;
         private bool _defeated;
         private Vector3 _origin;
@@ -55,6 +60,7 @@ namespace SpaceAndCrafts.AI
         private float _interruptedWindupStartedAt = -1f;
         private float _interruptedWindupWeight;
         private float _nextVisibilityCheckTime;
+        private float _nextCoverCheckTime;
         private float _idlePhaseOffset;
         private float _waterStaggerUntil = -1f;
         private float _waterStaggerStartedAt = -1f;
@@ -85,6 +91,8 @@ namespace SpaceAndCrafts.AI
         public int WaterShotsReceivedForDiagnostics => _waterShotsReceived;
         public float LastFireTimeForDiagnostics => _lastFireTime;
         public float IdlePhaseOffsetForDiagnostics => _idlePhaseOffset;
+        public bool IsAimLockedForDiagnostics => _aimLocked && _windupStartedAt >= 0f;
+        public Vector3 LockedAimPositionForDiagnostics => _lockedAimPosition;
 
         public void Configure(Vector3 origin)
         {
@@ -96,18 +104,23 @@ namespace SpaceAndCrafts.AI
         {
             if (_defeated || staggerSeconds <= 0f || Time.time < _waterShotImmuneUntil) return false;
 
+            LandAttackSpacing.Release(this);
             var staggerDuration = Mathf.Clamp(staggerSeconds, 0.1f, 1.1f);
             _waterStaggerStartedAt = Time.time;
             _waterStaggerDuration = staggerDuration;
             _waterStaggerUntil = Time.time + staggerDuration;
             _waterShotImmuneUntil = Time.time + Mathf.Clamp(Mathf.Max(1f, staggerDuration + 0.1f), 1f, 1.2f);
+            var interruptedCharge = _windupStartedAt >= 0f && _aimLocked;
             if (_windupStartedAt >= 0f)
             {
                 _interruptedWindupWeight = WindupWeight;
                 _interruptedWindupStartedAt = Time.time;
                 _windupStartedAt = -1f;
             }
-            _nextFire = Mathf.Max(_nextFire, _waterStaggerUntil + InterruptedWindupRetryDelay);
+            // Water on a committed pencil charge earns a longer opening to
+            // approach and stomp. Ordinary hits retain the shorter recovery.
+            _nextFire = Mathf.Max(_nextFire, _waterStaggerUntil +
+                (interruptedCharge ? WaterInterruptedRecoverySeconds : InterruptedWindupRetryDelay));
             var animator = GetComponentInChildren<CraftEnemyAnimator>(true);
             if (animator != null)
                 animator.TriggerHitFlash(new Color(0.48f, 0.88f, 1f), 0.24f);
@@ -160,6 +173,21 @@ namespace SpaceAndCrafts.AI
             var bob = Mathf.Sin(Time.time * 1.8f + _idlePhaseOffset) * hoverAmp;
             transform.position = _origin + Vector3.up * bob;
 
+            // Commit the final portion of the charge so a sidestep can evade
+            // the shot during the readable hold.
+            if (_windupStartedAt >= 0f && _splat != null)
+            {
+                if (!_aimLocked && Time.time - _windupStartedAt >= WindupRiseDuration)
+                {
+                    var controller = _splat.GetComponent<CharacterController>();
+                    _lockedAimPosition = controller != null
+                        ? controller.transform.TransformPoint(controller.center)
+                        : _splat.position + Vector3.up;
+                    _aimLocked = true;
+                }
+            }
+            else _aimLocked = false;
+
             var playerInvisible = _splat != null && SplatAbilityController.IsPlayerInvisible(_splat);
             var waterStaggered = IsWaterStaggeredForDiagnostics;
             var inNotice = !playerInvisible && _splat != null
@@ -181,14 +209,15 @@ namespace SpaceAndCrafts.AI
                 && Time.time >= _nextVisibilityCheckTime)
             {
                 _nextVisibilityCheckTime = Time.time + VisibilityCheckInterval;
-                if (IsSpitterVisibleToGameplayCamera())
+                if (IsSpitterVisibleToGameplayCamera() && HasClearShotTo(PlayerAimPoint())
+                    && LandAttackSpacing.TryCommit(this, WindupDuration))
                 {
                     _windupStartedAt = Time.time;
                     _interruptedWindupStartedAt = -1f;
                     _interruptedWindupWeight = 0f;
                     GameEvents.RaiseCombatThreatCue(new CombatThreatCue(
                         CombatThreatSource.ScrapSpitter,
-                        "PENCIL POPPER  ·  SHOT CHARGING",
+                        "SCRAP SPITTER  \u00B7  SHOT CHARGING",
                         AttackThreatCueDurationSeconds,
                         85));
                     TempSfxPlayer.PlayWarn("Scrap Spitter winds up!", 1.1f, CraftEnemyAudioFamily.Spitter);
@@ -229,7 +258,9 @@ namespace SpaceAndCrafts.AI
 
             // Let the whole form anticipate and recoil with the shot; keep its
             // silhouette and scale stable instead of stretching the blob.
-            var facing = inNotice ? _splat.position - transform.position : _restRotation * Vector3.forward;
+            var facing = inNotice
+                ? (_aimLocked ? _lockedAimPosition : _splat.position) - transform.position
+                : _restRotation * Vector3.forward;
             facing.y = 0f;
             if (facing.sqrMagnitude > 0.001f)
             {
@@ -290,9 +321,90 @@ namespace SpaceAndCrafts.AI
                 }
             }
 
+            // Moving behind cover cancels the charge early, so the visible
+            // recovery confirms that the player's positioning worked.
+            if (_windupStartedAt >= 0f && _aimLocked && inNotice && !waterStaggered
+                && Time.time >= _nextCoverCheckTime)
+            {
+                _nextCoverCheckTime = Time.time + VisibilityCheckInterval;
+                if (!HasClearShotTo(_lockedAimPosition))
+                    CancelBlockedWindup();
+            }
+
+            if (_aimLocked && inNotice && !waterStaggered)
+            {
+                if (_aimCue == null) _aimCue = PencilAimCue.Create(transform);
+                var muzzle = _mouthGlow != null ? _mouthGlow.position : transform.TransformPoint(Vector3.forward * 0.4f);
+                if (_aimCue != null)
+                    _aimCue.Show(muzzle, _lockedAimPosition,
+                        CalculateLaunchVelocity(muzzle, _lockedAimPosition, projectileSpeed));
+            }
+            else if (_aimCue != null) _aimCue.Hide();
+
             if (!waterStaggered && inNotice && _splat != null && _windupStartedAt >= 0f
                 && Time.time - _windupStartedAt >= WindupDuration)
-                Fire();
+            {
+                // The player or a moving obstacle may have crossed the arc after
+                // the tell began. Recover visibly instead of firing into cover.
+                if (HasClearShotTo(_lockedAimPosition)) Fire();
+                else CancelBlockedWindup();
+            }
+        }
+
+        private void CancelBlockedWindup()
+        {
+            _interruptedWindupWeight = WindupWeight;
+            _interruptedWindupStartedAt = Time.time;
+            _windupStartedAt = -1f;
+            _aimLocked = false;
+            _nextFire = Time.time + InterruptedWindupRetryDelay;
+            LandAttackSpacing.Release(this);
+            if (_aimCue != null) _aimCue.Hide();
+        }
+
+        private Vector3 PlayerAimPoint()
+        {
+            if (_splat == null) return transform.position;
+            var controller = _splat.GetComponent<CharacterController>();
+            return controller != null ? controller.transform.TransformPoint(controller.center)
+                : _splat.position + Vector3.up;
+        }
+
+        // Sweep the same ballistic arc used by the projectile. Reject saturated
+        // buffers conservatively so crowded scenery cannot hide a blocking wall.
+        private bool HasClearShotTo(Vector3 target)
+        {
+            var start = _mouthGlow != null ? _mouthGlow.position
+                : transform.TransformPoint(Vector3.forward * 0.4f);
+            var velocity = CalculateLaunchVelocity(start, target, projectileSpeed);
+            float horizontalSpeed = Vector3.ProjectOnPlane(velocity, Vector3.up).magnitude;
+            float range = Vector3.ProjectOnPlane(target - start, Vector3.up).magnitude;
+            if (horizontalSpeed < .01f || range < .05f) return true;
+            float duration = range / horizontalSpeed;
+            if (duration > 3.5f) return false;
+            var previous = start;
+            for (int segment = 1; segment <= 8; segment++)
+            {
+                float t = duration * segment / 8f;
+                var next = start + velocity * t + Vector3.down * (.5f * ScrapSpitProjectile.Gravity * t * t);
+                var delta = next - previous;
+                float length = delta.magnitude;
+                if (length > .001f)
+                {
+                    int count = Physics.SphereCastNonAlloc(previous, .09f, delta / length,
+                        _trajectoryHits, length, ~0, QueryTriggerInteraction.Ignore);
+                    if (count == _trajectoryHits.Length) return false;
+                    for (int i = 0; i < count; i++)
+                    {
+                        var hit = _trajectoryHits[i].collider;
+                        if (hit == null || hit.transform == transform || hit.transform.IsChildOf(transform)
+                            || hit.GetComponentInParent<SplatMotor>() != null) continue;
+                        return false;
+                    }
+                }
+                previous = next;
+            }
+            return true;
         }
 
         /// <summary>
@@ -412,6 +524,14 @@ namespace SpaceAndCrafts.AI
             var targetPosition = targetController != null
                 ? targetController.transform.TransformPoint(targetController.center)
                 : _splat.position + Vector3.up;
+            if (_aimLocked) targetPosition = _lockedAimPosition;
+            var launchVelocity = CalculateLaunchVelocity(spawnPosition, targetPosition, projectileSpeed);
+            spit.LaunchVelocity(launchVelocity, _splat.GetComponent<SplatMotor>(), transform);
+            Object.Destroy(blob, 3.5f);
+        }
+
+        private static Vector3 CalculateLaunchVelocity(Vector3 spawnPosition, Vector3 targetPosition, float projectileSpeed)
+        {
             var targetOffset = targetPosition - spawnPosition;
             var horizontalOffset = Vector3.ProjectOnPlane(targetOffset, Vector3.up);
             var horizontalRange = horizontalOffset.magnitude;
@@ -437,8 +557,7 @@ namespace SpaceAndCrafts.AI
                         + Vector3.up * (projectileSpeed * sine);
                 }
             }
-            spit.LaunchVelocity(launchVelocity, _splat.GetComponent<SplatMotor>());
-            Object.Destroy(blob, 3.5f);
+            return launchVelocity;
         }
 
         private static Material GetSpitTrailMaterial()
@@ -675,11 +794,14 @@ namespace SpaceAndCrafts.AI
         private float _contactRadius;
         private bool _impactHandled;
         private bool _armed;
+        private Transform _owner;
+        private readonly RaycastHit[] _sweepHits = new RaycastHit[16];
 
-        public void LaunchVelocity(Vector3 velocity, SplatMotor targetMotor)
+        public void LaunchVelocity(Vector3 velocity, SplatMotor targetMotor, Transform owner = null)
         {
             if (_body == null) _body = GetComponent<Rigidbody>();
             _targetMotor = targetMotor;
+            _owner = owner;
             _targetController = _targetMotor != null
                 ? _targetMotor.GetComponent<CharacterController>() : null;
             var sphere = GetComponent<SphereCollider>();
@@ -705,8 +827,50 @@ namespace SpaceAndCrafts.AI
             }
 
             var step = Time.fixedDeltaTime;
-            var nextPosition = (_body != null ? _body.position : transform.position)
-                + _velocity * step;
+            var position = _body != null ? _body.position : transform.position;
+            var nextPosition = position + _velocity * step;
+            // Sweep the flight segment before testing the target capsule. A shot
+            // must stop at cover even when the target is immediately behind it.
+            var travel = nextPosition - position;
+            var distance = travel.magnitude;
+            if (distance > 0.0001f)
+            {
+                var count = Physics.SphereCastNonAlloc(position, Mathf.Max(0.02f, _contactRadius),
+                    travel / distance, _sweepHits, distance, ~0, QueryTriggerInteraction.Ignore);
+                var nearest = float.PositiveInfinity;
+                Collider blocker = null;
+                Vector3 impact = position;
+                for (var i = 0; i < count; i++)
+                {
+                    var hit = _sweepHits[i];
+                    var col = hit.collider;
+                    if (col == null || col.transform == transform || col.transform.IsChildOf(transform)
+                        || (_owner != null && (col.transform == _owner || col.transform.IsChildOf(_owner)))
+                        || hit.distance >= nearest) continue;
+                    nearest = hit.distance;
+                    blocker = col;
+                    impact = hit.point;
+                }
+                if (blocker != null)
+                {
+                    var motor = blocker.GetComponentInParent<SplatMotor>();
+                    if (motor != null) HandlePlayerImpact(motor);
+                    else
+                    {
+                        _impactHandled = true;
+                        TempCraftSparkBurst.Spawn(impact, 4, 0.2f);
+                        Destroy(gameObject);
+                    }
+                    return;
+                }
+                // A saturated buffer cannot establish a clear line of flight.
+                if (count == _sweepHits.Length)
+                {
+                    _impactHandled = true;
+                    Destroy(gameObject);
+                    return;
+                }
+            }
             // CharacterController contacts can be missed by a small, fast trigger
             // projectile. Its capsule is the authoritative player hit shape, so
             // explicitly check the projectile's next physics position against it
