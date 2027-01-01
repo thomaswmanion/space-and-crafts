@@ -21,6 +21,16 @@ namespace SpaceAndCrafts.Audio
         private static float _sfx = 0.9f;
         private static float _voice = 0.9f;
         private static bool _pausedDuck;
+#if UNITY_EDITOR
+        private static float? _testMaster, _testMusic;
+        // Isolated probes can exercise gain routing without writing PlayerPrefs.
+        public static void SetTestVolumes(float? master, float? music)
+        {
+            _testMaster = master;
+            _testMusic = music;
+            Changed?.Invoke();
+        }
+#endif
 
         public static event Action Changed;
 
@@ -29,6 +39,9 @@ namespace SpaceAndCrafts.Audio
             get
             {
                 EnsureLoaded();
+#if UNITY_EDITOR
+                if (_testMaster.HasValue) return _testMaster.Value;
+#endif
                 return _master;
             }
             set
@@ -52,6 +65,9 @@ namespace SpaceAndCrafts.Audio
             get
             {
                 EnsureLoaded();
+#if UNITY_EDITOR
+                if (_testMusic.HasValue) return _testMusic.Value;
+#endif
                 return _music;
             }
             set

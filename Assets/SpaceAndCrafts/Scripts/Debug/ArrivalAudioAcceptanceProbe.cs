@@ -41,9 +41,41 @@ namespace SpaceAndCrafts.DebugTools
             bool rattle = sfx.HasRattleCuesForDiagnostics && sfx.RelayHitCuePlayCountForDiagnostics > hits;
             bool stereo = ambientSource != null && ambientSource.loop && ambientSource.clip != null
                 && ambientSource.clip.channels == 2 && ambientSource.clip.samples > 0;
-            done(routed && rattle && stereo && validLoops >= 2,
+            var motor = UnityEngine.Object.FindAnyObjectByType<SpaceAndCrafts.Player.SplatMotor>();
+            bool crossfade = false, muted = false;
+            if (motor != null && ambience != null)
+            {
+                var originalPosition = motor.transform.position;
+                var motorEnabled = motor.enabled;
+                try
+                {
+                    motor.enabled = false;
+                    AudioPreferences.SetTestVolumes(1f, 1f);
+                    motor.transform.position = new Vector3(0f, originalPosition.y, -60f);
+                    yield return new WaitForSecondsRealtime(2f);
+                    float meadowWind = ambience.WindGainForDiagnostics;
+                    float meadowCreek = ambience.CreekGainForDiagnostics;
+                    motor.transform.position = new Vector3(0f, originalPosition.y, 33f);
+                    yield return new WaitForSecondsRealtime(2f);
+                    crossfade = meadowWind > .01f && meadowCreek < .001f
+                        && ambience.CreekGainForDiagnostics > .01f
+                        && ambience.WindGainForDiagnostics < meadowWind
+                        && ambience.CreekBlendForDiagnostics > .95f;
+                    AudioPreferences.SetTestVolumes(0f, 1f);
+                    yield return null;
+                    muted = ambience.WindGainForDiagnostics < .001f
+                        && ambience.CreekGainForDiagnostics < .001f;
+                }
+                finally
+                {
+                    motor.transform.position = originalPosition;
+                    motor.enabled = motorEnabled;
+                    AudioPreferences.SetTestVolumes(null, null);
+                }
+            }
+            done(routed && rattle && stereo && validLoops >= 2 && crossfade && muted,
                 $"Movement cue routed={routed}, Rattle cues={rattle}, stereo ambient loop={stereo}, craft loops={validLoops}. "
-                + "Checks generated clips and routing; audible mix and location transitions require listening.");
+                + $"Creek crossfade={crossfade}, mute={muted}. Checks gain routing; audible mix requires listening.");
         }
     }
 }

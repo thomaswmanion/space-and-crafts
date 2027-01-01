@@ -68,6 +68,8 @@ namespace SpaceAndCrafts.Debugging
             public int hubBoardSelectedWorldIndex;
             public bool hubBoardCanTravel, hubBoardPreviewOpen;
             public string hubBoardTravelReason;
+            public bool hasArrivalAmbience;
+            public float arrivalWindGain, arrivalCreekGain, arrivalCreekBlend;
             public bool grounded;
             public float verticalVelocity;
             public Vector3 requestedMove;
@@ -282,6 +284,14 @@ namespace SpaceAndCrafts.Debugging
                 crafted = session != null ? Copy(session.CompletedInventionIds) : Array.Empty<string>()
             };
             ReadSplatSurfaces(motor, data);
+            var ambience = FindAnyObjectByType<SpaceAndCrafts.Audio.ArrivalFjordAmbience>();
+            if (ambience != null)
+            {
+                data.hasArrivalAmbience = true;
+                data.arrivalWindGain = ambience.WindGainForDiagnostics;
+                data.arrivalCreekGain = ambience.CreekGainForDiagnostics;
+                data.arrivalCreekBlend = ambience.CreekBlendForDiagnostics;
+            }
             data.cameraView = ReadCameraView(camera, motor);
             var tracker = FindAnyObjectByType<SpaceAndCrafts.UI.ArrivalJournalTracker>();
             data.journalTrackedId = tracker != null ? tracker.TrackedIdForDiagnostics : "";

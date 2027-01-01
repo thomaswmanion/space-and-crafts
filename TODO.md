@@ -1,3 +1,7 @@
+**Iteration 3202:** Arrival now blends a separate running-water loop into the meadow wind near the Castle creek and Creekside lookout. Unity gain/mute checks and the continuous browser route passed. Audio **32/100**. Overall **576/12 = 48.00**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3202-CreekAudio.md).
+
+- [ ] Listen to the creek transition on headphones and speakers, including pause ducking and WebGL audio startup. Gain measurements do not establish perceived mix quality.
+
 **Iteration 3200:** Splat’s authored body no longer samples directional shadows, reducing faceted self-shadowing in close-up. The shell still casts shadows. Front and angled Unity comparisons and WebGL motion/orbit checks passed. Splat **44/100**. Overall **575/12 = 47.92 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3200-SplatShell.md).
 
 - [ ] Recheck Splat in the rescue close-up and varied lighting. Disabling shell shadow reception removes cap-to-face shadows as well as self-shadow artifacts.

@@ -19,6 +19,13 @@ namespace SpaceAndCrafts.Audio
 
         private AudioSource _source;
         private AudioClip _clip;
+        private AudioSource _creekSource;
+        private AudioClip _creekClip;
+        private SpaceAndCrafts.Player.SplatMotor _player;
+        private float _creekBlend;
+        public float WindGainForDiagnostics => _source != null ? _source.volume : 0f;
+        public float CreekGainForDiagnostics => _creekSource != null ? _creekSource.volume : 0f;
+        public float CreekBlendForDiagnostics => _creekBlend;
         private readonly ChannelState[] _channels =
         {
             new ChannelState(0x91e10da5u),
@@ -93,7 +100,66 @@ namespace SpaceAndCrafts.Audio
             _clip.SetData(samples, 0);
             _source.clip = _clip;
             _source.Play();
+            _creekSource = gameObject.AddComponent<AudioSource>();
+            _creekSource.playOnAwake = false;
+            _creekSource.loop = true;
+            _creekSource.spatialBlend = 0f;
+            _creekSource.priority = 180;
+            _creekSource.volume = 0f;
+            _creekClip = BakeCreek();
+            _creekSource.clip = _creekClip;
+            _creekSource.Play();
             StartCoroutine(FadeIn());
+        }
+
+        // A separate filtered, pulsing wash gives the bridge and creek lookout
+        // a brighter running-water texture while the broad wind remains audible.
+        private static AudioClip BakeCreek()
+        {
+            int count = SampleRate * ClipLengthSeconds;
+            var data = new float[count * 2];
+            uint seed = 47231;
+            float low = 0f, mid = 0f;
+            for (int i = 0; i < count; i++)
+            {
+                seed = unchecked(seed * 1664525u + 1013904223u);
+                float noise = ((seed >> 8) / 8388607.5f) - 1f;
+                low += .045f * (noise - low);
+                mid += .24f * (noise - mid);
+                float t = i / (float)SampleRate;
+                float edge = Mathf.Clamp01(Mathf.Min(t, ClipLengthSeconds - t) * 12f);
+                float swell = .70f + .18f * Mathf.Sin(t * 3.1f) + .10f * Mathf.Sin(t * 7.3f);
+                float wash = ((mid - low) * .32f + low * .23f) * swell * edge;
+                data[i * 2] = wash;
+                data[i * 2 + 1] = wash * .86f + (noise - mid) * .025f * edge;
+            }
+            var clip = AudioClip.Create("Arrival_Running_Creek", count, 2, SampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private static float SegmentDistance(Vector2 p, Vector2 a, Vector2 b)
+        {
+            var v = b - a;
+            float t = Mathf.Clamp01(Vector2.Dot(p - a, v) / v.sqrMagnitude);
+            return Vector2.Distance(p, a + t * v);
+        }
+
+        private void Update()
+        {
+            if (_player == null) _player = FindAnyObjectByType<SpaceAndCrafts.Player.SplatMotor>();
+            float target = 0f;
+            if (_player != null)
+            {
+                var pos = _player.transform.position;
+                var p = new Vector2(pos.x, pos.z);
+                // Castle bridge and the optional Creekside lookout.
+                float distance = Mathf.Min(SegmentDistance(p, new Vector2(-12, 33), new Vector2(12, 33)),
+                    Vector2.Distance(p, new Vector2(-484.3f, 81.3f)));
+                target = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(3f, 22f, distance));
+            }
+            _creekBlend = Mathf.MoveTowards(_creekBlend, target, Time.unscaledDeltaTime * .65f);
+            ApplyVolume();
         }
 
         private void FillSamples(float[] data)
@@ -146,7 +212,9 @@ namespace SpaceAndCrafts.Audio
         {
             if (_source != null)
             {
-                _source.volume = targetVolume * _fade01 * AudioPreferences.EffectiveAmbientGain;
+                float gain = targetVolume * _fade01 * AudioPreferences.EffectiveAmbientGain;
+                _source.volume = gain * (1f - .35f * _creekBlend);
+                if (_creekSource != null) _creekSource.volume = gain * _creekBlend * 1.6f;
             }
         }
 
@@ -168,6 +236,11 @@ namespace SpaceAndCrafts.Audio
 
         private void OnDestroy()
         {
+            if (_creekClip != null)
+            {
+                if (Application.isPlaying) Destroy(_creekClip);
+                else DestroyImmediate(_creekClip);
+            }
             if (_clip != null)
             {
                 if (Application.isPlaying)

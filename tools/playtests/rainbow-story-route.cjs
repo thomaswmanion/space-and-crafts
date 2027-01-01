@@ -135,6 +135,7 @@ async function main() {
   let workshopReached = false, interacted = false, lastAction = 0, lastJump = 0;
   let lastProgress = Date.now(), progressKey = '', rescue = false, stopReason = 'timeout', poundUntil = 0;
   let relayCapture = false, relayPosition = null, rescueSequenceCaptured = false;
+  let meadowAudio = null, creekAudio = null;
   const bossMovement = [];
   let lastMovementSample = -1;
   const creekWaypoints = [{x: 10, z: 25.5}, {x: 5, z: 27}, {x: 0, z: 27.5}, {x: 0, z: 30.5}, {x: 0, z: 34}, {x: 0, z: 37.8}];
@@ -151,6 +152,12 @@ async function main() {
       state = await evaljs('window.spaceAndCraftsPlaytest');
       if (!state?.hasPlayer || state.scene !== 'RainbowWorld_Arrival') {
         stopReason = 'scene or player unavailable'; await sleep(700); continue;
+      }
+      if (process.env.CREEK_AUDIO === '1' && state.hasArrivalAmbience) {
+        const sample = { position: state.position, wind: state.arrivalWindGain,
+          creek: state.arrivalCreekGain, blend: state.arrivalCreekBlend };
+        if (!meadowAudio && state.position.z < 8 && sample.wind > .001) meadowAudio = sample;
+        if (!creekAudio || sample.blend > creekAudio.blend) creekAudio = sample;
       }
       if ((state.crafted || []).includes('boing_o_matic')) milestone('boing-crafted');
       if ((state.crafted || []).includes('craft_pinwheel_boost')) milestone('pinwheel-crafted');
@@ -409,7 +416,12 @@ async function main() {
     finally { await steer([]); }
   }
   state = rescueState;
-  const result = { hubTravel, fieldTableOpened, fieldTableClosed, collected: state.collected, crafted: state.crafted, workshopReached, interacted,
+  const creekAudioCheck = process.env.CREEK_AUDIO === '1' ? {
+    meadow: meadowAudio, creek: creekAudio,
+    passed: !!meadowAudio && !!creekAudio && meadowAudio.blend < .2
+      && creekAudio.blend > .65 && creekAudio.creek > meadowAudio.creek + .005
+  } : null;
+  const result = { creekAudioCheck, hubTravel, fieldTableOpened, fieldTableClosed, collected: state.collected, crafted: state.crafted, workshopReached, interacted,
     castlePowered: state.castlePowered, gatePassed: state.gatePassed, bossHits: state.bossHits,
     bossDefeated: state.bossDefeated, rescueCompleted: state.rescueCompleted, hubUnlocked: state.hubUnlocked,
     rescue, stopReason: rescue ? 'rescue complete' : stopReason,
@@ -419,6 +431,7 @@ async function main() {
   result.milestones = [...milestoneNames];
   result.missingMilestones = required.filter(name => !milestoneNames.has(name));
   result.passed = rescue && result.missingMilestones.length === 0
+    && (process.env.CREEK_AUDIO !== '1' || creekAudioCheck?.passed === true)
     && (process.env.HUB_TRAVEL !== '1' || hubTravel?.passed === true);
   if (!result.passed) process.exitCode = 2;
   fs.writeFileSync(path.join(output, 'rainbow-route-result.json'), JSON.stringify(result, null, 2));
