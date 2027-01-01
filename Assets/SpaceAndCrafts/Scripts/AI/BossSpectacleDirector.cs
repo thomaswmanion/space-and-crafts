@@ -67,7 +67,8 @@ namespace SpaceAndCrafts.AI
         {
             var go = new GameObject("FX_BossArenaPulse");
             go.transform.position = center + Vector3.up * 0.08f;
-            var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            // The warning ink is alpha blended and retained in WebGL through Resources.
+            var shader = Resources.Load<Shader>("Rendering/CraftWarningInk");
             var pulseColor = phase <= 0
                 ? new Color(0.28f, 0.96f, 1f, 1f)
                 : phase == 1
@@ -80,12 +81,6 @@ namespace SpaceAndCrafts.AI
             {
                 mat = new Material(shader);
                 if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", pulseColor);
-                if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.5f);
-                if (mat.HasProperty("_EmissionColor"))
-                {
-                    mat.EnableKeyword("_EMISSION");
-                    mat.SetColor("_EmissionColor", pulseColor * 1.85f);
-                }
             }
             var mesh = OrganicMeshFactory.CreateMeshObject(
                 "pulse",
@@ -95,7 +90,7 @@ namespace SpaceAndCrafts.AI
                 new Vector3(1f, 0.24f, 1f),
                 mat);
             var runner = go.AddComponent<ArenaPulseRunner>();
-            runner.Configure(mesh.transform, radius, 0.72f, mat);
+            runner.Configure(mesh.transform, 0.72f, mat, pulseColor);
         }
 
         private sealed class ArenaPulseRunner : MonoBehaviour
@@ -105,11 +100,13 @@ namespace SpaceAndCrafts.AI
             private float _life;
             private float _duration;
             private Vector3 _startScale;
+            private Color _color;
 
-            public void Configure(Transform ring, float targetRadius, float duration, Material ownedMaterial)
+            public void Configure(Transform ring, float duration, Material ownedMaterial, Color color)
             {
                 _ring = ring;
                 _ownedMaterial = ownedMaterial;
+                _color = color;
                 _duration = Mathf.Max(0.2f, duration);
                 _life = _duration;
                 _startScale = ring.localScale;
@@ -126,13 +123,23 @@ namespace SpaceAndCrafts.AI
                     var scale = Mathf.Lerp(0.35f, 1.95f, ease);
                     var thickness = Mathf.Lerp(1.1f, 0.12f, t);
                     _ring.localScale = new Vector3(_startScale.x * scale, _startScale.y * thickness, _startScale.z * scale);
+                    if (_ownedMaterial != null)
+                    {
+                        var ink = _color;
+                        ink.a = 0.8f * (1f - Mathf.SmoothStep(0.15f, 1f, t));
+                        _ownedMaterial.SetColor("_BaseColor", ink);
+                    }
                 }
 
                 if (_life <= 0f)
                 {
-                    if (_ownedMaterial != null) Destroy(_ownedMaterial);
                     Destroy(gameObject);
                 }
+            }
+
+            private void OnDestroy()
+            {
+                if (_ownedMaterial != null) Destroy(_ownedMaterial);
             }
         }
     }

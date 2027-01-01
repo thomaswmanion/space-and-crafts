@@ -1,3 +1,7 @@
+**Iteration 3150:** Rattle’s relay signals closure and rejects duplicate contacts. Phase pulses fade. Staged three-hit rescue, unlock, save and reload passed. Boss **35/100**. Overall **565/12 = 47.08 (47 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3150-RattleFinale.md).
+
+- [ ] Review natural Rattle approach, combat feel and relay colors in WebGL.
+
 **Iteration 3148:** Craft enemies have animated brass fittings, transparent Mite warnings and a longer recovery. Staged timing and clean WebGL motion checks passed. Enemies **47/100**. Overall **564/12 = 47.00 (47 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3148-CraftEnemy.md).
 
 - [ ] Review craft enemy warnings and contact fairness during natural combat.

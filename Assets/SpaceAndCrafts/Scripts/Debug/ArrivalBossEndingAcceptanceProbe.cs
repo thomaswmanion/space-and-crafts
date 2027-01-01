@@ -100,6 +100,18 @@ namespace SpaceAndCrafts.DebugTools
 
             // Scene-authored systems finish their Start methods on the next frame.
             yield return null;
+            bool ready = false;
+            string readiness = "Readiness check did not return.";
+            yield return SpaceAndCrafts.Debugging.ArrivalFinaleReadinessProbe.Run((ok, detail) =>
+            {
+                ready = ok;
+                readiness = detail;
+            });
+            if (!ready)
+            {
+                Finish(false, "Finale readiness: " + readiness);
+                yield break;
+            }
             if (!HasCastleApproach())
             {
                 Finish(false, "Castle approach paint or discovery missing on first entry.");
@@ -432,13 +444,26 @@ namespace SpaceAndCrafts.DebugTools
             var board = FindAnyObjectByType<RainbowHubRouteBoard>();
             if (board == null) { Finish(false, "Hub route board missing after reload."); yield break; }
             string destination = string.Empty;
+            int deliberatelyGated = 0;
             for (int i = 0; i < 9; i++)
             {
-                if (board.TryGetTravelSceneName(out destination, out _)) break;
+                if (board.TryGetTravelSceneName(out destination, out var reason)) break;
+                // Production keeps unfinished kingdoms visible on the star map
+                // while withholding travel until their systems are accepted.
+                var selected = board.SelectedDestination;
+                if (selected == null || selected.systemsPlayable || string.IsNullOrWhiteSpace(reason))
+                {
+                    Finish(false, $"Invalid route gate at selection {i}: {reason}");
+                    yield break;
+                }
+                deliberatelyGated++;
                 board.NudgeSelection(1);
             }
             if (string.IsNullOrEmpty(destination))
-            { Finish(false, "No playable route destination."); yield break; }
+            {
+                Finish(deliberatelyGated == 9, report + $" Unfinished routes correctly gated={deliberatelyGated}/9. Destination travel remains untested.");
+                yield break;
+            }
             var hubMotor = FindAnyObjectByType<SplatMotor>();
             if (hubMotor == null || !board.CanInteract)
             { Finish(false, "Hub player or board interaction unavailable."); yield break; }

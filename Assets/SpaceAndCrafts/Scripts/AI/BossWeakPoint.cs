@@ -24,6 +24,9 @@ namespace SpaceAndCrafts.AI
 
         public bool IsExposed { get; private set; }
 
+        private float _exposureStarted = -1f;
+        private float _exposureDuration;
+
         private Vector3 _restScale = Vector3.one;
         private SphereCollider _sphereCollider;
         private float _restColliderRadius;
@@ -87,7 +90,18 @@ namespace SpaceAndCrafts.AI
             UpdateExposedPosition();
             if (visualRoot == null) return;
 
-            var pulse = 1f + Mathf.Sin(Time.time * pulseSpeed) * pulseScale;
+            // A steady opening pulse accelerates near closure. The link also
+            // shifts toward amber, giving the player a second timing cue.
+            var elapsed = _exposureStarted >= 0f ? Time.time - _exposureStarted : Time.time;
+            var remaining = _exposureDuration > 0f ? Mathf.Clamp01(1f - elapsed / _exposureDuration) : 1f;
+            var urgency = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(remaining / .3f));
+            var pulse = 1f + Mathf.Sin(elapsed * pulseSpeed * (1f + 1.4f * urgency))
+                * pulseScale * (1f + .35f * urgency);
+            if (_relayLink != null)
+            {
+                _relayLink.startColor = Color.Lerp(new Color(.12f, .65f, .85f, 1f), new Color(1f, .48f, .12f, 1f), urgency);
+                _relayLink.endColor = Color.Lerp(new Color(.55f, 1f, 1f, 1f), new Color(1f, .85f, .35f, 1f), urgency);
+            }
             visualRoot.transform.localScale = _restScale * EffectiveVisualScale * pulse;
             if (_visualScaleAffectsCollider)
             {
@@ -98,10 +112,19 @@ namespace SpaceAndCrafts.AI
             }
         }
 
+        /// <summary>Open the relay for a known window so its pulse can signal closure.</summary>
+        public void OpenTimedExposure(float duration)
+        {
+            _exposureStarted = Time.time;
+            _exposureDuration = Mathf.Max(.01f, duration);
+            SetExposed(true);
+        }
+
         public void SetExposed(bool exposed)
         {
             EnsureRestPosition();
             IsExposed = exposed;
+            if (!exposed) { _exposureStarted = -1f; _exposureDuration = 0f; }
             if (exposed) UpdateExposedPosition();
             else
             {
@@ -305,9 +328,11 @@ namespace SpaceAndCrafts.AI
                 return;
             }
 
+            // Close before invoking listeners so a reentrant contact cannot
+            // register the same opening twice.
+            SetExposed(false);
             motor.ApplyStompBounce(2.6f, false);
             hit?.Invoke();
-            SetExposed(false);
         }
     }
 }

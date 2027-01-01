@@ -614,7 +614,7 @@ namespace SpaceAndCrafts.AI
                     if (weakPoint != null)
                     {
                         _relayClosesAt = Time.time + weakWindow;
-                        weakPoint.SetExposed(true);
+                        weakPoint.OpenTimedExposure(weakWindow);
                         // Telegraph the punish window with the existing claw pivots
                         // so the player can read the opening before a projectile lands.
                         PoseClawsLoosening();
