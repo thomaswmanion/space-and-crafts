@@ -23,6 +23,13 @@ namespace SpaceAndCrafts.Debugging
             public Vector3 position;
             public Vector3 steeringPosition;
         }
+        [Serializable] private class WildlifeTarget
+        {
+            public int index;
+            public string name;
+            public Vector3 position, viewport;
+            public bool revealed, recorded;
+        }
         [Serializable] private class SplatSurface
         {
             public string renderer, material, shader, texture;
@@ -97,6 +104,8 @@ namespace SpaceAndCrafts.Debugging
             public Vector3 counterweightTarget, counterweightLeftControl, counterweightRightControl, counterweightFinish;
             public int counterweightLeft = -1;
             public bool counterweightRight, counterweightBalanced, counterweightComplete;
+            public List<WildlifeTarget> wildlife = new();
+            public int wildlifeProgress;
             public Vector3 materialLabTarget, materialLabViewport;
             public int materialLabSelected = -1, materialLabMeasured = -1;
             public bool materialLabRunning, materialLabComplete;
@@ -271,6 +280,21 @@ namespace SpaceAndCrafts.Debugging
                 var launchControl = sailLab.transform.Find("Launch cart");
                 if (angleControl != null) data.sailLabAngleControl = angleControl.position;
                 if (launchControl != null) data.sailLabLaunchControl = launchControl.position;
+            }
+            var wildlife = FindAnyObjectByType<RainbowCraftWildlife>();
+            if (wildlife != null)
+            {
+                data.wildlifeProgress = wildlife.Progress;
+                for (int i = 0; i < RainbowCraftWildlife.Count; i++)
+                {
+                    if (wildlife.Subject(i) == null) continue;
+                    var target = wildlife.Target(i);
+                    data.wildlife.Add(new WildlifeTarget {
+                        index = i, name = RainbowCraftWildlife.Name(i), position = target,
+                        viewport = camera != null ? camera.WorldToViewportPoint(target) : Vector3.zero,
+                        revealed = wildlife.IsRevealed(i), recorded = wildlife.IsRecorded(i)
+                    });
+                }
             }
             var materialLab = FindAnyObjectByType<RainbowMaterialBendLab>();
             if (materialLab != null)

@@ -1,3 +1,7 @@
+**Iteration 3170:** Six regional wildlife habitats add water-responsive discoveries and saved atlas records. Browser play recorded one Ribbon Glider and opened the atlas. Isolated checks passed all six habitats and disk claims. World design **87/100**. Overall **571/12 = 47.58 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3170-CraftWildlife.md).
+
+- [ ] Verify natural discovery in the other five habitats and review wildlife animation and readability with a human player. Measure activity density and first-playthrough duration.
+
 **Iteration 3168:** Regional atlas guidance now points to waystones and shows activation status. Travel resets the camera and reports blocked landings. Overall **570/12 = 47.50 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3168-WaystoneTravel.md).
 
 - [ ] Verify long-distance waystone travel in WebGL. Measure activity density across connected land.

@@ -10,8 +10,8 @@ namespace SpaceAndCrafts.Gameplay
     /// <summary>Map, activity index and live waypoints for the Rainbow outer lands.</summary>
     public sealed class RainbowExpanseAtlas : MonoBehaviour
     {
-        private enum Section { Regions, Quests, Materials, Benches }
-        private static readonly string[] Tabs = { "Regions", "Quests", "Materials", "Benches" };
+        private enum Section { Regions, Quests, Materials, Benches, Wildlife }
+        private static readonly string[] Tabs = { "Regions", "Quests", "Materials", "Benches", "Wildlife" };
         private static readonly string[] Compass = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
         private SplatMotor player;
         private Camera viewCamera;
@@ -44,6 +44,7 @@ namespace SpaceAndCrafts.Gameplay
         private RainbowCounterweightCrossing counterweight;
         private RainbowMaterialBendLab materialLab;
         private RainbowWaystones waystones;
+        private RainbowCraftWildlife wildlife;
         private RainbowFieldSupplyExpedition fieldSupply;
         private RainbowTurbineSurvey turbine;
         private RainbowMaterialWorkshop workshop;
@@ -195,6 +196,7 @@ namespace SpaceAndCrafts.Gameplay
                 case Section.Quests: return (quests != null ? quests.RouteCount : 0) + (discovery != null ? 1 : 0) + (trials != null ? 2 : 0) + (waterWheel != null ? 1 : 0) + (spanSites != null ? spanSites.SiteCount : 0) + (patrols != null ? patrols.PatrolCount : 0) + (breezewick != null ? 1 : 0) + (portableCrossing != null ? 1 : 0) + (creekSurvey != null ? 1 : 0) + (balanceGarden != null ? 1 : 0) + (signalRelay != null ? 1 : 0) + (prismDial != null ? 1 : 0) + (magnetGarden != null ? 1 : 0) + (pressureLab != null ? 1 : 0) + (fieldSupply != null ? 1 : 0) + (turbine != null ? 1 : 0) + (pulleyYard != null ? 1 : 0) + (hubJet != null ? 1 : 0) + (spectrumTerrace != null ? 1 : 0) + (lostCourier != null ? 1 : 0) + (summitSurvey != null ? 1 : 0) + (sailLab != null ? 1 : 0) + (counterweight != null ? 1 : 0) + (materialLab != null ? 1 : 0);
                 case Section.Materials: return workshop != null ? workshop.MaterialNodeCount : 0;
                 case Section.Benches: return workshop != null ? workshop.RecipeCount : 0;
+                case Section.Wildlife: return wildlife != null ? RainbowCraftWildlife.Count : 0;
                 default: return 0;
             }
         }
@@ -351,6 +353,7 @@ namespace SpaceAndCrafts.Gameplay
                     if (quests != null && i < quests.RouteCount) return quests.RouteName(i);
                     if (discovery != null && TrialIndex(i) < 0) return RainbowExpanseDiscoveryQuest.QuestName;
                     return RainbowFieldInventionTrials.Title(TrialIndex(i));
+                case Section.Wildlife: return RainbowCraftWildlife.Name(i);
                 case Section.Materials: return MaterialName(workshop.MaterialNode(i).MaterialId);
                 case Section.Benches: return workshop.Recipe(i).Title;
                 default: return "";
@@ -392,6 +395,7 @@ namespace SpaceAndCrafts.Gameplay
                     if (quests != null && i < quests.RouteCount) return quests.RouteTarget(i);
                     if (discovery != null && TrialIndex(i) < 0) return discovery.Target;
                     return trials.Target(TrialIndex(i));
+                case Section.Wildlife: return wildlife.Target(i);
                 case Section.Materials: return FindMaterialTarget(i, out var target) ? target : workshop.MaterialNode(i).transform.position;
                 case Section.Benches: return workshop.Recipe(i).transform.position;
                 default: return Vector3.zero;
@@ -450,6 +454,7 @@ namespace SpaceAndCrafts.Gameplay
                         return discovery.Progress >= 3 ? "Complete · 3/3" : "Water valves · " + discovery.Progress + "/3";
                     return trials.Completed(TrialIndex(i)) ? "Trial complete"
                         : TrialIndex(i) == 0 ? "Use Windcloth Lift to reach the landing" : "Walk across the Spring Span deck";
+                case Section.Wildlife: return wildlife.Status(i);
                 case Section.Materials: return workshop.MaterialNode(i).Collected ? "Gathered" : "Gather with interact";
                 case Section.Benches:
                     var pad = workshop.Recipe(i);
@@ -497,6 +502,7 @@ namespace SpaceAndCrafts.Gameplay
                 if (counterweight == null) counterweight = FindAnyObjectByType<RainbowCounterweightCrossing>();
                 if (materialLab == null) materialLab = FindAnyObjectByType<RainbowMaterialBendLab>();
                 if (waystones == null) waystones = FindAnyObjectByType<RainbowWaystones>();
+                if (wildlife == null) wildlife = FindAnyObjectByType<RainbowCraftWildlife>();
                 if (fieldSupply == null) fieldSupply = FindAnyObjectByType<RainbowFieldSupplyExpedition>();
                 if (turbine == null) turbine = FindAnyObjectByType<RainbowTurbineSurvey>();
                 if (workshop == null) workshop = FindAnyObjectByType<RainbowMaterialWorkshop>();
@@ -509,6 +515,9 @@ namespace SpaceAndCrafts.Gameplay
                             visited[i] = true;
             }
             if (player == null) return;
+            if (waypointSection == Section.Wildlife && wildlife != null && waypoint >= 0
+                && waypoint < RainbowCraftWildlife.Count && wildlife.IsRecorded(waypoint))
+            { waypoint = -1; followingTrail = false; }
             if (waypointSection == Section.Regions && waypoint >= 0
                 && waypoint < visited.Length && !regionArrivalAnnounced
                 && Vector3.ProjectOnPlane(RegionDestination(waypoint) - player.transform.position, Vector3.up).sqrMagnitude < 18f * 18f)
@@ -571,6 +580,7 @@ namespace SpaceAndCrafts.Gameplay
         {
             if (selected < 0 || selected >= Count(section)) return;
             regionArrivalAnnounced = false;
+            if (section == Section.Wildlife && wildlife.IsRecorded(selected)) return;
             if (section == Section.Quests && IsHubJet(selected) && hubJet.IsComplete) return;
             if (section == Section.Quests && IsSpectrumTerrace(selected) && spectrumTerrace.IsComplete) return;
             if (section == Section.Materials)
@@ -687,7 +697,7 @@ namespace SpaceAndCrafts.Gameplay
             for (int i = 0; i < Tabs.Length; i++)
             {
                 GUI.color = (int)section == i ? new Color(1f,.77f,.3f) : oldColor;
-                if (GUI.Button(new Rect(panel.x+18+i*207,panel.y+44,198,32), Tabs[i], button))
+                if (GUI.Button(new Rect(panel.x+18+i*(824f/Tabs.Length),panel.y+44,824f/Tabs.Length-8f,32), Tabs[i], button))
                 { section = (Section)i; selected = 0; }
             }
             GUI.color = oldColor;

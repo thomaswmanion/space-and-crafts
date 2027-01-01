@@ -544,6 +544,14 @@ namespace SpaceAndCrafts.Debugging
                 Finish(passed, report ?? "Atlas controller probe did not finish.");
                 yield break;
             }
+            if (UnityEditor.SessionState.GetBool("SpaceAndCrafts.RainbowWildlifeOnly", false))
+            {
+                UnityEditor.SessionState.EraseBool("SpaceAndCrafts.RainbowWildlifeOnly");
+                bool passed = false; string report = null;
+                yield return RainbowCraftWildlifeProbe.Run((ok, msg) => { passed = ok; report = msg; });
+                Finish(passed, report ?? "Wildlife probe did not finish.");
+                yield break;
+            }
             if (UnityEditor.SessionState.GetBool("SpaceAndCrafts.RainbowWaystoneOnly", false))
             {
                 UnityEditor.SessionState.EraseBool("SpaceAndCrafts.RainbowWaystoneOnly");
