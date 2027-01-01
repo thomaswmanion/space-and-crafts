@@ -53,25 +53,49 @@ namespace SpaceAndCrafts.Debugging
             try
             {
                 controller.enabled = false;
-                motor.transform.position = first + Vector3.up * .12f;
+                motor.transform.position = first + Vector3.up * 1.5f;
                 controller.enabled = true;
                 motor.HardResetState();
                 Physics.SyncTransforms();
                 yield return null;
-                float settleUntil = Time.time + 2f;
-                while (!motor.IsGrounded && Time.time < settleUntil) yield return null;
+                // Release above the shoulder and let the production motor fall under gravity.
+                bool descending = false, airborne = false;
+                float settleUntil = Time.time + 3f;
+                while (Time.time < settleUntil)
+                {
+                    airborne |= !motor.IsGrounded;
+                    descending |= !motor.IsGrounded && motor.VerticalVelocity < -0.5f;
+                    if (airborne && motor.IsGrounded) break;
+                    yield return null;
+                }
+                if (!descending || !motor.IsGrounded || !motor.WalkableSupportUnderCapsuleForDiagnostics
+                    || Mathf.Abs(motor.transform.position.y - first.y) > 1f)
+                { done(false, "Airborne drop did not land on supported shoulder."); yield break; }
+                // Wait for the controller's contact and support probes to agree
+                // before measuring the walking segment after the gravity drop.
+                int stableFrames = 0;
+                float stableUntil = Time.time + 2f;
+                while (stableFrames < 3 && Time.time < stableUntil)
+                {
+                    stableFrames = motor.IsGrounded && motor.WalkableSupportUnderCapsuleForDiagnostics
+                        ? stableFrames + 1 : 0;
+                    yield return null;
+                }
+                if (stableFrames < 3) { done(false, "Landing did not settle on the shoulder."); yield break; }
                 int movingSamples = 0, groundedSamples = 0;
+                string firstUnsupported = "";
                 float deadline = Time.time + 12f;
                 while (Time.time < deadline)
                 {
                     var p = motor.transform.position;
                     movingSamples++;
                     if (motor.IsGrounded && motor.WalkableSupportUnderCapsuleForDiagnostics) groundedSamples++;
+                    else if (firstUnsupported.Length == 0) firstUnsupported = $" position={p:F2}, grounded={motor.IsGrounded}, support={motor.WalkableSupportUnderCapsuleForDiagnostics}.";
                     var delta = Vector3.ProjectOnPlane(last - p, Vector3.up);
                     if (delta.magnitude < .65f && motor.IsGrounded)
                     {
                         bool supported = movingSamples >= 3 && groundedSamples >= movingSamples * .90f;
-                        done(supported, $"Return has {samples + 1} support samples; motor reached bank with {groundedSamples}/{movingSamples} grounded frames."); yield break;
+                        done(supported, $"Airborne drop landed; return has {samples + 1} support samples; motor reached bank with {groundedSamples}/{movingSamples} grounded frames.{firstUnsupported}"); yield break;
                     }
                     if (p.y < Mathf.Min(first.y, last.y) - 2f) break;
                     var forward = Vector3.ProjectOnPlane(camera.transform.forward, Vector3.up).normalized;

@@ -45,6 +45,8 @@ namespace SpaceAndCrafts.Crafting
         private Quaternion[] _plankTargetRotations;
 
         public bool IsDeployed => _deployed;
+        public Vector3 SpanStartForDiagnostics => _spanStart;
+        public Vector3 SpanEndForDiagnostics => _spanEnd;
         public GameObject LandReturn => _landReturn;
         public string InventionId => inventionId;
         public void SetInventionId(string id)

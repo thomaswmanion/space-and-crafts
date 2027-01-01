@@ -47,10 +47,11 @@ namespace SpaceAndCrafts.Crafting
                 var direction = Vector3.ProjectOnPlane(points[i] - points[i - 1], Vector3.up).normalized;
                 if (direction.sqrMagnitude < .5f) continue;
                 var side = Vector3.Cross(Vector3.up, direction);
-                var tip = points[i] + Vector3.up * .045f;
-                var back = tip - direction * .38f;
+                var tip = points[i] + Vector3.up * .065f;
+                var back = tip - direction * .48f;
                 Strip(back - side * .24f, tip, .045f);
-                Strip(tip, back + side * .24f, .045f);
+                Strip(tip, back + side * .30f, .065f);
+                Strip(back, tip - direction * .14f, .045f);
             }
             mesh = new Mesh { name = "Woven return chevrons" };
             mesh.SetVertices(vertices);

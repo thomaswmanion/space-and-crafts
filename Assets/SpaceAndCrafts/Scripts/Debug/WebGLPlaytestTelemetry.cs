@@ -74,6 +74,9 @@ namespace SpaceAndCrafts.Debugging
             public float abilityCooldown;
             public string abilityFeedback;
             public bool grounded;
+            public bool bridgeReturnActive;
+            public Vector3 bridgeDeckStart, bridgeDeckEnd;
+            public Vector3[] bridgeReturnCenterline = Array.Empty<Vector3>();
             public float verticalVelocity;
             public Vector3 requestedMove;
             public Vector3 appliedMove;
@@ -294,6 +297,27 @@ namespace SpaceAndCrafts.Debugging
                 crafted = session != null ? Copy(session.CompletedInventionIds) : Array.Empty<string>()
             };
             ReadSplatSurfaces(motor, data);
+            // Report the nearest deployed bridge for physical-input recovery tests.
+            if (motor != null)
+            {
+                SpaceAndCrafts.Crafting.CraftBridgeContraption nearestBridge = null;
+                float nearestDistance = float.PositiveInfinity;
+                foreach (var bridge in FindObjectsByType<SpaceAndCrafts.Crafting.CraftBridgeContraption>(FindObjectsSortMode.None))
+                {
+                    if (!bridge.IsDeployed || bridge.LandReturn == null) continue;
+                    float distance = (bridge.transform.position - motor.transform.position).sqrMagnitude;
+                    if (distance < nearestDistance) { nearestDistance = distance; nearestBridge = bridge; }
+                }
+                var shoulder = nearestBridge != null ? nearestBridge.LandReturn.GetComponent<SpaceAndCrafts.Crafting.CraftBridgeLandReturn>() : null;
+                if (shoulder != null && shoulder.Centerline != null)
+                {
+                    data.bridgeReturnActive = nearestBridge.LandReturn.activeInHierarchy;
+                    data.bridgeDeckStart = nearestBridge.SpanStartForDiagnostics;
+                    data.bridgeDeckEnd = nearestBridge.SpanEndForDiagnostics;
+                    data.bridgeReturnCenterline = new Vector3[shoulder.Centerline.Count];
+                    for (int i = 0; i < shoulder.Centerline.Count; i++) data.bridgeReturnCenterline[i] = shoulder.Centerline[i];
+                }
+            }
             var abilities = motor != null ? motor.GetComponent<SplatAbilityController>() : null;
             if (abilities != null)
             {

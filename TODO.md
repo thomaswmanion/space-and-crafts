@@ -1,3 +1,7 @@
+**Iteration 3214:** Bridge return chevrons are more prominent. A staged gravity drop landed, but the return walk recorded 12/16 supported frames. Browser recovery remains unaccepted. Overall **578/12 = 48.17 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3214-BridgeRecovery.md).
+
+- [ ] Resolve intermittent ground support on the bridge shoulder near (3.14, 1.84, 32.06). Browser tests also encountered the castle arch on the far-bank route and overshot the shoulder on retest. Change the recovery test method or gather contact evidence before reopening.
+
 **Iteration 3212:** Moved the Pressure Lab to a clearer hillside. Unity and WebGL passed the approach and calibration checks. Overall **578/12 = 48.17 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3212-PressureSite.md).
 
 - [ ] Review the lab sign, nearby tree silhouettes and controls in human play. Collider samples cannot establish renderer-only visibility or controller feel.
