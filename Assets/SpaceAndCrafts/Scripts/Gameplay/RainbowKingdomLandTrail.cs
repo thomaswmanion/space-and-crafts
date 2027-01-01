@@ -62,6 +62,16 @@ namespace SpaceAndCrafts.Gameplay
                 new Vector3(4.2f, 0, 25.5f), new Vector3(4.8f, 0, 29.6f) };
             for (var i = 1; i < creekApproach.Length; i++)
                 PaintSegment(creekApproach[i - 1], creekApproach[i]);
+            // The Pinwheel signal is an independent field objective. Mark the
+            // return to the creek lane so players can rejoin the Castle route
+            // without cutting across the steep bank.
+            for (var i = 1; i <= 4; i++)
+            {
+                var a = RainbowTrailNavigator.SignalReturnPoint((i - 1) / 4f);
+                var b = RainbowTrailNavigator.SignalReturnPoint(i / 4f);
+                PaintSegment(new Vector3(a.x, 0, a.y), new Vector3(b.x, 0, b.y));
+            }
+
             var nookApproach = new[] { new Vector3(7f, 0, 34.4f), new Vector3(7.2f, 0, 35.8f) };
             PaintSegment(nookApproach[0], nookApproach[1]);
 

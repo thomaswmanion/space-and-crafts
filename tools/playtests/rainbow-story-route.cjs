@@ -137,7 +137,7 @@ async function main() {
   let relayCapture = false, relayPosition = null;
   const bossMovement = [];
   let lastMovementSample = -1;
-  const creekWaypoints = [{x: 0, z: 27.5}, {x: 0, z: 30.5}, {x: 0, z: 34}, {x: 0, z: 37.8}];
+  const creekWaypoints = [{x: 10, z: 25.5}, {x: 5, z: 27}, {x: 0, z: 27.5}, {x: 0, z: 30.5}, {x: 0, z: 34}, {x: 0, z: 37.8}];
   let creekStage = 0;
   const milestoneNames = new Set();
   const milestone = (name, details = {}) => {
@@ -206,9 +206,8 @@ async function main() {
           nearest(story.filter(t => t.id.startsWith('pinwheel_material:'))) || find('pinwheel_station');
         id = selected?.id; target = selected?.position;
       } else if (!state.gatePassed) {
-        // The checkpoint publishes authored trail lookahead. Use it to
-        // rejoin the approach from the side signal before taking the deck.
-        if (creekStage === 0) selected = find('Checkpoint_GulchFar');
+        // Return around the workshop's east side before crossing to the
+        // bridge centerline. These bank waypoints keep the route on land.
         const creekPoint = creekWaypoints[creekStage];
         if (creekPoint) {
           if (dist(creekPoint) < .85) {
@@ -302,8 +301,6 @@ async function main() {
       // approaches. Interaction and relay targets use their actual position.
       if (id === 'castle_gate' && dist(target) < 5)
         steerPoint = { x: target.x, z: target.z + 3 };
-      else if (id === 'creek_waypoint_0' && selected?.steeringPosition && dist(target) > 4
-          && dist(selected.steeringPosition) > 0.7) steerPoint = selected.steeringPosition;
       else if (selected?.steeringPosition && dist(target) > 10) steerPoint = selected.steeringPosition;
       else steerPoint = target;
       let dx = steerPoint.x - p.x, dz = steerPoint.z - p.z;

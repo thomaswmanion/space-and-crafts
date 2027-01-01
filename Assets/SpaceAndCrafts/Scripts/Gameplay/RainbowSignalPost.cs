@@ -22,6 +22,8 @@ namespace SpaceAndCrafts.Gameplay
         private LineRenderer[] _links;
         private Material _linkMaterial;
         private Player.SplatMotor _player;
+        private Transform _returnArrow;
+        private Vector3 _returnJunction;
         public string PostId => _stage == 0 ? PinId : _stage == 1 ? BridgeId : FinalId;
         private float _refreshAt;
 
@@ -105,6 +107,29 @@ namespace SpaceAndCrafts.Gameplay
             }
             post._lamp = Piece(post._rotor, PrimitiveType.Sphere, Vector3.zero, Vector3.one * 0.24f,
                 new Color(1f, 0.72f, 0.24f));
+            if (stage == 0)
+            {
+                // The regional trail begins at the central junction near Creekside.
+                var junction = RainbowExpanseWayfinding.TrailPoint(0, 0f);
+                post._returnJunction = new Vector3(junction.x, position.y, junction.y);
+                post._returnArrow = new GameObject("CentralTrailArrow").transform;
+                post._returnArrow.SetParent(go.transform, false);
+                post._returnArrow.localPosition = Vector3.up * 2.05f;
+                var direction = Vector3.ProjectOnPlane(post._returnJunction - position, Vector3.up);
+                if (direction.sqrMagnitude > 0.01f)
+                    post._returnArrow.rotation = Quaternion.LookRotation(direction, Vector3.up);
+                Piece(post._returnArrow, PrimitiveType.Cube, Vector3.back * 0.2f,
+                    new Vector3(0.12f, 0.09f, 0.65f), ink);
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    var wing = new GameObject("ArrowWing").transform;
+                    wing.SetParent(post._returnArrow, false);
+                    wing.localPosition = new Vector3(side * 0.14f, 0f, 0.11f);
+                    wing.localRotation = Quaternion.Euler(0f, -side * 42f, 0f);
+                    Piece(wing, PrimitiveType.Cube, Vector3.zero, new Vector3(0.1f, 0.09f, 0.4f), ink);
+                }
+                post._returnArrow.gameObject.SetActive(false);
+            }
             post._properties = new MaterialPropertyBlock();
             go.SetActive(true);
         }
@@ -150,8 +175,10 @@ namespace SpaceAndCrafts.Gameplay
         {
             get
             {
-                if (Repaired) return _stage == 2 ? "Vesper signal restored" : "Signal repaired";
-                if (Ready) return _stage == 2 ? "Restore Vesper's signal" : "Repair signal post";
+                if (Repaired) return _stage == 0 ? "Signal powered · Central trail this way"
+                    : _stage == 2 ? "Vesper signal restored" : "Signal repaired";
+                if (Ready) return _stage == 0 ? "Power post with Paper Pinwheel"
+                    : _stage == 2 ? "Restore Vesper's signal" : "Repair signal post";
                 return _stage == 0 ? "Signal needs Paper Pinwheel"
                     : _stage == 1 ? "Signal needs Rainbow Ribbon Bridge" : "Repair both signal posts first";
             }
@@ -169,6 +196,11 @@ namespace SpaceAndCrafts.Gameplay
             }
             if (!_record.ClaimManually()) return;
             _refreshAt = 0f;
+            if (_stage == 0)
+            {
+                GameplayFeedback.Toast("Pinwheel signal powered! Follow the gold arrow back to the central trail.");
+                return;
+            }
             GameplayFeedback.Toast(_stage == 2 ? "Vesper's three-tap signal is restored!"
                 : "Signal restored! The Castle gate has power.");
         }
@@ -180,6 +212,7 @@ namespace SpaceAndCrafts.Gameplay
             {
                 _refreshAt = Time.unscaledTime + 0.4f;
                 _lit = Repaired;
+                if (_returnArrow != null) _returnArrow.gameObject.SetActive(_lit);
                 if (_readyMarker != null) _readyMarker.gameObject.SetActive(!_lit && Ready);
                 if (_lamp != null && _properties != null)
                 {

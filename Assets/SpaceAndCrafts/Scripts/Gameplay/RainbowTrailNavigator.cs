@@ -89,6 +89,7 @@ namespace SpaceAndCrafts.Gameplay
         /// <summary>Returns true when a trail lookahead should replace the direct target.</summary>
         public static bool TryGetLookahead(Vector3 player, Vector3 target, out Vector3 lookahead)
         {
+            if (TryGetSignalReturn(player, target, out lookahead)) return true;
             Vector2 delta = new Vector2(target.x - player.x, target.z - player.z);
             if (delta.sqrMagnitude <= 35f * 35f && (player.x <= -50f) == (target.x <= -50f))
             {
@@ -124,9 +125,31 @@ namespace SpaceAndCrafts.Gameplay
         private static Vector3 GroundPoint(Vector2 p)
             => new Vector3(p.x, RainbowExpanseTerrain.HeightAt(p.x, p.y), p.y);
 
+        // Shared by the painted trail and the objective lookahead.
+        public static Vector2 SignalReturnPoint(float t)
+        {
+            t = Mathf.Clamp01(t) * 4f;
+            if (t < 1f) return Vector2.Lerp(new Vector2(8.8f, 18.4f), new Vector2(9.4f, 21.5f), t);
+            if (t < 2f) return Vector2.Lerp(new Vector2(9.4f, 21.5f), new Vector2(10f, 25.5f), t - 1f);
+            if (t < 3f) return Vector2.Lerp(new Vector2(10f, 25.5f), new Vector2(5f, 27f), t - 2f);
+            return Vector2.Lerp(new Vector2(5f, 27f), new Vector2(0f, 27.5f), t - 3f);
+        }
+
+        private static bool TryGetSignalReturn(Vector3 from, Vector3 goal, out Vector3 point)
+        {
+            point = goal;
+            if (goal.z < 27f || from.z < 16f || from.z > 29f || from.x < -3f || from.x > 13f) return false;
+            ProjectSpur(new Vector2(from.x, from.z), SignalReturnPoint,
+                out float progress, out float distance, out float length);
+            if (distance > 3f * 3f || progress >= .98f) return false;
+            point = GroundPoint(SignalReturnPoint(Mathf.Min(1f, progress + 2.5f / Mathf.Max(1f, length))));
+            return true;
+        }
+
         /// <summary>Returns a ground-level lookahead, or the destination within 35 metres.</summary>
         public static bool TryGetSteeringPoint(Vector3 from, Vector3 goal, out Vector3 point)
         {
+            if (TryGetSignalReturn(from, goal, out point)) return true;
             point = goal;
             Vector2 p = new Vector2(from.x, from.z), g = new Vector2(goal.x, goal.z);
             // Open outer land allows a direct final approach to nearby deposits.

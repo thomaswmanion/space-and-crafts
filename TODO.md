@@ -1,3 +1,7 @@
+**Iteration 3190:** Added a marked land return from the Pinwheel signal, shared trail lookahead, and persistent post guidance. WebGL built with zero errors or warnings. Continuous browser play reached the rescue and hub unlock. Boss **37/100**. Overall **574/12 = 47.83 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3190-SignalReturn.md).
+
+- [ ] Verify the continuous signal-to-creek-to-rescue route and review guidance in play.
+
 **Iteration 3188:** Rattle’s relay now sits at a reachable height above local ground. The camera favors the open relay and the HUD clarifies the stomp action. Isolated Unity play passed three physical hits, rescue and save restoration. Browser play still stopped before the creek. Boss **36/100**. Overall **573/12 = 47.75 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3188-RelayApproach.md).
 
 - [ ] Verify the full continuous browser route after rejoining the creek trail. Review relay framing and HUD with a human player and controller.
