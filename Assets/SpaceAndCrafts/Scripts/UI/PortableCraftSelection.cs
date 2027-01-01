@@ -13,7 +13,7 @@ namespace SpaceAndCrafts.UI
         private static readonly string[] Ids = { "rainbow_windcloth_lift", "rainbow_spring_span",
             RainbowFieldPairInventions.SlingId, RainbowFieldPairInventions.JetId, RainbowFieldPairInventions.PrismId, RainbowMagnetReel.Id };
         private static readonly string[] Names = { "Windcloth Lift", "Spring Span", "Elastic Sling", "Pressure Jet", "Prism Beacon", "Magnet Reel" };
-        private static readonly string[] Hints = { "Launch upward", "Unfold a walkable span", "Bounce with spring energy", "Aim and spray to launch", "Spray to light a signal", "Pull nearby iron" };
+        private static readonly string[] Hints = { "Launch upward", "Place across a gap", "Place on land to bounce", "Place, aim and spray", "Place and spray to light", "Place near iron to pull" };
         private GameObject card;
         private readonly Button[] choices = new Button[Ids.Length];
         private Button back, remove, relocate;
@@ -69,7 +69,7 @@ namespace SpaceAndCrafts.UI
             if (card == null) return;
             var session = FindAnyObjectByType<LevelSession>();
             mode = 0; page = 0;
-            help.text = "Choose an assembled craft to place on open ground.";
+            help.text = "Choose a craft. Aim at open ground and confirm when the preview is valid.";
             remove.GetComponentInChildren<Text>().text = "MANAGE PLACED";
             back.GetComponentInChildren<Text>().text = "BACK";
             var kit = FindAnyObjectByType<RainbowPortableCraftKit>();

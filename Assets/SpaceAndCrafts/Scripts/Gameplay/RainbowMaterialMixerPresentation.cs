@@ -18,6 +18,9 @@ namespace SpaceAndCrafts.Gameplay
         private int recipeIndex;
         private float nextRecipeRefresh;
         private string recipeId = string.Empty;
+        private bool wasAssembled;
+        private string lastAssemblyId = string.Empty;
+        private float assemblyNoticeUntil;
         private LineRenderer beam;
         private Material beamMaterial;
         private MaterialPropertyBlock block;
@@ -201,9 +204,18 @@ namespace SpaceAndCrafts.Gameplay
             }
             var session = FindAnyObjectByType<LevelSession>();
             bool built = session != null && session.HasInvention(recipeId);
+            if (recipeId != lastAssemblyId)
+            {
+                lastAssemblyId = recipeId;
+                wasAssembled = built;
+                assemblyNoticeUntil = 0f;
+            }
+            if (built && !wasAssembled) assemblyNoticeUntil = Time.unscaledTime + 4f;
+            wasAssembled = built;
             if (assemblyLabel != null)
                 assemblyLabel.text = string.IsNullOrEmpty(recipeId) ? "Measure a pair to unlock a design"
-                    : RecipeName(recipeId) + (built ? " · Assembled" : " · Choose / Assemble");
+                    : RecipeName(recipeId) + (Time.unscaledTime < assemblyNoticeUntil ? " · Added to field kit"
+                        : built ? " · In field kit" : " · Choose / Assemble");
         }
 
         private void Update()
@@ -230,7 +242,9 @@ namespace SpaceAndCrafts.Gameplay
                 : CraftMaterialProperties.Has(traits, CraftMaterialTrait.MagneticLatch) ? "Magnetic latch"
                 : CraftMaterialProperties.Has(traits, CraftMaterialTrait.LightGuide) ? "Light guide" : "Material traits";
             guide.text = "MATERIAL MIXER · " + outcome + "\n"
-                + (mixer.IsDiscovered ? "Measured · change sockets to explore" : "Interact sockets · spray center");
+                + (mixer.IsDiscovered
+                    ? (string.IsNullOrEmpty(recipeId) ? "Measured · change sockets to explore" : "Measured · choose or assemble below")
+                    : "Interact sockets · spray center");
             int prototype = CraftMaterialProperties.Has(traits, CraftMaterialTrait.SpringLatch) ? 0
                 : CraftMaterialProperties.Has(traits, CraftMaterialTrait.MagneticLatch) ? 1
                 : CraftMaterialProperties.Has(traits, CraftMaterialTrait.LightGuide) ? 2 : 3;

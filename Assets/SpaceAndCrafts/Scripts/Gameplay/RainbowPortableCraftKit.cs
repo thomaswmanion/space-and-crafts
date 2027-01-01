@@ -77,12 +77,15 @@ namespace SpaceAndCrafts.Gameplay
         public static bool IsUnlocked(string id, LevelSession session)
             => Supports(id) && session != null && session.HasInvention(id);
 
+        private string SceneId => gameObject.scene.name;
+
         private void Start()
         {
             if (!PlayerProgressSave.ShouldRestoreSessionProgress) return;
             foreach (var record in PlayerProgressSave.Current.portableCrafts)
             {
-                if (record == null || !Supports(record.id) || placed.Count >= Limit
+                if (record == null || PlayerProgressSave.PortableSceneId(record) != SceneId
+                    || !Supports(record.id) || placed.Count >= Limit
                     || !Finite(record.position.x) || !Finite(record.position.y) || !Finite(record.position.z)
                     || !Finite(record.yaw)) continue;
                 Spawn(record);
@@ -342,7 +345,7 @@ namespace SpaceAndCrafts.Gameplay
             if (!IsPlacing || view == null || motor == null) return false;
             UpdatePreview();
             if (!PreviewValid || (relocating == null && placed.Count >= Limit)) return false;
-            var record = new PortableCraftRecord { id = SelectedId, position = PreviewPosition, yaw = yaw,
+            var record = new PortableCraftRecord { id = SelectedId, sceneId = SceneId, position = PreviewPosition, yaw = yaw,
                 prismLit = relocating != null && relocating.prismLit };
             if (SelectedId == "rainbow_spring_span")
             {
@@ -381,7 +384,7 @@ namespace SpaceAndCrafts.Gameplay
         {
             if (!PersistentStoragePaths.IsEditorIsolatedSessionActive || !Supports(id) || placed.Count >= Limit)
                 return null;
-            var record = new PortableCraftRecord { id = id, position = position, yaw = yaw };
+            var record = new PortableCraftRecord { id = id, sceneId = SceneId, position = position, yaw = yaw };
             if (id == "rainbow_spring_span")
             {
                 record.hasSpanEnds = true;

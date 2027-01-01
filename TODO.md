@@ -1,3 +1,7 @@
+**Iteration 3222:** Portable inventions now restore in their owning scene, with clearer assembly and placement guidance. WebGL reload and live sling launch passed. Overall **579/12 = 48.25 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3222-PortableReload.md).
+
+- [ ] Check scene ownership across multiple playable kingdoms once destination travel is available. Physical-controller feel remains unreviewed.
+
 **Iteration 3220:** Measured material pairs can now assemble portable inventions at the mixer. Unity and WebGL passed assembly, placement and launch. Overall **579/12 = 48.25 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3220-MeasuredPortable.md).
 
 - [ ] Review physical-controller assembly and full scene reload of measured inventions.

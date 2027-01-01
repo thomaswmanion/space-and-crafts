@@ -42,6 +42,8 @@ namespace SpaceAndCrafts.Core
     public sealed class PortableCraftRecord
     {
         public string id;
+        // Legacy placements belong to the Rainbow hub.
+        public string sceneId;
         public Vector3 position;
         public float yaw;
         public bool prismLit;
@@ -858,6 +860,9 @@ namespace SpaceAndCrafts.Core
                 : completedWorldId;
         }
 
+        public static string PortableSceneId(PortableCraftRecord record)
+            => string.IsNullOrEmpty(record?.sceneId) ? "RainbowWorld_Arrival" : record.sceneId;
+
         public static bool SetPortablePrismLit(PortableCraftRecord record)
         {
             if (record == null) return false;
@@ -866,6 +871,7 @@ namespace SpaceAndCrafts.Core
             foreach (var candidate in list)
             {
                 if (candidate == null || candidate.id != record.id
+                    || PortableSceneId(candidate) != PortableSceneId(record)
                     || (candidate.position - record.position).sqrMagnitude >= .0001f
                     || Mathf.Abs(Mathf.DeltaAngle(candidate.yaw, record.yaw)) >= .01f) continue;
                 match = candidate;
@@ -891,6 +897,7 @@ namespace SpaceAndCrafts.Core
                 {
                     var candidate = list[i];
                     if (candidate != null && candidate.id == record.id
+                        && PortableSceneId(candidate) == PortableSceneId(record)
                         && (candidate.position - record.position).sqrMagnitude < .0001f
                         && Mathf.Abs(Mathf.DeltaAngle(candidate.yaw, record.yaw)) < .01f
                         && candidate.hasSpanEnds == record.hasSpanEnds
@@ -919,6 +926,7 @@ namespace SpaceAndCrafts.Core
                 {
                     var candidate = list[i];
                     if (candidate != null && candidate.id == original.id
+                        && PortableSceneId(candidate) == PortableSceneId(original)
                         && (candidate.position - original.position).sqrMagnitude < .0001f
                         && Mathf.Abs(Mathf.DeltaAngle(candidate.yaw, original.yaw)) < .01f
                         && candidate.hasSpanEnds == original.hasSpanEnds
