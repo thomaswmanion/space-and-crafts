@@ -62,7 +62,11 @@ namespace SpaceAndCrafts.Gameplay
             for (int i = 0; i < 3; i++) measured[i] = registry.RestoreSavedClaim(RewardId + "_" + i);
             var hit = gameObject.AddComponent<SphereCollider>();
             hit.isTrigger = true; hit.center = Vector3.up * 1.2f; hit.radius = 1f;
-            Piece(transform, PrimitiveType.Cylinder, Vector3.up * .12f, new Vector3(2f,.12f,2f), new Color(.48f,.28f,.15f));
+            var basePiece = Piece(transform, PrimitiveType.Cylinder, Vector3.up * .12f, new Vector3(2f,.12f,2f), new Color(.48f,.28f,.15f));
+            // Match the visible cylinder while keeping the central trigger available for interaction.
+            var baseCollider = basePiece.gameObject.AddComponent<MeshCollider>();
+            baseCollider.sharedMesh = basePiece.GetComponent<MeshFilter>().sharedMesh;
+            baseCollider.convex = true;
             Piece(transform, PrimitiveType.Cylinder, Vector3.up * .65f, new Vector3(.3f,.55f,.3f), new Color(.85f,.59f,.24f));
             moving = new GameObject("Material response").transform;
             moving.SetParent(transform, false);
@@ -97,12 +101,15 @@ namespace SpaceAndCrafts.Gameplay
                 lightGuide.enabled = false;
             }
             label = new GameObject("Lab guide").transform;
-            label.SetParent(transform, false); label.localPosition = Vector3.up * 2.1f;
+            label.SetParent(transform, false); label.localPosition = Vector3.up * 3.4f;
             caption = label.gameObject.AddComponent<TextMesh>();
-            caption.fontSize = 42; caption.characterSize = .025f;
+            caption.fontSize = 42; caption.characterSize = .045f;
             caption.anchor = TextAnchor.MiddleCenter; caption.alignment = TextAlignment.Center;
             caption.color = new Color(1f,.85f,.42f);
             label.gameObject.AddComponent<TrialLabelFacing>();
+            var backing = Piece(label, PrimitiveType.Cube, new Vector3(0f,0f,.06f),
+                new Vector3(3.8f,.92f,.025f), new Color(.07f,.10f,.17f));
+            backing.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             Refresh();
         }
 

@@ -1,3 +1,7 @@
+**Iteration 3164:** Lab collision and label contrast improved. Browser contact and all three water tests passed. Overall **570/12 = 47.50 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3164-LabCollision.md).
+
+- [ ] Keep world labels clear of HUD overlays at close range. Measure activity density across connected land.
+
 **Iteration 3162:** Browser keyboard and mouse play completed all three Material Bend Lab tests. Crafting **89/100**. Overall **570/12 = 47.50 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3162-LabWalk.md).
 
 - [ ] Give the Material Bend Lab a physical base and improve its label contrast; the browser completion capture shows Splat partly occluded by the bench. Verify ordinary interaction after the change.

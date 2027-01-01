@@ -223,6 +223,29 @@ async function main() {
       for(const p of route.reverse())await walk(p,8,120000,null,{coast:true});
     }
     await walk(end,2.3,120000);
+    // Push toward the physical bench using the same movement keys as a player.
+    // This checks horizontal exclusion only. It cannot judge label legibility.
+    {
+      const before=await snapshot(), target=before.materialLabTarget;
+      const distance=s=>Math.hypot(s.position.x-target.x,s.position.z-target.z);
+      const samples=[distance(before)];
+      try {
+        for(let i=0;i<8;i++){
+          const s=await snapshot(), yaw=s.cameraYaw*Math.PI/180;
+          const dx=target.x-s.position.x,dz=target.z-s.position.z;
+          const f=dx*Math.sin(yaw)+dz*Math.cos(yaw),r=dx*Math.cos(yaw)-dz*Math.sin(yaw);
+          const t=Math.hypot(f,r)*.414214,keys=[];
+          if(f>t)keys.push('w');else if(f < -t)keys.push('s');
+          if(r>t)keys.push('d');else if(r < -t)keys.push('a');
+          await steer(keys);await sleep(250);samples.push(distance(await snapshot()));
+        }
+      } finally { await steer([]); }
+      const minimum=Math.min(...samples);
+      mark('bench-contact',{samples,minimum});
+      await shot('MaterialLabBench');
+      if(minimum<.55)throw Error('Bench center penetrated: '+minimum);
+      if(Math.min(...samples.slice(1))>samples[0]-.15)throw Error('Bench approach inconclusive');
+    }
     for(let n=0;n<3;n++){
       state=await snapshot();
       for(let i=0;i<4 && state.materialLabSelected!==n;i++){
