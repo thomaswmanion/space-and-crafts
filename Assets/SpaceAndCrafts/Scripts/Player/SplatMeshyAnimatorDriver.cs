@@ -114,8 +114,13 @@ namespace SpaceAndCrafts.Player
                 float age = Time.time - _landingPoseAt;
                 if (_landingPoseAt < 0f || motor == null || !motor.IsGrounded || age >= 0.24f
                     || Time.time < _hitReactionUntil || motor.IsGroundPounding) return 0f;
-                return Mathf.Sin(Mathf.PI * Mathf.Pow(Mathf.Clamp01(age / 0.24f), 0.45f))
-                    * _landingPoseStrength;
+                // Ease into contact over a short beat, then release more slowly.
+                // The previous power curve had an unbounded initial slope and
+                // could snap to a deep brace on the first rendered frame.
+                float attack = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(age / 0.045f));
+                float release = 1f - Mathf.SmoothStep(0f, 1f,
+                    Mathf.Clamp01((age - 0.045f) / 0.195f));
+                return attack * release * _landingPoseStrength;
             }
         }
         public float LandingPoseStrengthForDiagnostics => CurrentLandingPoseWeight;
@@ -766,7 +771,10 @@ namespace SpaceAndCrafts.Player
             _turnBank = Mathf.Lerp(_turnBank, -6f * turnTarget, 1f - Mathf.Exp(-12f * dt));
             var motionPose = groundedTravel && locomotion && Time.time >= _hitReactionUntil
                 ? _accelerationPose : Vector3.zero;
-            _odysseyBody.localRotation *= Quaternion.Euler(_travelPitch + 7f * motionPose.z - 9f * _brakePose,
+            // A stop already has a rearward brace. Suppress the overlapping
+            // acceleration pitch as braking takes over to avoid a double dip.
+            float accelerationPitch = 7f * motionPose.z * (1f - Mathf.Clamp01(_brakePose));
+            _odysseyBody.localRotation *= Quaternion.Euler(_travelPitch + accelerationPitch - 9f * _brakePose,
                 _turnYaw, _travelRoll + _turnBank - 5f * motionPose.x);
             if (_idleHead != null && _brakePose > 0.001f)
                 _idleHead.localRotation *= Quaternion.Euler(5f * _brakePose, 0f, 0f);

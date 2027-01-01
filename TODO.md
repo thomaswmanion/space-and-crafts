@@ -1,3 +1,7 @@
+**Iteration 3178:** Splat’s landing brace eases into contact, braking suppresses overlapping acceleration pitch, and facial materials use steadier highlights. WebGL motion captures and a limited face orbit passed. Scores unchanged. Overall **571/12 = 47.58 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3178-SplatMotion.md).
+
+- [ ] Review Splat’s face and continuous animation on a physical controller and reference hardware. The orbit capture covers a limited angle.
+
 **Iteration 3176:** Spool Meadow now has a thread loom with three guide switches and a shuttle test. Browser keyboard play completed the route. Isolated checks covered rejection, completion and saved restoration. Scores unchanged. Overall **571/12 = 47.58 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3176-ThreadLoom.md).
 
 - [ ] Review loom labels and switch selection with a physical controller and human player. Measure route density and first-playthrough duration.

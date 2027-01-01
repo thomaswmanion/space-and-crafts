@@ -193,6 +193,18 @@ namespace SpaceAndCrafts.Art
                         || materialName.Contains("catchlight") || materialName.Contains("smile")
                         || materialName.Contains("brow")))
                     {
+                        // Keep facial pigments intact while preventing a bright specular
+                        // flash from obscuring the expression as the camera moves.
+                        _surfaceBlock.Clear();
+                        renderer.GetPropertyBlock(_surfaceBlock, materialIndex);
+                        if (_surfaceBlock.isEmpty) renderer.GetPropertyBlock(_surfaceBlock);
+                        if (material.HasProperty(SmoothnessId))
+                            _surfaceBlock.SetFloat(SmoothnessId, materialName.Contains("catchlight") ? .15f : .32f);
+                        if (material.HasProperty(GlossinessId))
+                            _surfaceBlock.SetFloat(GlossinessId, .25f);
+                        if (material.HasProperty(BumpScaleId))
+                            _surfaceBlock.SetFloat(BumpScaleId, 0f);
+                        renderer.SetPropertyBlock(_surfaceBlock, materialIndex);
                         continue;
                     }
 

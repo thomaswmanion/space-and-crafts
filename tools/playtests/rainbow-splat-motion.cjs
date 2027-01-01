@@ -179,6 +179,20 @@ async function main() {
   };
   try {
     await capture('Idle');
+    if(process.env.SAC_ORBIT_REVIEW==='1'){
+      const rect=await evaljs("(()=>{let r=document.querySelector('#unity-canvas').getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}})()");
+      let x=Math.round(rect.x+rect.w*.25), y=Math.round(rect.y+rect.h*.5);
+      const initialYaw=(await snapshot()).cameraYaw;
+      for(let i=0;i<18;i++){
+        x+=100;
+        await send('Input.dispatchMouseEvent',{type:'mouseMoved',x,y});
+        await sleep(90);
+        if(i===8 || i===16 || i===17)await capture('Orbit'+i);
+      }
+      console.log('Orbit yaw',initialYaw,(await snapshot()).cameraYaw,'pointer lock',await evaljs('!!document.pointerLockElement'));
+    }
+
+    for (let i=1;i<=4;i++) { await sleep(300); await capture('Idle'+i); }
     if (process.env.SAC_UI_REVIEW === '1') {
       await press('Escape'); await sleep(900); await shot('PauseMenu');
       await press('Escape'); await sleep(900);
@@ -191,14 +205,23 @@ async function main() {
     await key(' ',true); await sleep(250); await key(' ',false);
     await capture('Jump', await waitFor('airborne', s => !s.grounded && s.verticalVelocity > 0 && s.position.y > origin.y + .2));
     await capture('Land', await waitFor('landing', s => s.grounded));
+    for (let i=1;i<=3;i++) { await sleep(120); await capture('LandingRecovery'+i); }
     const turnStart = (await snapshot()).position;
     await steer(['a']);
     await capture('Turn', await waitFor('turn', s => Math.hypot(s.position.x-turnStart.x,s.position.z-turnStart.z) > .5));
     await steer([]); await sleep(600); await capture('Rest');
     await steer(['w']); await sampleWindow('run',1400);
-    await steer([]); await sampleWindow('brake',1000);
-    await steer(['a']); await sampleWindow('turn',1000);
+    await steer([]); await capture('BrakeStart');
+    for (let i=1;i<=4;i++) { await sleep(120); await capture('Brake'+i); }
+    await sampleWindow('brake',1000);
+    await steer(['a']); await capture('TurnStart');
+    for (let i=1;i<=4;i++) { await sleep(120); await capture('Turn'+i); }
+    await sampleWindow('turn',1000);
     await steer([]); await sampleWindow('settle',800);
+    // Reverse on the same camera axis to expose the face during the turn.
+    await steer(['w']); await sleep(700); await steer(['s']);
+    for (let i=0;i<6;i++) { await capture('Reverse'+i); await sleep(90); }
+    await steer([]); await sleep(700);
     fs.writeFileSync(path.join(output,'motion-result.json'),JSON.stringify({samples,motionWindows,errors},null,2));
   } finally { try { await key(' ',false); await steer([]); } catch(e) { console.error(String(e)); } }
 }
