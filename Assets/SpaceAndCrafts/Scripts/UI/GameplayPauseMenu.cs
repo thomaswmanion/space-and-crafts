@@ -399,8 +399,8 @@ namespace SpaceAndCrafts.UI
             var card = RuntimeUiFactory.RoundedCard(
                 _overlay.transform,
                 "PauseMainCard",
-                new Vector2(0.32f, 0.18f),
-                new Vector2(0.68f, 0.84f),
+                new Vector2(Screen.height > Screen.width ? 0.06f : 0.29f, 0.12f),
+                new Vector2(Screen.height > Screen.width ? 0.94f : 0.71f, 0.88f),
                 RuntimeUiFactory.NavyDeep,
                 new Color(1f, 0.84f, 0.36f, 0.75f),
                 addShadow: true);
@@ -430,14 +430,14 @@ namespace SpaceAndCrafts.UI
             subtitle.rectTransform.anchorMax = new Vector2(0.92f, 0.82f);
 
             _resumeBtn = RuntimeUiFactory.MakeButton(card, "ResumeBtn", "▶  RESUME ADVENTURE",
-                new Vector2(0.12f, 0.59f), new Vector2(0.88f, 0.71f), Vector2.zero, Vector2.zero,
+                new Vector2(0.12f, 0.63f), new Vector2(0.88f, 0.73f), Vector2.zero, Vector2.zero,
                 RuntimeUiFactory.CoralCta, Color.white, 20);
             _resumeBtn.onClick.AddListener(Resume);
 
             if (SceneManager.GetActiveScene().name == "RainbowWorld_Arrival")
             {
                 var journalBtn = RuntimeUiFactory.MakeButton(card, "JournalBtn", "FIELD JOURNAL",
-                    new Vector2(0.12f, 0.50f), new Vector2(0.88f, 0.60f), Vector2.zero, Vector2.zero,
+                    new Vector2(0.12f, 0.52f), new Vector2(0.88f, 0.62f), Vector2.zero, Vector2.zero,
                     RuntimeUiFactory.NavyElevated, RuntimeUiFactory.SkyCyan, 18);
                 journalBtn.onClick.AddListener(OpenJournal);
                 _journal = new ArrivalFieldJournal(_overlay.transform, CloseJournal, Resume);
@@ -446,7 +446,7 @@ namespace SpaceAndCrafts.UI
             if (SceneManager.GetActiveScene().name.Contains("Arrival"))
             {
                 var portable = RuntimeUiFactory.MakeButton(card, "PortableBtn", "PLACE A CRAFT",
-                    new Vector2(.12f,.39f), new Vector2(.88f,.48f), Vector2.zero, Vector2.zero,
+                    new Vector2(.12f,.41f), new Vector2(.88f,.51f), Vector2.zero, Vector2.zero,
                     RuntimeUiFactory.NavyElevated, RuntimeUiFactory.SkyCyan, 18);
                 portable.onClick.AddListener(OpenPortable);
                 _portable = gameObject.AddComponent<PortableCraftSelection>();
@@ -454,22 +454,22 @@ namespace SpaceAndCrafts.UI
             }
 
             _settingsBtn = RuntimeUiFactory.MakeButton(card, "SettingsBtn", "⚙  AUDIO & CAMERA SETTINGS",
-                new Vector2(0.12f, 0.45f), new Vector2(0.88f, 0.56f), Vector2.zero, Vector2.zero,
+                new Vector2(0.12f, 0.30f), new Vector2(0.88f, 0.40f), Vector2.zero, Vector2.zero,
                 RuntimeUiFactory.NavyElevated, RuntimeUiFactory.WarmGold, 18);
             _settingsBtn.onClick.AddListener(OpenSettings);
 
             var restartBtn = RuntimeUiFactory.MakeButton(card, "RestartBtn", "↺  RESTART KINGDOM",
-                new Vector2(0.12f, 0.31f), new Vector2(0.88f, 0.42f), Vector2.zero, Vector2.zero,
+                new Vector2(0.12f, 0.19f), new Vector2(0.88f, 0.29f), Vector2.zero, Vector2.zero,
                 RuntimeUiFactory.NavyElevated, RuntimeUiFactory.InkLight, 18);
             restartBtn.onClick.AddListener(RestartWorld);
 
             var hubBtn = RuntimeUiFactory.MakeButton(card, "HubBtn", "CRAFTING WORKSHOP",
-                new Vector2(0.12f, 0.17f), new Vector2(0.88f, 0.28f), Vector2.zero, Vector2.zero,
+                new Vector2(0.12f, 0.09f), new Vector2(0.88f, 0.18f), Vector2.zero, Vector2.zero,
                 RuntimeUiFactory.NavyElevated, RuntimeUiFactory.InkLight, 18);
             hubBtn.onClick.AddListener(() => GoToScene("WorkshopHub"));
 
             var homeBtn = RuntimeUiFactory.MakeButton(card, "HomeBtn", "TITLE SCREEN",
-                new Vector2(0.12f, 0.04f), new Vector2(0.88f, 0.14f), Vector2.zero, Vector2.zero,
+                new Vector2(0.12f, 0.00f), new Vector2(0.88f, 0.08f), Vector2.zero, Vector2.zero,
                 new Color(0.11f, 0.13f, 0.26f, 0.95f), RuntimeUiFactory.InkMuted, 16);
             homeBtn.onClick.AddListener(() => GoToScene("HomeMenu"));
 

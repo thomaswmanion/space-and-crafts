@@ -51,7 +51,7 @@ namespace SpaceAndCrafts.Gameplay
         private Section section, waypointSection;
         private int selected = 1, waypoint = -1;
         private readonly bool[] visited = new bool[RainbowExpanseLandmarks.RegionCount];
-        private GUIStyle heading, label, button;
+        private GUIStyle heading, label, button, atlasEntry;
         private Texture2D panelSurface, buttonSurface;
         private float nextScan;
         private float nextTrailUpdate;
@@ -584,6 +584,13 @@ namespace SpaceAndCrafts.Gameplay
             button.active.background = buttonSurface;
             button.focused.background = buttonSurface;
             button.normal.textColor = button.hover.textColor = button.active.textColor = Color.white;
+            atlasEntry = new GUIStyle(button)
+            {
+                fontSize = 14, fontStyle = FontStyle.Bold,
+                padding = new RectOffset(4, 4, 0, 0)
+            };
+            atlasEntry.normal.background = panelSurface;
+            atlasEntry.normal.textColor = new Color(1f, .83f, .45f);
         }
         private static Texture2D Surface(string name, Color color)
         {
@@ -650,7 +657,11 @@ namespace SpaceAndCrafts.Gameplay
                 }
                 // The pause chip occupies the top-right corner. Keep the atlas
                 // affordance directly beneath it, with its own clickable target.
-                if (GUI.Button(new Rect(w*.79f,h*.095f,w*.19f,h*.05f), "M / Select · Atlas", button)) OpenMap();
+                var entry = new Rect(w * .79f, h * .095f, w * .19f, Mathf.Max(28f, h * .05f));
+                if (GUI.Button(entry, "ATLAS · M / SELECT", atlasEntry)) OpenMap();
+                GUI.color = new Color(1f, .77f, .3f, .9f);
+                GUI.DrawTexture(new Rect(entry.x, entry.y + 5f, 3f, entry.height - 10f), Texture2D.whiteTexture);
+                GUI.color = oldColor;
                 GUI.matrix = old;
                 return;
             }

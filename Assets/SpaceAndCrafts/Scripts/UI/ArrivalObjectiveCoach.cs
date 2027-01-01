@@ -261,7 +261,7 @@ namespace SpaceAndCrafts.UI
                 root,
                 "ObjectiveCard",
                 new Vector2(0.018f, 0.855f),
-                new Vector2(0.325f, 0.975f),
+                new Vector2(0.355f, 0.975f),
                 Vector2.zero,
                 Vector2.zero,
                 Color.white);
@@ -280,7 +280,7 @@ namespace SpaceAndCrafts.UI
             RuntimeUiFactory.Stretch(header.rectTransform, 22f, 0f, 12f, 0f);
             header.rectTransform.anchorMin = new Vector2(0f, 0.64f);
             header.rectTransform.anchorMax = new Vector2(0.50f, 0.96f);
-            RuntimeUiFactory.SetBestFit(header, 13, 15);
+            RuntimeUiFactory.SetBestFit(header, 14, 17);
             RuntimeUiFactory.AddTextShadow(header, -1.5f, 0.6f);
 
             _partCounter = RuntimeUiFactory.Label(
@@ -294,7 +294,7 @@ namespace SpaceAndCrafts.UI
             RuntimeUiFactory.Stretch(_partCounter.rectTransform, 0f, 0f, 126f, 0f);
             _partCounter.rectTransform.anchorMin = new Vector2(0.46f, 0.64f);
             _partCounter.rectTransform.anchorMax = new Vector2(1f, 0.96f);
-            RuntimeUiFactory.SetBestFit(_partCounter, 12, 14);
+            RuntimeUiFactory.SetBestFit(_partCounter, 13, 16);
 
             _goal = RuntimeUiFactory.Label(
                 card,
@@ -307,7 +307,7 @@ namespace SpaceAndCrafts.UI
             RuntimeUiFactory.Stretch(_goal.rectTransform, 22f, 2f, 14f, 2f);
             _goal.rectTransform.anchorMin = new Vector2(0f, 0.25f);
             _goal.rectTransform.anchorMax = new Vector2(1f, 0.63f);
-            RuntimeUiFactory.SetBestFit(_goal, 13, 16);
+            RuntimeUiFactory.SetBestFit(_goal, 15, 18);
             RuntimeUiFactory.AddTextShadow(_goal, -1.5f, 0.55f);
 
             // Bright, tactile 32x32 craft part medallions tucked neatly in the header bar.
@@ -353,7 +353,7 @@ namespace SpaceAndCrafts.UI
             RuntimeUiFactory.Stretch(_sideQuestLine.rectTransform, 22f, 2f, 14f, 2f);
             _sideQuestLine.rectTransform.anchorMin = new Vector2(0f, 0.04f);
             _sideQuestLine.rectTransform.anchorMax = new Vector2(1f, 0.25f);
-            RuntimeUiFactory.SetBestFit(_sideQuestLine, 11, 13);
+            RuntimeUiFactory.SetBestFit(_sideQuestLine, 12, 15);
             _sideQuestLine.verticalOverflow = VerticalWrapMode.Truncate;
             RefreshSideQuestCopy();
 
@@ -658,7 +658,7 @@ namespace SpaceAndCrafts.UI
                 // Reserve enough vertical room for the recipe-ordered part waypoint.
                 // The compact card clipped that third line in the normal landscape HUD.
                 _objectiveCard.anchorMin = new Vector2(0.018f, expandedGoal ? 0.80f : 0.82f);
-                _objectiveCard.anchorMax = new Vector2(0.325f, 0.975f);
+                _objectiveCard.anchorMax = new Vector2(0.355f, 0.975f);
                 _tipPanel.anchorMin = new Vector2(0.315f, 0.018f);
                 _tipPanel.anchorMax = new Vector2(0.675f, 0.062f);
             }

@@ -39,7 +39,8 @@ async function main() {
       return res.writeHead(404).end();
     const n = file.replace(/\.gz$/, '');
     res.setHeader('Content-Type', n.endsWith('.wasm') ? 'application/wasm' :
-      n.endsWith('.js') ? 'application/javascript' : n.endsWith('.html') ? 'text/html' : 'application/octet-stream');
+      n.endsWith('.js') ? 'application/javascript' : n.endsWith('.html') ? 'text/html' :
+      n.endsWith('.css') ? 'text/css' : n.endsWith('.png') ? 'image/png' : 'application/octet-stream');
     if (file.endsWith('.gz')) res.setHeader('Content-Encoding', 'gzip');
     res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
     res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
@@ -82,6 +83,10 @@ async function main() {
     await send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 });
     await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 });
   };
+  const canvasClick = async (x, y) => {
+    const r = await evaljs("(()=>{let r=document.querySelector('#unity-canvas').getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}})()");
+    await click(Math.round(r.x + x*r.w), Math.round(r.y + y*r.h));
+  };
   const codes = { w: 87, a: 65, s: 83, d: 68, e: 69, b: 66, m: 77, Escape: 27, ' ': 32,
     PageDown: 34, ArrowUp: 38, Enter: 13 };
   const key = async (k, down) => {
@@ -105,8 +110,11 @@ async function main() {
     if (await evaljs("document.querySelector('#unity-loading-bar')?.style.display === 'none'")) { ready = true; break; }
   }
   if (!ready) throw Error('Unity boot timed out');
-  await sleep(3000); await click(470, 522); await sleep(4000);
-  for (let i = 0; i < 4; i++) { await click(740, 455); await sleep(1800); }
+  await sleep(3000);
+  if (process.env.SAC_UI_REVIEW === '1') await shot('HomeBoot');
+  await canvasClick(.5, .885); await sleep(4000);
+  if (process.env.SAC_UI_REVIEW === '1') await shot('HomeClicked');
+  for (let i = 0; i < 4; i++) { await canvasClick(.79, .77); await sleep(1800); }
   let state;
   for (let i = 0; i < 45; i++) {
     state = await evaljs('window.spaceAndCraftsPlaytest');
@@ -116,10 +124,6 @@ async function main() {
   if (state?.scene !== 'RainbowWorld_Arrival' || !state.hasPlayer) throw Error('No Arrival telemetry: ' + JSON.stringify(state));
   const press = async k => { await key(k, true); await sleep(350); await key(k, false); };
   const snapshot = async () => evaljs('window.spaceAndCraftsPlaytest');
-  const canvasClick = async (x, y) => {
-    const r = await evaljs("(()=>{let r=document.querySelector('#unity-canvas').getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}})()");
-    await click(Math.round(r.x + x*r.w), Math.round(r.y + y*r.h));
-  };
   await sleep(2500);
   const samples = [];
   const motionWindows = [];
@@ -175,6 +179,12 @@ async function main() {
   };
   try {
     await capture('Idle');
+    if (process.env.SAC_UI_REVIEW === '1') {
+      await press('Escape'); await sleep(900); await shot('PauseMenu');
+      await press('Escape'); await sleep(900);
+      await press('m'); await sleep(900); await shot('Atlas');
+      await press('m'); await sleep(900);
+    }
     const origin = (await snapshot()).position;
     await steer(['w']);
     await capture('Run', await waitFor('run', s => Math.hypot(s.position.x-origin.x,s.position.z-origin.z) > .5));

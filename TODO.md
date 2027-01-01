@@ -1,3 +1,7 @@
+**Iteration 3158:** Objective text, pause rows and the atlas entry are clearer. The WebGL page has a dark space backdrop and accessible fullscreen button. Browser UI and motion checks passed. UI **59/100**. Overall **568/12 = 47.33 (47 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3158-Interface.md).
+
+- [ ] Review portrait and physical-controller focus across pause and atlas.
+
 **Iteration 3156:** The sky has stellar clusters and stronger glints, outer-land flora has softer colors and folded fans, and the Field Kit is larger. WebGL smoke and the opening capture passed. Visual direction **44/100**. Overall **567/12 = 47.25 (47 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3156-SkyLand.md).
 
 - [ ] Review outer-land foliage and long rebound labels in natural play.
