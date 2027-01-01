@@ -37,6 +37,10 @@ namespace SpaceAndCrafts.Debugging
                 var visible = root != null && root.activeSelf && renderer != null
                     && renderer.sharedMaterial != null && renderer.sharedMaterial.shader.isSupported
                     && mesh != null && mesh.vertexCount > 0;
+                var colors = mesh != null ? mesh.colors : null;
+                var feathered = colors != null && colors.Length >= 3
+                    && colors.Length % 3 == 0 && colors[1].a > colors[0].a
+                    && colors[1].a > colors[2].a;
                 feedback.Water(hit.point, hit.normal);
                 feedback.AbilityPulse(motor, false);
                 feedback.AbilityPulse(motor, true);
@@ -44,8 +48,8 @@ namespace SpaceAndCrafts.Debugging
                 for (var i = 0; i < pool.Length; i++) if (pool.GetValue(i) != null) abilityCount++;
                 for (var i = 0; i < pool.Length; i++) feedback.Water(hit.point, hit.normal);
                 var reused = ReferenceEquals(first, pool.GetValue(0));
-                report = $"contactMesh={visible}, surfaceAligned={aligned}, activeSlotsAfterAbilities={abilityCount}, boundedReuse={reused}.";
-                return visible && aligned && abilityCount >= 4 && reused;
+                report = $"contactMesh={visible}, feathered={feathered}, surfaceAligned={aligned}, activeSlotsAfterAbilities={abilityCount}, boundedReuse={reused}.";
+                return visible && feathered && aligned && abilityCount >= 4 && reused;
             }
             finally
             {

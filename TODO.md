@@ -1,3 +1,7 @@
+**Iteration 3154:** Camera sight checks include shoulders and contact ripples have feathered edges. Isolated geometry and contact checks and clean WebGL smoke passed. Scores unchanged. Overall **566/12 = 47.17 (47 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3154-CameraContact.md).
+
+- [ ] Review camera obstruction and contact ripples in natural play.
+
 **Iteration 3152:** Rattle has distinct mechanical sound cues and cloth ambience pans smoothly. Isolated audio routing and clean WebGL smoke passed. Audio **31/100**. Overall **566/12 = 47.17 (47 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3152-RainbowAudio.md).
 
 - [ ] Listen to the full Rattle encounter and regional ambience on reference hardware.

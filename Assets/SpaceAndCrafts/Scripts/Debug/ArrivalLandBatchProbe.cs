@@ -430,6 +430,19 @@ namespace SpaceAndCrafts.Debugging
                 Finish(passed, report ?? "Field pair probe did not finish.");
                 yield break;
             }
+            if (UnityEditor.SessionState.GetBool("SpaceAndCrafts.ArrivalCameraBounds", false))
+            {
+                UnityEditor.SessionState.EraseBool("SpaceAndCrafts.ArrivalCameraBounds");
+                bool passed = false; string report = null;
+                yield return ArrivalCameraBoundsProbe.Run((ok, msg) => { passed = ok; report = msg; });
+                if (passed)
+                {
+                    passed = SplatContactFeedbackProbe.Run(_motor, out var contactReport);
+                    report += " " + contactReport;
+                }
+                Finish(passed, report ?? "Camera bounds probe did not finish.");
+                yield break;
+            }
             if (UnityEditor.SessionState.GetBool("SpaceAndCrafts.ArrivalAudio", false))
             {
                 UnityEditor.SessionState.EraseBool("SpaceAndCrafts.ArrivalAudio");

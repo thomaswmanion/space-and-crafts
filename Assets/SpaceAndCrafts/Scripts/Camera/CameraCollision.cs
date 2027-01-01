@@ -178,14 +178,17 @@ namespace SpaceAndCrafts.Cameras
             // Dedicated layer-31 proxies keep their existing fast path above.
             // Some authored encounters also have a necessary solid body collider
             // (for example Rattle), which remains in the regular collision mask.
-            // One center silhouette ray is enough for those explicitly marked
-            // targets and avoids multiplying broad gameplay-layer casts by 9.
+            // Sample the torso and shoulders for explicitly marked targets.
+            // This catches a solid prop covering one side of Splat while
+            // keeping broad gameplay-layer casts below the proxy sample count.
             if (solidOccluderMask != 0 && _hiddenRendererCount < _hiddenRenderers.Length)
             {
-                var bodyTarget = followTarget.position + Vector3.up * 1.05f;
-                var sight = bodyTarget - cameraTransform.position;
-                if (sight.sqrMagnitude > 0.001f)
+                for (var sample = -1; sample <= 1 && _hiddenRendererCount < _hiddenRenderers.Length; sample++)
                 {
+                    var bodyTarget = followTarget.position + Vector3.up * 1.05f
+                        + followTarget.right * (sample * .3f);
+                    var sight = bodyTarget - cameraTransform.position;
+                    if (sight.sqrMagnitude <= 0.001f) continue;
                     var solidHitCount = Physics.RaycastNonAlloc(cameraTransform.position,
                         sight.normalized, _hitBuffer, sight.magnitude, solidOccluderMask,
                         QueryTriggerInteraction.Ignore);

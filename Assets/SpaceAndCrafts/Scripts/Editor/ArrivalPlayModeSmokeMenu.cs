@@ -444,6 +444,14 @@ namespace SpaceAndCrafts.EditorTools
             if (EditorApplication.isPlayingOrWillChangePlaymode)
                 SessionState.SetBool("SpaceAndCrafts.RainbowFieldPairs", true);
         }
+        [MenuItem("Space & Crafts/Run Arrival Camera Bounds (Isolated Save)")]
+        public static void RunArrivalCameraBounds()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.ArrivalCameraBounds", true);
+        }
+
         [MenuItem("Space & Crafts/Run Arrival Audio (Isolated Save)")]
         public static void RunArrivalAudio()
         {

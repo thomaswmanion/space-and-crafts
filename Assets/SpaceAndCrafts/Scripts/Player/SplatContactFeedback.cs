@@ -73,19 +73,26 @@ namespace SpaceAndCrafts.Player
         {
             var root = new GameObject("Splat contact ripple");
             var mesh = new Mesh { name = "Contact ring" };
-            var vertices = new Vector3[Segments * 2];
-            var triangles = new int[Segments * 6];
+            // Three radial bands feather the edge using TrailPaint's vertex alpha.
+            var vertices = new Vector3[Segments * 3];
+            var triangles = new int[Segments * 12];
             for (var i = 0; i < Segments; i++)
             {
                 var angle = i * Mathf.PI * 2f / Segments;
                 var dir = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle));
-                vertices[i * 2] = dir * .88f;
-                vertices[i * 2 + 1] = dir;
-                var a = i * 2;
-                var b = ((i + 1) % Segments) * 2;
-                var t = i * 6;
-                triangles[t] = a; triangles[t + 1] = b; triangles[t + 2] = a + 1;
-                triangles[t + 3] = a + 1; triangles[t + 4] = b; triangles[t + 5] = b + 1;
+                var width = .10f + .025f * Mathf.Sin(angle * 3f);
+                var a = i * 3;
+                vertices[a] = dir * (1f - width);
+                vertices[a + 1] = dir * (1f - width * .45f);
+                vertices[a + 2] = dir;
+                var b = ((i + 1) % Segments) * 3;
+                var t = i * 12;
+                for (var band = 0; band < 2; band++)
+                {
+                    triangles[t] = a + band; triangles[t + 1] = b + band; triangles[t + 2] = a + band + 1;
+                    triangles[t + 3] = a + band + 1; triangles[t + 4] = b + band; triangles[t + 5] = b + band + 1;
+                    t += 6;
+                }
             }
             mesh.vertices = vertices;
             mesh.triangles = triangles;
@@ -95,7 +102,7 @@ namespace SpaceAndCrafts.Player
             renderer.sharedMaterial = _material;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
-            return new Ripple { Root = root, Mesh = mesh, Colors = new Color[Segments * 2] };
+            return new Ripple { Root = root, Mesh = mesh, Colors = new Color[Segments * 3] };
         }
 
         private static void Animate(Ripple ripple, float t)
@@ -104,7 +111,14 @@ namespace SpaceAndCrafts.Player
             ripple.Root.transform.localScale = Vector3.one * radius;
             var color = ripple.Tint;
             color.a *= (1f - t) * (1f - t);
-            for (var i = 0; i < ripple.Colors.Length; i++) ripple.Colors[i] = color;
+            for (var i = 0; i < ripple.Colors.Length; i += 3)
+            {
+                var edge = color;
+                edge.a *= .08f;
+                ripple.Colors[i] = edge;
+                ripple.Colors[i + 1] = color;
+                ripple.Colors[i + 2] = edge;
+            }
             ripple.Mesh.colors = ripple.Colors;
         }
 
