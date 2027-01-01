@@ -73,6 +73,10 @@ namespace SpaceAndCrafts.Gameplay
             || id == RainbowFieldPairInventions.JetId || id == RainbowFieldPairInventions.PrismId
             || id == RainbowMagnetReel.Id;
 
+        // The same saved invention unlock drives both the field table and placement.
+        public static bool IsUnlocked(string id, LevelSession session)
+            => Supports(id) && session != null && session.HasInvention(id);
+
         private void Start()
         {
             if (!PlayerProgressSave.ShouldRestoreSessionProgress) return;
@@ -105,7 +109,7 @@ namespace SpaceAndCrafts.Gameplay
             }
             if (IsPlacing || !Supports(id)) return false;
             var session = FindAnyObjectByType<LevelSession>();
-            if (session == null || !session.HasInvention(id) || (placed.Count >= Limit && !startingRelocation)) return false;
+            if (!IsUnlocked(id, session) || (placed.Count >= Limit && !startingRelocation)) return false;
             motor = FindAnyObjectByType<SplatMotor>();
             if (motor == null) return false;
             input = motor.GetComponent<SplatInputReader>();

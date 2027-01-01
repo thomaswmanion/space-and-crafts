@@ -28,6 +28,59 @@ namespace SpaceAndCrafts.Gameplay
         public bool IsDiscovered => discovered;
         public static string MaterialId(int index) => index >= 0 && index < Ids.Length ? Ids[index] : string.Empty;
         public static string MaterialName(int index) => index >= 0 && index < Names.Length ? Names[index] : string.Empty;
+        // The same pair can produce several designs. Use the workshop's recipes
+        // as the source of truth so the mixer and field table agree.
+        private bool MatchesPortable(RainbowMaterialRecipePad pad)
+        {
+            if (!discovered || running || pad == null || !RainbowPortableCraftKit.Supports(pad.RecipeId)
+                || !IsOwned(selected[0]) || !IsOwned(selected[1])) return false;
+            var parts = pad.RequiredMaterials;
+            return parts != null && parts.Count == 2
+                && ((parts[0] == SelectedId(0) && parts[1] == SelectedId(1))
+                    || (parts[1] == SelectedId(0) && parts[0] == SelectedId(1)));
+        }
+
+        public string MeasuredPortableRecipeId(int index)
+        {
+            if (index < 0) return string.Empty;
+            var workshop = FindAnyObjectByType<RainbowMaterialWorkshop>();
+            if (workshop == null) return string.Empty;
+            for (int i = 0; i < workshop.RecipeCount; i++)
+            {
+                var pad = workshop.Recipe(i);
+                if (!MatchesPortable(pad)) continue;
+                if (index-- == 0) return pad.RecipeId;
+            }
+            return string.Empty;
+        }
+
+        public bool CanAssembleMeasuredPortable(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return false;
+            var workshop = FindAnyObjectByType<RainbowMaterialWorkshop>();
+            if (workshop == null) return false;
+            for (int i = 0; i < workshop.RecipeCount; i++)
+            {
+                var pad = workshop.Recipe(i);
+                if (MatchesPortable(pad) && pad.RecipeId == id) return true;
+            }
+            return false;
+        }
+
+        public bool TryAssembleMeasuredPortable(GameObject builder, string id)
+        {
+            if (builder == null || string.IsNullOrEmpty(id)) return false;
+            var workshop = FindAnyObjectByType<RainbowMaterialWorkshop>();
+            if (workshop == null) return false;
+            for (int i = 0; i < workshop.RecipeCount; i++)
+            {
+                var pad = workshop.Recipe(i);
+                if (MatchesPortable(pad) && pad.RecipeId == id)
+                    return pad.TryAssemblePortable(builder);
+            }
+            return false;
+        }
+
         public int SelectedIndex(int socket) => socket >= 0 && socket < 2 ? selected[socket] : -1;
         public string SelectedId(int socket) => MaterialId(SelectedIndex(socket));
         public bool IsOwned(int index)

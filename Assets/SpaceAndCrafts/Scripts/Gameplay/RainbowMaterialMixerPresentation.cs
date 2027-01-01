@@ -1,3 +1,4 @@
+using SpaceAndCrafts.Core;
 using SpaceAndCrafts.Crafting;
 using SpaceAndCrafts.Rendering;
 using SpaceAndCrafts.UI;
@@ -13,6 +14,10 @@ namespace SpaceAndCrafts.Gameplay
         private Transform response;
         private readonly GameObject[] prototypes = new GameObject[4];
         private TextMesh guide;
+        private TextMesh assemblyLabel;
+        private int recipeIndex;
+        private float nextRecipeRefresh;
+        private string recipeId = string.Empty;
         private LineRenderer beam;
         private Material beamMaterial;
         private MaterialPropertyBlock block;
@@ -133,6 +138,18 @@ namespace SpaceAndCrafts.Gameplay
                     new Color(.35f,.85f,.8f));
                 prototypes[i].SetActive(false);
             }
+            for (int i = 0; i < 2; i++)
+            {
+                var control = new GameObject(i == 0 ? "Choose design" : "Assemble design");
+                control.transform.SetParent(transform, false);
+                control.transform.localPosition = new Vector3(i == 0 ? -.65f : .65f, .8f, 1.35f);
+                var trigger = control.AddComponent<SphereCollider>();
+                trigger.isTrigger = true; trigger.radius = .38f;
+                control.AddComponent<RainbowMaterialMixerAssemblyControl>().Setup(this, i == 0);
+                Piece(control.transform, PrimitiveType.Cylinder, Vector3.down * .12f,
+                    new Vector3(.48f,.1f,.48f), i == 0 ? new Color(.3f,.75f,.88f) : brass);
+            }
+            assemblyLabel = Label(transform, new Vector3(0f, 1.8f, 1.35f), .045f);
             guide = Label(transform, new Vector3(0f,3.25f,0f), .06f);
             var shader = Shader.Find("Sprites/Default");
             if (shader != null)
@@ -151,9 +168,48 @@ namespace SpaceAndCrafts.Gameplay
             }
         }
 
+        public string SelectedRecipe => recipeId;
+
+        public static string RecipeName(string id)
+        {
+            if (id == RainbowFieldPairInventions.SlingId) return "Elastic Sling";
+            if (id == RainbowFieldPairInventions.JetId) return "Pressure Jet";
+            if (id == RainbowFieldPairInventions.PrismId) return "Prism Beacon";
+            if (id == RainbowMagnetReel.Id) return "Magnet Reel";
+            if (id == "rainbow_windcloth_lift") return "Windcloth Lift";
+            if (id == "rainbow_spring_span") return "Spring Span";
+            return "Field craft";
+        }
+
+        public void NextRecipe()
+        {
+            string next = mixer.MeasuredPortableRecipeId(recipeIndex + 1);
+            recipeIndex = string.IsNullOrEmpty(next) ? 0 : recipeIndex + 1;
+            recipeId = mixer.MeasuredPortableRecipeId(recipeIndex);
+            nextRecipeRefresh = 0f;
+        }
+
+        private void RefreshRecipe()
+        {
+            if (Time.unscaledTime < nextRecipeRefresh) return;
+            nextRecipeRefresh = Time.unscaledTime + .3f;
+            recipeId = mixer.MeasuredPortableRecipeId(recipeIndex);
+            if (string.IsNullOrEmpty(recipeId))
+            {
+                recipeIndex = 0;
+                recipeId = mixer.MeasuredPortableRecipeId(0);
+            }
+            var session = FindAnyObjectByType<LevelSession>();
+            bool built = session != null && session.HasInvention(recipeId);
+            if (assemblyLabel != null)
+                assemblyLabel.text = string.IsNullOrEmpty(recipeId) ? "Measure a pair to unlock a design"
+                    : RecipeName(recipeId) + (built ? " · Assembled" : " · Choose / Assemble");
+        }
+
         private void Update()
         {
             if (mixer == null || response == null) return;
+            RefreshRecipe();
             for (int i = 0; i < 2; i++)
             {
                 string id = mixer.SelectedId(i);
@@ -200,6 +256,27 @@ namespace SpaceAndCrafts.Gameplay
         private void OnDestroy()
         {
             if (beamMaterial != null) Destroy(beamMaterial);
+        }
+    }
+
+    public sealed class RainbowMaterialMixerAssemblyControl : Interactable
+    {
+        private RainbowMaterialMixerVisual visual;
+        private bool choose;
+        public void Setup(RainbowMaterialMixerVisual owner, bool cycle) { visual = owner; choose = cycle; }
+        public override string DisplayPrompt => choose ? "Choose field design"
+            : "Assemble " + RainbowMaterialMixerVisual.RecipeName(visual != null ? visual.SelectedRecipe : "");
+        public override bool CanInteract => base.CanInteract && visual != null
+            && !string.IsNullOrEmpty(visual.SelectedRecipe);
+        protected override void HandleInteract(GameObject interactor)
+        {
+            if (visual == null) return;
+            if (choose) visual.NextRecipe();
+            else
+            {
+                var mixer = visual.GetComponentInParent<RainbowMaterialMixer>();
+                if (mixer != null) mixer.TryAssembleMeasuredPortable(interactor, visual.SelectedRecipe);
+            }
         }
     }
 

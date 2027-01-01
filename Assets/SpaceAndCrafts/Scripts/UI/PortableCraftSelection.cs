@@ -36,7 +36,7 @@ namespace SpaceAndCrafts.UI
                 FontStyle.Bold, RuntimeUiFactory.WarmGold, TextAnchor.MiddleCenter);
             title.rectTransform.anchorMin = new Vector2(.05f,.83f);
             title.rectTransform.anchorMax = new Vector2(.95f,.97f);
-            help = RuntimeUiFactory.Label(panel, "Help", "Choose an assembled craft to place on open ground.", 19,
+            help = RuntimeUiFactory.Label(panel, "Help", "Choose an assembled craft. Discover material pairs at the field table.", 19,
                 FontStyle.Normal, RuntimeUiFactory.InkLight, TextAnchor.MiddleCenter);
             help.rectTransform.anchorMin = new Vector2(.06f,.70f);
             help.rectTransform.anchorMax = new Vector2(.94f,.82f);
@@ -80,7 +80,7 @@ namespace SpaceAndCrafts.UI
             GameObject focus = null;
             for (int i = 0; i < choices.Length; i++)
             {
-                bool owned = session != null && session.HasInvention(Ids[i]);
+                bool owned = RainbowPortableCraftKit.IsUnlocked(Ids[i], session);
                 choices[i].gameObject.SetActive(true);
                 choices[i].interactable = owned;
                 choices[i].GetComponentInChildren<Text>().text = Names[i] + (owned ? " - " + Hints[i] : " - Assemble first");

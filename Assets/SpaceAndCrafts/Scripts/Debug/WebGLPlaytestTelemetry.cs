@@ -145,6 +145,9 @@ namespace SpaceAndCrafts.Debugging
             public Vector3 materialMixerInlet, materialMixerViewport;
             public Vector3[] materialMixerSockets = Array.Empty<Vector3>();
             public Vector3[] materialMixerSocketViewports = Array.Empty<Vector3>();
+            public Vector3 materialMixerAssembly, materialMixerAssemblyViewport;
+            public bool materialMixerAssemblyFocus, craftedLaunch;
+            public string materialMixerDesign;
             public Vector3 materialLabTarget, materialLabViewport;
             public int materialLabSelected = -1, materialLabMeasured = -1;
             public bool materialLabRunning, materialLabComplete;
@@ -306,6 +309,7 @@ namespace SpaceAndCrafts.Debugging
                 crafted = session != null ? Copy(session.CompletedInventionIds) : Array.Empty<string>()
             };
             ReadSplatSurfaces(motor, data);
+            data.craftedLaunch = motor != null && motor.WasRecentlyLaunchedByCraftedInvention;
             // Report the nearest deployed bridge for physical-input recovery tests.
             if (motor != null)
             {
@@ -489,7 +493,17 @@ namespace SpaceAndCrafts.Debugging
                 if (camera != null) data.materialMixerSocketViewports = new[] {
                     camera.WorldToViewportPoint(data.materialMixerSockets[0]), camera.WorldToViewportPoint(data.materialMixerSockets[1])
                 };
+                var controls = mixer.GetComponentsInChildren<RainbowMaterialMixerAssemblyControl>();
+                foreach (var control in controls)
+                {
+                    if (!control.DisplayPrompt.StartsWith("Assemble ")) continue;
+                    data.materialMixerAssembly = control.transform.position;
+                    if (camera != null) data.materialMixerAssemblyViewport = camera.WorldToViewportPoint(control.transform.position);
+                    data.materialMixerDesign = control.GetComponentInParent<RainbowMaterialMixerVisual>()?.SelectedRecipe ?? "";
+                    break;
+                }
                 var mixerFocus = motor != null ? motor.GetComponent<SplatInteractor>()?.CurrentFocus : null;
+                data.materialMixerAssemblyFocus = mixerFocus is RainbowMaterialMixerAssemblyControl && mixerFocus.DisplayPrompt.StartsWith("Assemble ");
                 if (mixerFocus is RainbowMaterialMixerSocket)
                     data.materialMixerFocus = Vector3.Distance(mixerFocus.transform.position, data.materialMixerSockets[0])
                         < Vector3.Distance(mixerFocus.transform.position, data.materialMixerSockets[1]) ? 0 : 1;

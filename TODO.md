@@ -1,3 +1,7 @@
+**Iteration 3220:** Measured material pairs can now assemble portable inventions at the mixer. Unity and WebGL passed assembly, placement and launch. Overall **579/12 = 48.25 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3220-MeasuredPortable.md).
+
+- [ ] Review physical-controller assembly and full scene reload of measured inventions.
+
 **Iteration 3218:** The Rainbow Material Mixer lets players select gathered materials, spray the bench and save measured prototypes. Unity and WebGL passed. Crafting **90/100**. Overall **579/12 = 48.25 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3218-MaterialMixer.md).
 
 - [ ] Review all material-pair responses and socket readability with a player and physical controller. Explore how measured prototypes can feed portable inventions.

@@ -102,6 +102,7 @@ namespace SpaceAndCrafts.DebugTools
         private bool _bridgeLandingProbeOnly;
         private bool _waterAimProbeOnly;
         private bool _materialMixerProbeOnly;
+        private bool _measuredPortableProbeOnly;
 
         /// <summary>
         /// Starts only the isolated camera collision characterization on the
@@ -133,6 +134,27 @@ namespace SpaceAndCrafts.DebugTools
             DontDestroyOnLoad(host);
             var runner = host.AddComponent<ArrivalPlayModeSmokeRunner>();
             runner._phaseGateProbeOnly = true;
+        }
+
+        public static void StartMeasuredPortableProbeForTesting()
+        {
+            if (!PersistentStoragePaths.IsEditorIsolatedSessionActive) return;
+            var host = new GameObject("~ArrivalMeasuredPortableProbe");
+            DontDestroyOnLoad(host);
+            host.AddComponent<ArrivalPlayModeSmokeRunner>()._measuredPortableProbeOnly = true;
+        }
+
+        private IEnumerator RunMeasuredPortableProbe()
+        {
+            yield return null;
+            var motor = FindAnyObjectByType<SplatMotor>();
+            var input = motor != null ? motor.GetComponent<SplatInputReader>() : null;
+            bool passed = false;
+            string report = "Probe did not finish.";
+            yield return SpaceAndCrafts.Debugging.RainbowMeasuredPortableProbe.Run(motor, input, Camera.main,
+                (ok, message) => { passed = ok; report = message; });
+            Debug.Log("[ArrivalSmoke][MeasuredPortable] " + report);
+            Finish(passed, (passed ? "OK: " : "FAIL: ") + report);
         }
 
         public static void StartMaterialMixerProbeForTesting()
@@ -317,7 +339,11 @@ namespace SpaceAndCrafts.DebugTools
             }
 
             Debug.Log("[ArrivalSmoke] " + profileReport);
-            if (_materialMixerProbeOnly)
+            if (_measuredPortableProbeOnly)
+            {
+                StartCoroutine(RunMeasuredPortableProbe());
+            }
+            else if (_materialMixerProbeOnly)
             {
                 StartCoroutine(RunMaterialMixerProbe());
             }
