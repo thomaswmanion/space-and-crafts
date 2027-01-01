@@ -61,12 +61,29 @@ namespace SpaceAndCrafts.Crafting
                         new Vector3(x+radius,h,z), new Vector3(x,h,z-radius));
                 }
             }
-            // Tapered grain marks sit just above the deck, clear of the bindings.
+            // A stitched diamond marks the walkable center from either approach.
+            // Keep the edge bands clear and the motif flush with the plank top.
+            const float stitchY = .511f;
+            var north = new Vector3(0f, stitchY, .24f);
+            var east = new Vector3(.13f, stitchY, 0f);
+            var south = new Vector3(0f, stitchY, -.24f);
+            var west = new Vector3(-.13f, stitchY, 0f);
+            var innerNorth = new Vector3(0f, stitchY, .16f);
+            var innerEast = new Vector3(.08f, stitchY, 0f);
+            var innerSouth = new Vector3(0f, stitchY, -.16f);
+            var innerWest = new Vector3(-.08f, stitchY, 0f);
+            Quad(bindings, east, innerEast, innerNorth, north);
+            Quad(bindings, south, innerSouth, innerEast, east);
+            Quad(bindings, west, innerWest, innerSouth, south);
+            Quad(bindings, north, innerNorth, innerWest, west);
+            // Tapered grain marks sit beside the center stitch.
             for (var i = 0; i < 3; i++)
             {
                 float z = -.30f + i * .28f;
-                Quad(grain, new Vector3(-.28f,.504f,z), new Vector3(-.02f,.504f,z+.025f),
-                    new Vector3(.27f,.504f,z+.008f), new Vector3(-.02f,.504f,z+.012f));
+                Quad(grain, new Vector3(-.30f,.504f,z), new Vector3(-.24f,.504f,z+.025f),
+                    new Vector3(-.17f,.504f,z+.008f), new Vector3(-.24f,.504f,z+.012f));
+                Quad(grain, new Vector3(.17f,.504f,z), new Vector3(.24f,.504f,z+.025f),
+                    new Vector3(.30f,.504f,z+.008f), new Vector3(.24f,.504f,z+.012f));
             }
             _mesh = new Mesh { name = "RibbonBridgeDeckTrim" };
             _mesh.SetVertices(vertices);

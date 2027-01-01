@@ -99,6 +99,7 @@ namespace SpaceAndCrafts.DebugTools
         private readonly System.Text.StringBuilder _focusedFrameReports = new();
         private bool _cameraCollisionProbeOnly;
         private bool _phaseGateProbeOnly;
+        private bool _bridgeLandingProbeOnly;
 
         /// <summary>
         /// Starts only the isolated camera collision characterization on the
@@ -130,6 +131,37 @@ namespace SpaceAndCrafts.DebugTools
             DontDestroyOnLoad(host);
             var runner = host.AddComponent<ArrivalPlayModeSmokeRunner>();
             runner._phaseGateProbeOnly = true;
+        }
+
+        public static void StartBridgeLandingProbeForTesting()
+        {
+            if (!PersistentStoragePaths.IsEditorIsolatedSessionActive) return;
+            var host = new GameObject("~ArrivalBridgeLandingProbe");
+            DontDestroyOnLoad(host);
+            host.AddComponent<ArrivalPlayModeSmokeRunner>()._bridgeLandingProbeOnly = true;
+        }
+
+        private IEnumerator RunBridgeLandingProbe()
+        {
+            yield return null;
+            var bridgeObject = GameObject.Find("ART_TrailCraft_RibbonBridge");
+            var bridge = bridgeObject != null ? bridgeObject.GetComponent<CraftBridgeContraption>() : null;
+            var motor = FindAnyObjectByType<SplatMotor>();
+            var input = motor != null ? motor.GetComponent<SplatInputReader>() : null;
+            var camera = Camera.main;
+            if (bridge == null || motor == null || input == null || camera == null)
+            {
+                Finish(false, "FAIL: Bridge landing probe setup incomplete.");
+                yield break;
+            }
+            bridge.Deploy(true);
+            yield return null;
+            bool passed = false;
+            string result = "Probe did not finish.";
+            yield return SpaceAndCrafts.Debugging.RibbonBridgeLandingProbe.Run(bridge, motor, input, camera,
+                (ok, message) => { passed = ok; result = message; });
+            Debug.Log("[ArrivalSmoke][BridgeLanding] " + result);
+            Finish(passed, (passed ? "OK: " : "FAIL: ") + result);
         }
 
         private void Update()
@@ -223,7 +255,11 @@ namespace SpaceAndCrafts.DebugTools
             }
 
             Debug.Log("[ArrivalSmoke] " + profileReport);
-            if (_cameraCollisionProbeOnly)
+            if (_bridgeLandingProbeOnly)
+            {
+                StartCoroutine(RunBridgeLandingProbe());
+            }
+            else if (_cameraCollisionProbeOnly)
             {
                 StartCoroutine(RunCameraCollisionProbe());
             }

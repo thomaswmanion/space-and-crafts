@@ -280,7 +280,12 @@ namespace SpaceAndCrafts.Crafting
                 box.name = "PlankDeck";
                 box.layer = 0;
                 box.transform.SetParent(plankRoot.transform, false);
-                box.transform.localScale = new Vector3(bridgeWidth, plankThickness, stepZ * PlankDeckLengthPerStep);
+                // Flare the landing planks into the banks so a slightly wide
+                // approach still lands on solid wood and can steer back inward.
+                var endDistance = Mathf.Min(i, count - 1 - i);
+                var landingFlare = 1f + 0.22f * Mathf.Clamp01(1f - endDistance / 2f);
+                box.transform.localScale = new Vector3(bridgeWidth * landingFlare, plankThickness,
+                    stepZ * PlankDeckLengthPerStep);
 
                 if (template != null)
                 {

@@ -1,3 +1,7 @@
+**Iteration 3206:** Ribbon Bridge landings flare toward both banks and stitched marks show the center. Unity checked edge support and staged motor traversal; the continuous WebGL rescue passed. Overall **577/12 = 48.08 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3206-BridgeLandings.md).
+
+- [ ] Review bridge markings in play and verify recovery after an actual missed jump. The staged probe covers edge support and traversal only.
+
 **Iteration 3204:** Splat’s field kit explains cloak activation, repeated presses, recharge and blocked phase. Unity’s gate probe and the continuous WebGL rescue route passed. Movement and abilities **42/100**. Overall **577/12 = 48.08 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3204-FieldAbilities.md).
 
 - [ ] Review field-kit feedback at normal display sizes and with a physical controller. Automated telemetry verifies state and messages, not visual legibility.

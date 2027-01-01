@@ -23,6 +23,7 @@ namespace SpaceAndCrafts.EditorTools
         private const string RootKey = "SpaceAndCrafts.ArrivalPlayModeSmoke.Root";
         private const string RunSmokeKey = "SpaceAndCrafts.ArrivalPlayModeSmoke.RunSmoke";
         private const string StrictTraversalKey = "SpaceAndCrafts.ArrivalPlayModeSmoke.StrictTraversal";
+        private const string BridgeLandingProbeKey = "SpaceAndCrafts.ArrivalPlayModeSmoke.BridgeLandingProbe";
         private const string PhaseGateProbeKey = "SpaceAndCrafts.ArrivalPlayModeSmoke.PhaseGateProbe";
         private const string BossImpactProbeKey = "SpaceAndCrafts.ArrivalBossImpactProbe";
         private const string BossImpactNeutralRecoveryKey = "SpaceAndCrafts.ArrivalBossImpactProbe.NeutralRecovery";
@@ -50,6 +51,10 @@ namespace SpaceAndCrafts.EditorTools
 
         [MenuItem("Space & Crafts/Run Arrival Unassisted Course Gate")]
         public static void RunStrictManualCourseGate() => StartIsolatedArrival(runSmoke: true, strictManualTraversal: true);
+
+        [MenuItem("Space & Crafts/Run Ribbon Bridge Landing Probe (Isolated Save)")]
+        public static void RunBridgeLandingProbe() => StartIsolatedArrival(
+            runSmoke: false, runBridgeLandingProbe: true);
 
         [MenuItem("Space & Crafts/Run Secret Nook Phase Gate Probe (Isolated Save)")]
         public static void RunSecretNookPhaseGateProbe() => StartIsolatedArrival(
@@ -590,7 +595,7 @@ namespace SpaceAndCrafts.EditorTools
             bool runDoomOrbWaterProbe = false, bool runBossEndingAcceptanceProbe = false,
             bool runGulchLandRouteProbe = false,
             bool runContinuousRouteProbe = false, bool runLandBatchProbe = false,
-            bool runPhaseGateProbe = false,
+            bool runPhaseGateProbe = false, bool runBridgeLandingProbe = false,
             int miteFairnessMode = -1)
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode)
@@ -624,6 +629,7 @@ namespace SpaceAndCrafts.EditorTools
                 SessionState.SetBool(SessionKey, true);
                 SessionState.SetBool(RunSmokeKey, runSmoke);
                 SessionState.SetBool(StrictTraversalKey, strictManualTraversal);
+                SessionState.SetBool(BridgeLandingProbeKey, runBridgeLandingProbe);
                 SessionState.SetBool(PhaseGateProbeKey, runPhaseGateProbe);
                 SessionState.SetBool(BossImpactProbeKey, runBossImpactProbe);
                 SessionState.SetBool(BossImpactNeutralRecoveryKey, neutralRecoveryProbe);
@@ -717,6 +723,10 @@ namespace SpaceAndCrafts.EditorTools
                         var host = new GameObject("~ArrivalBossEndingAcceptanceProbe");
                         UnityEngine.Object.DontDestroyOnLoad(host);
                         host.AddComponent<ArrivalBossEndingAcceptanceProbe>();
+                    }
+                    else if (SessionState.GetBool(BridgeLandingProbeKey, false))
+                    {
+                        ArrivalPlayModeSmokeRunner.StartBridgeLandingProbeForTesting();
                     }
                     else if (SessionState.GetBool(PhaseGateProbeKey, false))
                     {
@@ -982,6 +992,7 @@ namespace SpaceAndCrafts.EditorTools
             SessionState.SetBool(SessionKey, false);
             SessionState.SetBool(RunSmokeKey, false);
             SessionState.SetBool(StrictTraversalKey, false);
+            SessionState.SetBool(BridgeLandingProbeKey, false);
             SessionState.SetBool(PhaseGateProbeKey, false);
             SessionState.SetBool(BossImpactProbeKey, false);
             SessionState.SetBool(GroundPoundProbeKey, false);
