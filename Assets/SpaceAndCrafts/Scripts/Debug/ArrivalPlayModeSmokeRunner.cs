@@ -161,6 +161,25 @@ namespace SpaceAndCrafts.DebugTools
             yield return SpaceAndCrafts.Debugging.RibbonBridgeLandingProbe.Run(bridge, motor, input, camera,
                 (ok, message) => { passed = ok; result = message; });
             Debug.Log("[ArrivalSmoke][BridgeLanding] " + result);
+            if (!passed)
+            {
+                Finish(false, "FAIL: " + result);
+                yield break;
+            }
+            var shoulder = bridge.LandReturn != null
+                ? bridge.LandReturn.GetComponent<CraftBridgeLandReturn>() : null;
+            if (shoulder == null || shoulder.Centerline == null || shoulder.Centerline.Count < 4)
+            {
+                Finish(false, "FAIL: Ribbon Bridge land return was unavailable.");
+                yield break;
+            }
+            passed = false;
+            result = "Land return did not finish.";
+            var center = shoulder.Centerline;
+            yield return SpaceAndCrafts.Debugging.RibbonBridgeLandReturnProbe.Run(
+                bridge.LandReturn, center[center.Count / 2], center[1], motor, input, camera,
+                (ok, message) => { passed = ok; result = message; });
+            Debug.Log("[ArrivalSmoke][BridgeLandReturn] " + result);
             Finish(passed, (passed ? "OK: " : "FAIL: ") + result);
         }
 

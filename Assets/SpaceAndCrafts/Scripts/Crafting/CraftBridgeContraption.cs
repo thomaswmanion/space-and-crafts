@@ -34,6 +34,9 @@ namespace SpaceAndCrafts.Crafting
         private bool _deployed;
         private float _effectiveArchHeight = 0.08f;
         private GameObject _ghostRoot;
+        private GameObject _landReturn;
+        private Vector3 _spanStart, _spanEnd;
+        private bool _spanConfigured;
         private Material _ghostMaterial;
         private readonly List<Material> _plankMaterials = new List<Material>();
         private readonly CraftBridgeDress _dress = new CraftBridgeDress();
@@ -42,6 +45,7 @@ namespace SpaceAndCrafts.Crafting
         private Quaternion[] _plankTargetRotations;
 
         public bool IsDeployed => _deployed;
+        public GameObject LandReturn => _landReturn;
         public string InventionId => inventionId;
         public void SetInventionId(string id)
         {
@@ -61,6 +65,9 @@ namespace SpaceAndCrafts.Crafting
                 return false;
             }
 
+            _spanStart = start;
+            _spanEnd = end;
+            _spanConfigured = true;
             bridgeLength = span.magnitude;
             // Flatten the decorative crown on sloped spans so running downhill across
             // the bridge never hits convex stair drop-offs between plank colliders.
@@ -149,9 +156,12 @@ namespace SpaceAndCrafts.Crafting
                 _ghostRoot.SetActive(false);
             }
 
+            if (_spanConfigured)
+                _landReturn = CraftBridgeLandReturn.Build(transform, _spanStart, _spanEnd, bridgeWidth);
             CreatePlanks();
             if (immediate)
             {
+                if (_landReturn != null) _landReturn.SetActive(true);
                 for (var i = 0; i < _planks.Length; i++)
                 {
                     if (_planks[i] != null)
@@ -353,6 +363,7 @@ namespace SpaceAndCrafts.Crafting
                 cam?.Punch(0.018f);
             }
 
+            if (_landReturn != null) _landReturn.SetActive(true);
             // Only announce the crossing after the final plank has settled.
             // Save restoration uses Deploy(true) and does not replay this cue.
             TempCraftSparkBurst.Spawn(transform.TransformPoint(

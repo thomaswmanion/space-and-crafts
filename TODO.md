@@ -1,3 +1,7 @@
+**Iteration 3208:** A walkable earthen shoulder now connects the Ribbon Bridge to its banks after deployment. Unity’s staged return reached the bank with 27/28 grounded frames. World design **88/100**. Overall **578/12 = 48.17 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3208-BridgeLandReturn.md).
+
+- [ ] Play an actual missed landing and inspect the return cues at normal camera distance. The Unity check stages Splat on the shoulder; it does not prove the fall lands there.
+
 **Iteration 3206:** Ribbon Bridge landings flare toward both banks and stitched marks show the center. Unity checked edge support and staged motor traversal; the continuous WebGL rescue passed. Overall **577/12 = 48.08 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3206-BridgeLandings.md).
 
 - [ ] Review bridge markings in play and verify recovery after an actual missed jump. The staged probe covers edge support and traversal only.
