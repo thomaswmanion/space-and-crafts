@@ -66,6 +66,9 @@ namespace SpaceAndCrafts.Player
         private bool _preferInventionActionOnNextLaunch;
         private bool _inventionLaunchActive;
         private float _craftedTakeoffAt = -1f;
+        private SplatInputReader _waterInput;
+        private float _waterAimBlend;
+        public float WaterAimBlendForDiagnostics => _waterAimBlend;
         private bool _isOdysseyRig;
         private float _restLocalY;
         private bool _hasRestLocalY;
@@ -274,7 +277,34 @@ namespace SpaceAndCrafts.Player
             ApplyOrdinaryAscentPose();
             ApplyCraftedTakeoffPose();
             ApplyTravelAndLandingPose();
+            ApplyWaterAimPose();
             SeatVisualOnGround();
+        }
+
+        private void ApplyWaterAimPose()
+        {
+            if (!_isOdysseyRig || motor == null) return;
+            if (_waterInput == null) _waterInput = motor.GetComponent<SplatInputReader>();
+            float target = _waterInput != null && _waterInput.WaterGunHeld ? 1f : 0f;
+            _waterAimBlend = Mathf.MoveTowards(_waterAimBlend, target,
+                Time.deltaTime * (target > _waterAimBlend ? 10f : 7f));
+            if (_waterAimBlend <= 0f) return;
+            // Keep the tool-bearing arm forward while the authored legs continue
+            // locomotion. The body counterbalances actual lateral movement.
+            float strafe = Mathf.Clamp(Vector3.Dot(motor.PlanarVelocity, transform.right) / 7.75f, -1f, 1f);
+            if (_odysseyBody != null)
+                _odysseyBody.localRotation *= Quaternion.Euler(3f * _waterAimBlend, 0f,
+                    -5f * strafe * _waterAimBlend);
+            if (_idleRightArm != null && _rightHand != null)
+            {
+                var direction = _rightHand.position - _idleRightArm.position;
+                var forward = (transform.forward + transform.right * .25f + Vector3.down * .22f).normalized;
+                if (direction.sqrMagnitude > .0001f)
+                {
+                    var aimed = Quaternion.FromToRotation(direction, forward) * _idleRightArm.rotation;
+                    _idleRightArm.rotation = Quaternion.Slerp(_idleRightArm.rotation, aimed, _waterAimBlend * .8f);
+                }
+            }
         }
 
         private void RestorePoseOverlay()
@@ -289,6 +319,7 @@ namespace SpaceAndCrafts.Player
 
         private void OnDisable()
         {
+            _waterAimBlend = 0f;
             _hasStableSoleCorrection = false;
             RestorePoseOverlay();
             _hasFacingYaw = false;

@@ -147,6 +147,9 @@ namespace SpaceAndCrafts.Debugging
             public bool cameraGuideActive;
             public float cameraPitch;
             public int waterShots;
+            public bool waterHeld;
+            public float waterAimBlend, cameraFieldOfView;
+            public Vector3 splatFacing;
             public string waterSelectedCollider;
             public string waterTargetType;
             public bool waterShotAccepted;
@@ -535,6 +538,11 @@ namespace SpaceAndCrafts.Debugging
             data.cameraPitch = rig != null ? rig.PitchForDiagnostics : 0f;
             if (abilities != null)
             {
+                data.waterHeld = motor.GetComponent<SplatInputReader>()?.WaterGunHeld ?? false;
+                data.splatFacing = motor.transform.forward;
+                var visual = SplatMeshyAnimatorDriver.FindForPlayer(motor.transform);
+                data.waterAimBlend = visual != null ? visual.WaterAimBlendForDiagnostics : 0f;
+                data.cameraFieldOfView = camera != null ? camera.fieldOfView : 0f;
                 data.waterShots = abilities.WaterShotsForDiagnostics;
                 data.waterSelectedCollider = abilities.LastWaterSelectedColliderNameForDiagnostics;
                 data.waterTargetType = abilities.LastWaterReactiveTargetTypeForDiagnostics;

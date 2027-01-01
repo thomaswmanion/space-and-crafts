@@ -71,6 +71,7 @@ namespace SpaceAndCrafts.Cameras
         private Vector3 _smoothedLead;
         private float _landingFraming;
         private float _combatFraming;
+        private float _waterAimFraming;
         private float _nextBossLookup;
         private SpaceAndCrafts.AI.ScrapStormSentinel _framingBoss;
         private SpaceAndCrafts.AI.BossWeakPoint _framingRelay;
@@ -595,8 +596,13 @@ namespace SpaceAndCrafts.Cameras
                 && _motor.WasRecentlyLaunchedByCraftedInvention ? 1f : 0f;
             _craftedFlightFraming = Mathf.Lerp(_craftedFlightFraming, craftedFlight,
                 1f - Mathf.Exp(-6f * dt));
+            // Keep moving spray readable without changing the player-owned orbit
+            // or the center-screen water ray. Ease out after release.
+            float waterAimTarget = input != null && input.WaterGunHeld && Time.timeScale > .01f ? 1f : 0f;
+            _waterAimFraming = Mathf.Lerp(_waterAimFraming, waterAimTarget,
+                1f - Mathf.Exp(-(waterAimTarget > _waterAimFraming ? 8f : 4f) * dt));
             var preferredArmDistance = settings.Distance + hintDist + 0.65f * _craftedFlightFraming
-                + 0.5f * _combatFraming + 0.25f * _landingFraming;
+                + 0.5f * _combatFraming + 0.25f * _landingFraming + 0.35f * _waterAimFraming;
             var desiredDistance = preferredArmDistance;
             if (collision != null)
             {
@@ -787,7 +793,7 @@ namespace SpaceAndCrafts.Cameras
 
             var hintFov = _hasSoftHint ? _softHintExtraFov * _softHintWeight : 0f;
             var fovBreath = settings.FieldOfView + speed01 * 2.5f + hintFov + 2f * _craftedFlightFraming
-                + 1.5f * _combatFraming + 1.2f * _landingFraming;
+                + 1.5f * _combatFraming + 1.2f * _landingFraming - 2f * _waterAimFraming;
             gameCamera.fieldOfView = Mathf.Lerp(gameCamera.fieldOfView, fovBreath, 1f - Mathf.Exp(-5.5f * dt));
         }
 

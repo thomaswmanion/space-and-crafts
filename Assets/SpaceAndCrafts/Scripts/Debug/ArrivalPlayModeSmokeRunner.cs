@@ -100,6 +100,7 @@ namespace SpaceAndCrafts.DebugTools
         private bool _cameraCollisionProbeOnly;
         private bool _phaseGateProbeOnly;
         private bool _bridgeLandingProbeOnly;
+        private bool _waterAimProbeOnly;
 
         /// <summary>
         /// Starts only the isolated camera collision characterization on the
@@ -131,6 +132,28 @@ namespace SpaceAndCrafts.DebugTools
             DontDestroyOnLoad(host);
             var runner = host.AddComponent<ArrivalPlayModeSmokeRunner>();
             runner._phaseGateProbeOnly = true;
+        }
+
+        public static void StartWaterAimProbeForTesting()
+        {
+            if (!PersistentStoragePaths.IsEditorIsolatedSessionActive) return;
+            var host = new GameObject("~ArrivalWaterAimProbe");
+            DontDestroyOnLoad(host);
+            host.AddComponent<ArrivalPlayModeSmokeRunner>()._waterAimProbeOnly = true;
+        }
+
+        private IEnumerator RunWaterAimProbe()
+        {
+            yield return null;
+            var motor = FindAnyObjectByType<SplatMotor>();
+            var input = motor != null ? motor.GetComponent<SplatInputReader>() : null;
+            var camera = Camera.main;
+            bool passed = false;
+            string report = "Probe did not finish.";
+            yield return WaterAimMovementProbe.Run(motor, input, camera, (ok, message) =>
+            { passed = ok; report = message; });
+            Debug.Log("[ArrivalSmoke][WaterAim] " + report);
+            Finish(passed, (passed ? "OK: " : "FAIL: ") + report);
         }
 
         public static void StartBridgeLandingProbeForTesting()
@@ -274,7 +297,11 @@ namespace SpaceAndCrafts.DebugTools
             }
 
             Debug.Log("[ArrivalSmoke] " + profileReport);
-            if (_bridgeLandingProbeOnly)
+            if (_waterAimProbeOnly)
+            {
+                StartCoroutine(RunWaterAimProbe());
+            }
+            else if (_bridgeLandingProbeOnly)
             {
                 StartCoroutine(RunBridgeLandingProbe());
             }
@@ -6205,6 +6232,55 @@ namespace SpaceAndCrafts.DebugTools
         public static bool StrictManualTraversal { get; set; }
 
         public static void NotifyFinished(bool pass, string report) => Finished?.Invoke(pass, report);
+    }
+}
+
+namespace SpaceAndCrafts.DebugTools
+{
+    public static class WaterAimMovementProbe
+    {
+        public static IEnumerator Run(SplatMotor motor, SplatInputReader input, Camera camera, System.Action<bool,string> done)
+        {
+            var ability = motor != null ? motor.GetComponent<SplatAbilityController>() : null;
+            if (!PersistentStoragePaths.IsEditorIsolatedSessionActive || motor == null || input == null
+                || camera == null || ability == null)
+            { done(false, "Isolated player, input, ability and camera required."); yield break; }
+            int rate = Time.captureFramerate;
+            Time.captureFramerate = 30;
+            try
+            {
+                float settle = Time.time + 2f;
+                while (!motor.IsGrounded && Time.time < settle) yield return null;
+                if (!motor.IsGrounded) { done(false, "Player did not settle."); yield break; }
+                var right = Vector3.ProjectOnPlane(camera.transform.right, Vector3.up).normalized;
+                var start = motor.transform.position;
+                float yaw = camera.transform.eulerAngles.y;
+                int shots = ability.WaterShotsForDiagnostics;
+                int movingAimFrames = 0;
+                float until = Time.time + 1.2f;
+                while (Time.time < until)
+                {
+                    input.DebugSetMove(Vector2.right);
+                    input.DebugSetLook(Vector2.zero);
+                    input.DebugPulseWaterGun(true);
+                    yield return null;
+                    if (input.WaterGunHeld && motor.PlanarVelocity.magnitude > 1f) movingAimFrames++;
+                }
+                float lateral = Vector3.Dot(motor.transform.position - start, right);
+                float holdYaw = Mathf.Abs(Mathf.DeltaAngle(yaw, camera.transform.eulerAngles.y));
+                int fired = ability.WaterShotsForDiagnostics - shots;
+                // Clear the held input through the same debug input adapter.
+                input.DebugClear();
+                float releaseYaw = camera.transform.eulerAngles.y;
+                until = Time.time + .8f;
+                while (Time.time < until) yield return null;
+                float releaseDrift = Mathf.Abs(Mathf.DeltaAngle(releaseYaw, camera.transform.eulerAngles.y));
+                bool pass = lateral > 1f && movingAimFrames >= 5 && fired >= 1
+                    && !input.WaterGunHeld && holdYaw < 25f && releaseDrift < 15f;
+                done(pass, $"Lateral={lateral:F2}m, moving aim frames={movingAimFrames}, shots={fired}, hold yaw={holdYaw:F1}, release drift={releaseDrift:F1}, held={input.WaterGunHeld}. Debug input; pose quality requires visual review.");
+            }
+            finally { input.DebugClear(); Time.captureFramerate = rate; }
+        }
     }
 }
 #endif

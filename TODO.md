@@ -1,3 +1,7 @@
+**Iteration 3216:** Splat now counterbalances while strafing with water aim, and camera framing eases in and out. Unity and WebGL movement checks passed. Overall **578/12 = 48.17 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3216-WaterAim.md).
+
+- [ ] Review water-aim arm alignment and camera comfort with a physical controller and during combat. Automated input and screenshots cover a short open-land strafe only.
+
 **Iteration 3214:** Bridge return chevrons are more prominent. A staged gravity drop landed, but the return walk recorded 12/16 supported frames. Browser recovery remains unaccepted. Overall **578/12 = 48.17 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3214-BridgeRecovery.md).
 
 - [ ] Resolve intermittent ground support on the bridge shoulder near (3.14, 1.84, 32.06). Browser tests also encountered the castle arch on the far-bank route and overshot the shoulder on retest. Change the recovery test method or gather contact evidence before reopening.
