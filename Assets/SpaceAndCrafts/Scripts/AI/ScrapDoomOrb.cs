@@ -273,9 +273,18 @@ namespace SpaceAndCrafts.AI
                 Mathf.Max(0f, enemyHit.distance - 0.04f),
                 ~0,
                 QueryTriggerInteraction.Ignore);
+            // A full buffer may omit an occluder in a busy craft scene.
+            // Query completely in that rare case before committing a fuse.
+            var hits = _visibilityHitBuffer;
+            if (hitCount == hits.Length)
+            {
+                hits = Physics.RaycastAll(sightRay.origin, sightRay.direction,
+                    Mathf.Max(0f, enemyHit.distance - 0.04f), ~0, QueryTriggerInteraction.Ignore);
+                hitCount = hits.Length;
+            }
             for (var i = 0; i < hitCount; i++)
             {
-                var collider = _visibilityHitBuffer[i].collider;
+                var collider = hits[i].collider;
                 if (collider == null
                     || collider.GetComponentInParent<SplatMotor>() != null
                     || collider.transform == transform

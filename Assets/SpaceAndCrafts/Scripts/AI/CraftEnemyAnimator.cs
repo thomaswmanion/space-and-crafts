@@ -148,6 +148,8 @@ namespace SpaceAndCrafts.AI
             _mpb = new MaterialPropertyBlock();
             _phaseOffset = Random.Range(0f, Mathf.PI * 2f);
             _nextBlinkAt = Time.time + Random.Range(1.4f, 3.2f);
+            CacheParentAI();
+            CraftEnemySurfaceDetails.Attach(transform, kind);
             CacheParts();
         }
 

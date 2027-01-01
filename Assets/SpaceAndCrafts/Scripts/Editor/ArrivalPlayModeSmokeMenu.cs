@@ -444,6 +444,14 @@ namespace SpaceAndCrafts.EditorTools
             if (EditorApplication.isPlayingOrWillChangePlaymode)
                 SessionState.SetBool("SpaceAndCrafts.RainbowFieldPairs", true);
         }
+        [MenuItem("Space & Crafts/Run Craft Enemy Timing (Isolated Save)")]
+        public static void RunCraftEnemyTiming()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.CraftEnemyTiming", true);
+        }
+
         [MenuItem("Space & Crafts/Run Splat Motion Stability (Isolated Save)")]
         public static void RunSplatMotionStability()
         {

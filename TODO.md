@@ -1,3 +1,7 @@
+**Iteration 3148:** Craft enemies have animated brass fittings, transparent Mite warnings and a longer recovery. Staged timing and clean WebGL motion checks passed. Enemies **47/100**. Overall **564/12 = 47.00 (47 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3148-CraftEnemy.md).
+
+- [ ] Review craft enemy warnings and contact fairness during natural combat.
+
 **Iteration 3146:** Splat has a warm off-white face, stitched purple cap and grounded braking pose. Camera lead and caption placement improved. Motion probes and WebGL keyboard captures passed. Movement **41/100**, Splat **43/100**, camera **42/100**. Overall **563/12 = 46.92 (47 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3146-SplatPresentation.md).
 
 - [ ] Review continuous Splat animation, controller feel and camera behavior on reference hardware.

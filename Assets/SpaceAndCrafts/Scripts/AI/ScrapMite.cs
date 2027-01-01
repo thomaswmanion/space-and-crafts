@@ -34,7 +34,7 @@ namespace SpaceAndCrafts.AI
         private const float AttackStrikeSectorRadiusMeters = 1.8f;
         private const float AttackStrokeDurationSeconds = 0.42f;
         private const float AttackStrokeCycleSeconds = 0.92f;
-        private const float AttackRepeatTellDelaySeconds = 0.6f;
+        private const float AttackRepeatTellDelaySeconds = 0.8f;
         private const float AttackThreatCueDurationSeconds = 1.2f;
         private const float AttackThreatCueRefreshSeconds = 0.6f;
         private const float AttackStrikeHalfArcDegrees = 55f;
@@ -480,7 +480,7 @@ namespace SpaceAndCrafts.AI
                 RaiseAttackThreatCue();
             }
             var telegraphStep = telegraphing
-                ? Mathf.Min(Time.deltaTime * 4.5f, 0.14f)
+                ? Mathf.Min(Time.deltaTime * 3.2f, 0.10f)
                 : Time.deltaTime * 5f;
             _attackTelegraphBlend = Mathf.MoveTowards(_attackTelegraphBlend,
                 telegraphing ? 1f : 0f, telegraphStep);
@@ -647,7 +647,7 @@ namespace SpaceAndCrafts.AI
 
         private void CreateAttackSectorVisual()
         {
-            var shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color");
+            var shader = Resources.Load<Shader>("Rendering/CraftWarningInk");
             if (shader == null) return;
 
             var segments = 18;
@@ -677,16 +677,8 @@ namespace SpaceAndCrafts.AI
             _attackSectorMesh.RecalculateBounds();
 
             _attackSectorMaterial = new Material(shader) { name = "~ScrapMiteStrikeSectorMat" };
-            if (_attackSectorMaterial.HasProperty("_Surface"))
-            {
-                _attackSectorMaterial.SetFloat("_Surface", 1f);
-                _attackSectorMaterial.SetFloat("_Blend", 0f);
-                _attackSectorMaterial.SetFloat("_ZWrite", 0f);
-                _attackSectorMaterial.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
-                _attackSectorMaterial.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
-                _attackSectorMaterial.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-                _attackSectorMaterial.renderQueue = (int)RenderQueue.Transparent;
-            }
+            // The warning shader explicitly blends and leaves depth untouched.
+            // This also keeps its transparency in WebGL shader variants.
 
             var visual = new GameObject("~MiteStrikeSector");
             // Keep the ground marker out of the possibly scaled creature rig so
