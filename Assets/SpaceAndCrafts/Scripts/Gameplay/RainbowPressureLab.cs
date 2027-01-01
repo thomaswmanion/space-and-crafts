@@ -14,6 +14,18 @@ namespace SpaceAndCrafts.Gameplay
         public int Stage { get; private set; }
         public int Route { get; private set; }
         public float Pressure { get; private set; }
+        public bool IsVenting => Time.time < ventUntil;
+        public int CalibratedMask
+        {
+            get
+            {
+                int mask = 0;
+                for (int i = 0; i < Stage; i++) mask |= 1 << Destinations[i];
+                return mask;
+            }
+        }
+        public string GoalName => IsComplete ? "Calibrated" :
+            Stage == 0 ? "Lift piston" : Stage == 1 ? "Turn wheel" : "Fill reservoir";
         public bool IsComplete => Stage >= Destinations.Length;
         public int RequiredRoute => IsComplete ? -1 : Destinations[Stage];
         public Vector3 TargetPosition => transform.position + Vector3.back * 2f;
@@ -22,7 +34,7 @@ namespace SpaceAndCrafts.Gameplay
         public RainbowPressureValve Valve(int index) => valves != null && index >= 0 && index < valves.Length ? valves[index] : null;
         public string Instruction => IsComplete ? "Pressure routes calibrated" :
             $"Route {Stage + 1}/3 · Select channel {RequiredRoute + 1}, then spray the inlet";
-        private float nextShot;
+        private float nextShot, ventUntil;
         private TextMesh label;
         private RainbowPressureLabVisual visual;
 
@@ -64,20 +76,35 @@ namespace SpaceAndCrafts.Gameplay
             }
             var sign = new GameObject("Instructions");
             sign.transform.SetParent(transform, false);
-            sign.transform.localPosition = Vector3.up * 2.5f;
+            sign.transform.localPosition = Vector3.up * 3.4f;
             label = sign.AddComponent<TextMesh>();
-            label.fontSize = 40; label.characterSize = .025f;
+            label.fontSize = 48; label.characterSize = .07f;
             label.anchor = TextAnchor.MiddleCenter; label.alignment = TextAlignment.Center;
             label.color = new Color(1f, .86f, .42f);
-            sign.AddComponent<TrialLabelFacing>();
+            sign.AddComponent<ScreenSafeWorldLabel>();
+            var backing = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            backing.name = "Pressure guide backing";
+            backing.transform.SetParent(sign.transform, false);
+            backing.transform.localPosition = new Vector3(0f, 0f, .06f);
+            backing.transform.localScale = new Vector3(4.2f, 1.2f, .025f);
+            backing.GetComponent<Collider>().enabled = false;
+            var backingRenderer = backing.GetComponent<Renderer>();
+            backingRenderer.sharedMaterial = SpaceAndCrafts.Rendering.RuntimeSurfaceMaterials.OpaqueTemplate;
+            var backingColor = new MaterialPropertyBlock();
+            backingColor.SetColor("_BaseColor", new Color(.07f, .10f, .17f));
+            backingColor.SetColor("_Color", new Color(.07f, .10f, .17f));
+            backingRenderer.SetPropertyBlock(backingColor);
+            backingRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             Refresh();
         }
 
         public void Select(int route)
         {
             if (IsComplete || route < 0 || route > 2) return;
+            if (Route == route) return;
             Route = route;
             Pressure = 0f;
+            ventUntil = 0f;
             Refresh();
             GameplayFeedback.Toast($"Channel {Route + 1} selected. Spray the inlet.");
         }
@@ -89,10 +116,12 @@ namespace SpaceAndCrafts.Gameplay
             if (Route != RequiredRoute)
             {
                 Pressure = 0f;
-                GameplayFeedback.Toast("Water vents away. Select the requested channel.");
+                ventUntil = Time.time + 1.2f;
+                GameplayFeedback.Toast($"Channel {Route + 1} vents. {GoalName} needs channel {RequiredRoute + 1}.");
                 Refresh();
                 return true;
             }
+            ventUntil = 0f;
             Pressure = Mathf.Min(1f, Pressure + .25f);
             if (Pressure >= 1f)
             {
@@ -111,11 +140,20 @@ namespace SpaceAndCrafts.Gameplay
             return true;
         }
 
+        private void Update()
+        {
+            if (ventUntil > 0f && Time.time >= ventUntil)
+            {
+                ventUntil = 0f;
+                Refresh();
+            }
+        }
+
         private void Refresh()
         {
             if (label != null) label.text = IsComplete ? "Pressure lab complete" :
-                $"Pressure lab {Stage + 1}/3\nTarget {RequiredRoute + 1} · Selected {Route + 1}\nSpray inlet · {Mathf.RoundToInt(Pressure * 100)}%";
-            if (visual != null) visual.SetRouting(Route, Pressure, IsComplete);
+                $"Pressure lab {Stage + 1}/3 · {GoalName}\nTarget {RequiredRoute + 1} · Selected {Route + 1}\n{(IsVenting ? "Venting · change channel" : $"Spray inlet · {Mathf.RoundToInt(Pressure * 100)}%")}";
+            if (visual != null) visual.SetRouting(Route, Pressure, IsComplete, IsVenting, CalibratedMask);
         }
     }
 

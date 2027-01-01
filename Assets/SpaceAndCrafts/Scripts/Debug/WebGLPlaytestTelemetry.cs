@@ -111,6 +111,11 @@ namespace SpaceAndCrafts.Debugging
             public List<Target> summitStations = new();
             public bool[] summitMeasured = Array.Empty<bool>();
             public bool[] summitRecentUse = Array.Empty<bool>();
+            public int pressureLabStage = -1, pressureLabRoute, pressureLabRequired = -1, pressureLabFocus = -1, pressureLabMask;
+            public float pressureLabPressure;
+            public bool pressureLabVenting, pressureLabComplete;
+            public Vector3[] pressureLabValves = Array.Empty<Vector3>(), pressureLabSteering = Array.Empty<Vector3>();
+            public Vector3 pressureLabInlet, pressureLabViewport;
             public Vector3 sailLabTarget, sailLabAngleControl, sailLabLaunchControl;
             public int sailLabAngle, sailLabTrials = -1;
             public float sailLabDistance;
@@ -308,6 +313,33 @@ namespace SpaceAndCrafts.Debugging
             data.cameraView = ReadCameraView(camera, motor);
             var tracker = FindAnyObjectByType<SpaceAndCrafts.UI.ArrivalJournalTracker>();
             data.journalTrackedId = tracker != null ? tracker.TrackedIdForDiagnostics : "";
+            var pressureLab = FindAnyObjectByType<RainbowPressureLab>();
+            if (pressureLab != null)
+            {
+                data.pressureLabStage = pressureLab.Stage;
+                data.pressureLabRoute = pressureLab.Route;
+                data.pressureLabRequired = pressureLab.RequiredRoute;
+                data.pressureLabPressure = pressureLab.Pressure;
+                data.pressureLabVenting = pressureLab.IsVenting;
+                data.pressureLabComplete = pressureLab.IsComplete;
+                data.pressureLabMask = pressureLab.CalibratedMask;
+                data.pressureLabInlet = pressureLab.InletPosition;
+                if (camera != null) data.pressureLabViewport = camera.WorldToViewportPoint(pressureLab.InletPosition);
+                data.pressureLabValves = new Vector3[3];
+                data.pressureLabSteering = new Vector3[3];
+                var pressureFocus = motor != null ? motor.GetComponent<SplatInteractor>()?.CurrentFocus : null;
+                for (int i = 0; i < 3; i++)
+                {
+                    var valve = pressureLab.Valve(i);
+                    if (valve == null) continue;
+                    var point = valve.transform.position + Vector3.back * .75f;
+                    data.pressureLabValves[i] = point;
+                    data.pressureLabSteering[i] = point;
+                    if (pressureFocus == valve) data.pressureLabFocus = i;
+                    if (motor != null && RainbowTrailNavigator.TryGetSteeringPoint(motor.transform.position, point, out var steering))
+                        data.pressureLabSteering[i] = steering;
+                }
+            }
             var sailLab = FindAnyObjectByType<RainbowSailLab>();
             if (sailLab != null)
             {

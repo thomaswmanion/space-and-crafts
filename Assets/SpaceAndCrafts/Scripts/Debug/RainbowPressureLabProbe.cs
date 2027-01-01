@@ -45,7 +45,7 @@ namespace SpaceAndCrafts.Debugging
             Time.captureFramerate = 30;
             try
             {
-                bool wrongRejected = false;
+                bool wrongRejected = false, selectionRecovery = false;
                 for (int step = -1; step < 3; step++)
                 {
                     int route = step < 0 ? 0 : lab.RequiredRoute;
@@ -73,11 +73,23 @@ namespace SpaceAndCrafts.Debugging
                             input.DebugPulseWaterGun();
                             nextShot = Time.time + .7f;
                         }
+                        if (step == 0 && !selectionRecovery && lab.Pressure > 0f)
+                        {
+                            float pressure = lab.Pressure;
+                            lab.Select(route);
+                            bool retained = Mathf.Approximately(lab.Pressure, pressure);
+                            lab.Select((route + 1) % 3);
+                            bool reset = lab.Pressure == 0f;
+                            lab.Select(route);
+                            selectionRecovery = retained && reset && lab.Route == route;
+                            if (!selectionRecovery)
+                            { done(false, "Pressure retention or route reset failed."); yield break; }
+                        }
                         yield return null;
                         if (step < 0 && ability.LastWaterReactiveTargetTypeForDiagnostics == nameof(RainbowPressureLab)
                             && ability.LastWaterReceiveWaterShotAcceptedForDiagnostics)
                         {
-                            wrongRejected = lab.Stage == 0 && lab.Pressure == 0f;
+                            wrongRejected = lab.Stage == 0 && lab.Pressure == 0f && lab.IsVenting;
                             break;
                         }
                     }
@@ -87,7 +99,7 @@ namespace SpaceAndCrafts.Debugging
                 }
                 var disk = PlayerProgressSave.Load();
                 bool saved = disk.claimedWonderIds != null && disk.claimedWonderIds.Contains(RainbowPressureLab.RewardId);
-                done(lab.IsComplete && saved && wrongRejected, $"Wrong route rejected={wrongRejected}, stages={lab.Stage}, saved={saved}. Live interaction and water; positions staged.");
+                done(lab.IsComplete && saved && wrongRejected && selectionRecovery && lab.CalibratedMask == 7, $"Wrong route vented={wrongRejected}, selection recovery={selectionRecovery}, calibrated={lab.CalibratedMask}, stages={lab.Stage}, saved={saved}. Live interaction and water; positions staged.");
             }
             finally { input.DebugClear(); Time.captureFramerate = rate; }
         }
