@@ -23,6 +23,11 @@ namespace SpaceAndCrafts.Gameplay
         private TextMesh caption;
         private LineRenderer lightGuide;
         private Material lightMaterial;
+        private readonly Renderer[] samples = new Renderer[3];
+        private static readonly Color[] SampleColors = {
+            new Color(.3f,.85f,.95f), new Color(.95f,.52f,.35f), new Color(.98f,.82f,.32f)
+        };
+        private MaterialPropertyBlock sampleBlock;
         private InventoryComponent inventory;
         private int selected, running = -1;
         private float started;
@@ -51,6 +56,7 @@ namespace SpaceAndCrafts.Gameplay
 
         private void Start()
         {
+            sampleBlock = new MaterialPropertyBlock();
             inventory = FindAnyObjectByType<InventoryComponent>();
             var registry = SecretWonderRegistry.Ensure();
             for (int i = 0; i < 3; i++) measured[i] = registry.RestoreSavedClaim(RewardId + "_" + i);
@@ -65,6 +71,15 @@ namespace SpaceAndCrafts.Gameplay
             // responses visible before a sample is activated.
             Piece(transform, PrimitiveType.Cylinder, new Vector3(1.3f,.65f,0f),
                 new Vector3(.22f,.55f,.22f), new Color(.85f,.59f,.24f));
+            // Three colored samples show the available tests from the approach.
+            for (int i = 0; i < samples.Length; i++)
+                samples[i] = Piece(transform, PrimitiveType.Cube,
+                    new Vector3((i - 1) * .58f, .45f, -.95f),
+                    new Vector3(.4f,.22f,.4f), SampleColors[i]);
+            Piece(transform, PrimitiveType.Cylinder, new Vector3(0f,1.45f,1.1f),
+                new Vector3(.09f,1.4f,.09f), new Color(.65f,.4f,.21f));
+            Piece(transform, PrimitiveType.Sphere, new Vector3(0f,2.9f,1.1f),
+                Vector3.one * .38f, new Color(.98f,.82f,.32f));
             var beamShader = Resources.Load<Shader>("Rendering/TrailPaint");
             if (beamShader != null)
             {
@@ -91,7 +106,7 @@ namespace SpaceAndCrafts.Gameplay
             Refresh();
         }
 
-        private static void Piece(Transform root, PrimitiveType shape, Vector3 position, Vector3 scale, Color tint)
+        private static Renderer Piece(Transform root, PrimitiveType shape, Vector3 position, Vector3 scale, Color tint)
         {
             var piece = GameObject.CreatePrimitive(shape);
             piece.transform.SetParent(root, false);
@@ -102,6 +117,7 @@ namespace SpaceAndCrafts.Gameplay
             var block = new MaterialPropertyBlock();
             block.SetColor("_BaseColor", tint); block.SetColor("_Color", tint);
             renderer.SetPropertyBlock(block);
+            return renderer;
         }
 
         private bool Ready => inventory != null && inventory.Has(Pairs[selected, 0]) && inventory.Has(Pairs[selected, 1]);
@@ -119,6 +135,7 @@ namespace SpaceAndCrafts.Gameplay
             if (running >= 0) return false;
             if (!Ready) { GameplayFeedback.Toast("Gather both sample materials first."); return false; }
             running = selected; started = Time.time;
+            GameplayFeedback.Toast(Titles[selected] + " · testing response.");
             return true;
         }
 
@@ -164,6 +181,16 @@ namespace SpaceAndCrafts.Gameplay
 
         private void Refresh()
         {
+            for (int i = 0; i < samples.Length; i++)
+            {
+                if (samples[i] == null) continue;
+                samples[i].transform.localScale = i == selected
+                    ? new Vector3(.48f,.34f,.48f) : new Vector3(.4f,.22f,.4f);
+                var color = measured[i] ? Color.Lerp(SampleColors[i], Color.white, .35f) : SampleColors[i];
+                sampleBlock.SetColor("_BaseColor", color);
+                sampleBlock.SetColor("_Color", color);
+                samples[i].SetPropertyBlock(sampleBlock);
+            }
             if (caption != null) caption.text = "MATERIAL LAB · " + Titles[selected] + "\n"
                 + MaterialNames[selected] + " · " + (measured[selected] ? "Measured" : "Untested")
                 + "\nInteract to change · spray to test";

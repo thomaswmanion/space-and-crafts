@@ -97,6 +97,9 @@ namespace SpaceAndCrafts.Debugging
             public Vector3 counterweightTarget, counterweightLeftControl, counterweightRightControl, counterweightFinish;
             public int counterweightLeft = -1;
             public bool counterweightRight, counterweightBalanced, counterweightComplete;
+            public Vector3 materialLabTarget, materialLabViewport;
+            public int materialLabSelected = -1, materialLabMeasured = -1;
+            public bool materialLabRunning, materialLabComplete;
             public bool cameraGuideActive;
             public float cameraPitch;
             public int waterShots;
@@ -266,6 +269,16 @@ namespace SpaceAndCrafts.Debugging
                 var launchControl = sailLab.transform.Find("Launch cart");
                 if (angleControl != null) data.sailLabAngleControl = angleControl.position;
                 if (launchControl != null) data.sailLabLaunchControl = launchControl.position;
+            }
+            var materialLab = FindAnyObjectByType<RainbowMaterialBendLab>();
+            if (materialLab != null)
+            {
+                data.materialLabTarget = materialLab.Target;
+                if (camera != null) data.materialLabViewport = camera.WorldToViewportPoint(materialLab.Target);
+                data.materialLabSelected = materialLab.SelectedMode;
+                data.materialLabMeasured = materialLab.MeasuredCount;
+                data.materialLabRunning = materialLab.IsRunning;
+                data.materialLabComplete = materialLab.Completed;
             }
             var counterweight = FindAnyObjectByType<RainbowCounterweightCrossing>();
             if (counterweight != null)

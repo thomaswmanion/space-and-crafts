@@ -1,3 +1,8 @@
+**Iteration 3162:** Browser keyboard and mouse play completed all three Material Bend Lab tests. Crafting **89/100**. Overall **570/12 = 47.50 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3162-LabWalk.md).
+
+- [ ] Give the Material Bend Lab a physical base and improve its label contrast; the browser completion capture shows Splat partly occluded by the bench. Verify ordinary interaction after the change.
+- [ ] Measure activity density and walk the connected land in browser play.
+
 **Iteration 3160:** Material Bend Lab and capsule-connected land measurement added. Staged Unity checks passed. Crafting **88/100**. Overall **569/12 = 47.42 (47 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3160-MaterialLand.md).
 
 - [ ] Verify natural discovery and water aiming at Material Bend Lab. Measure activity density and walk the connected land in browser play.
