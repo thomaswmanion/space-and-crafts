@@ -10,6 +10,7 @@ namespace SpaceAndCrafts.Gameplay
     {
         public const string RewardId = "rainbow_pressure_lab";
         public const string Title = "Pressure Routing Lab";
+        public static readonly Vector3 SiteAnchor = new Vector3(-18f, 0f, 12f);
         private static readonly int[] Destinations = { 1, 0, 2 };
         public int Stage { get; private set; }
         public int Route { get; private set; }
@@ -41,7 +42,7 @@ namespace SpaceAndCrafts.Gameplay
         public static void Create(Transform parent)
         {
             if (parent == null || parent.Find("RainbowPressureLab") != null) return;
-            var p = new Vector3(-8f, 0f, 13f);
+            var p = SiteAnchor;
             if (!Physics.Raycast(p + Vector3.up * 25f, Vector3.down, out var hit, 55f,
                 SpaceAndCrafts.Player.SplatMotor.DefaultWalkableGroundMask, QueryTriggerInteraction.Ignore)
                 || hit.normal.y < .72f) return;

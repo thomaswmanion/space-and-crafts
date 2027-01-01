@@ -159,7 +159,7 @@ async function main() {
     await move();
     for(let i=0;i<45;i++){
       const s=await snapshot(),v=s.pressureLabViewport;
-      if(v.z>0 && Math.abs(v.x-.5)<.025 && Math.abs(v.y-.5)<.025)return {x,y};
+      if(v.z>0 && Math.hypot((v.x-.5)*1.6,v.y-.5)<.052)return {x,y};
       let dx=(v.x-.5)*r.w*.8,dy=(.5-v.y)*r.h*.8;
       if(v.z<=0){
         const q=s.pressureLabInlet;
@@ -209,6 +209,14 @@ async function main() {
     if(state.pressureLabStage!==0 || state.pressureLabValves?.length!==3)throw Error('Fresh pressure lab unavailable');
     const wrong=(state.pressureLabRequired+1)%3;
     await select(wrong);
+    await aimAtInlet();
+    await sleep(500);
+    state=await snapshot();
+    const sight={inlet:state.pressureLabSightClear,player:state.cameraView?.clearSamples,
+      blocker:state.pressureLabSightBlocker||''};
+    mark('approach-sightline',sight);
+    await shot('PressureApproach');
+    if(sight.inlet<2 || sight.player<2)throw Error('Approach sightline blocked: '+JSON.stringify(sight));
     state=await sprayUntil(s=>s.pressureLabVenting && s.pressureLabStage===0);
     mark('wrong-route-vented',{route:state.pressureLabRoute,pressure:state.pressureLabPressure});
     await shot('PressureVent');

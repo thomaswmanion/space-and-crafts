@@ -1,6 +1,10 @@
+**Iteration 3212:** Moved the Pressure Lab to a clearer hillside. Unity and WebGL passed the approach and calibration checks. Overall **578/12 = 48.17 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3212-PressureSite.md).
+
+- [ ] Review the lab sign, nearby tree silhouettes and controls in human play. Collider samples cannot establish renderer-only visibility or controller feel.
+
 **Iteration 3210:** The Pressure Routing Lab shows selected water flow, venting and three working outputs. Unity and WebGL input checks passed calibration and recovery. Overall **578/12 = 48.17 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3210-PressureLab.md).
 
-- [ ] Improve the Pressure Lab approach sightline. Nearby foreground craft props partially cover Splat and the apparatus in the browser capture. Review with a human player.
+- [x] Improve the Pressure Lab approach sightline. Resolved in 3212 with ground and collider checks and browser captures. Human review remains open.
 
 **Iteration 3208:** A walkable earthen shoulder now connects the Ribbon Bridge to its banks after deployment. Unity’s staged return reached the bank with 27/28 grounded frames. World design **88/100**. Overall **578/12 = 48.17 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3208-BridgeLandReturn.md).
 

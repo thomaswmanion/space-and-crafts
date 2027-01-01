@@ -113,6 +113,8 @@ namespace SpaceAndCrafts.Debugging
             public bool[] summitRecentUse = Array.Empty<bool>();
             public int pressureLabStage = -1, pressureLabRoute, pressureLabRequired = -1, pressureLabFocus = -1, pressureLabMask;
             public float pressureLabPressure;
+            public int pressureLabSightClear;
+            public string pressureLabSightBlocker;
             public bool pressureLabVenting, pressureLabComplete;
             public Vector3[] pressureLabValves = Array.Empty<Vector3>(), pressureLabSteering = Array.Empty<Vector3>();
             public Vector3 pressureLabInlet, pressureLabViewport;
@@ -324,7 +326,32 @@ namespace SpaceAndCrafts.Debugging
                 data.pressureLabComplete = pressureLab.IsComplete;
                 data.pressureLabMask = pressureLab.CalibratedMask;
                 data.pressureLabInlet = pressureLab.InletPosition;
-                if (camera != null) data.pressureLabViewport = camera.WorldToViewportPoint(pressureLab.InletPosition);
+                if (camera != null)
+                {
+                    data.pressureLabViewport = camera.WorldToViewportPoint(pressureLab.InletPosition);
+                    // Physical occlusion samples for the inlet; renderer-only props
+                    // still require a visual review of the captured view.
+                    for (int sample = 0; sample < 3; sample++)
+                    {
+                        var target = pressureLab.InletPosition + Vector3.up * ((sample - 1) * .22f);
+                        var delta = target - camera.transform.position;
+                        float distance = delta.magnitude;
+                        if (distance < .01f) { data.pressureLabSightClear++; continue; }
+                        int count = Physics.RaycastNonAlloc(camera.transform.position, delta / distance,
+                            sightBuffer, distance, ~0, QueryTriggerInteraction.Ignore);
+                        int nearest = -1;
+                        for (int hitIndex = 0; hitIndex < count; hitIndex++)
+                        {
+                            var collider = sightBuffer[hitIndex].collider;
+                            if (collider == null || collider.GetComponentInParent<RainbowPressureLab>() != null
+                                || collider.GetComponentInParent<SplatMotor>() != null) continue;
+                            if (nearest < 0 || sightBuffer[hitIndex].distance < sightBuffer[nearest].distance)
+                                nearest = hitIndex;
+                        }
+                        if (nearest < 0) data.pressureLabSightClear++;
+                        else data.pressureLabSightBlocker = sightBuffer[nearest].collider.name;
+                    }
+                }
                 data.pressureLabValves = new Vector3[3];
                 data.pressureLabSteering = new Vector3[3];
                 var pressureFocus = motor != null ? motor.GetComponent<SplatInteractor>()?.CurrentFocus : null;
