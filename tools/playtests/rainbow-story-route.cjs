@@ -138,20 +138,26 @@ async function main() {
   let meadowAudio = null, creekAudio = null, abilityReview = null;
   if (process.env.ABILITY_REVIEW === '1') {
     const snapshot = () => evaljs('window.spaceAndCraftsPlaytest');
-    const press = async k => { await key(k, true); await sleep(180); await key(k, false); await sleep(350); };
+    const observe = async predicate => {
+      let sample = await snapshot();
+      const deadline = Date.now() + 6000;
+      while (!predicate(sample) && Date.now() < deadline) {
+        await sleep(250); sample = await snapshot();
+      }
+      return sample;
+    };
+    const press = async k => {
+      await key(k, true); await sleep(700); await key(k, false); await sleep(250);
+    };
     await press('Shift');
-    const activated = await snapshot();
+    const activated = await observe(s => s?.abilityInvisible && s.abilityCooldown > 0);
     await press('Shift');
-    const repeated = await snapshot();
+    const repeated = await observe(s => /already active/i.test(s?.abilityFeedback || ''));
     await press('f');
-    const blocked = await snapshot();
-    let expired = blocked;
-    const deadline = Date.now() + 8000;
-    while (expired?.abilityInvisible && Date.now() < deadline) {
-      await sleep(250); expired = await snapshot();
-    }
+    const blocked = await observe(s => /paper gate|slip is unavailable/i.test(s?.abilityFeedback || ''));
+    await observe(s => s?.abilityInvisible === false);
     await press('Shift');
-    const recharge = await snapshot();
+    const recharge = await observe(s => /recharge|ready|cooldown/i.test(s?.abilityFeedback || ''));
     abilityReview = {
       activated: activated?.abilityInvisible === true && activated.abilityCooldown > 0,
       repeated: repeated?.abilityInvisible === true && /active/i.test(repeated.abilityFeedback || ''),

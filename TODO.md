@@ -1,3 +1,7 @@
+**Iteration 3204:** Splat’s field kit explains cloak activation, repeated presses, recharge and blocked phase. Unity’s gate probe and the continuous WebGL rescue route passed. Movement and abilities **42/100**. Overall **577/12 = 48.08 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3204-FieldAbilities.md).
+
+- [ ] Review field-kit feedback at normal display sizes and with a physical controller. Automated telemetry verifies state and messages, not visual legibility.
+
 **Iteration 3202:** Arrival now blends a separate running-water loop into the meadow wind near the Castle creek and Creekside lookout. Unity gain/mute checks and the continuous browser route passed. Audio **32/100**. Overall **576/12 = 48.00**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3202-CreekAudio.md).
 
 - [ ] Listen to the creek transition on headphones and speakers, including pause ducking and WebGL audio startup. Gain measurements do not establish perceived mix quality.
