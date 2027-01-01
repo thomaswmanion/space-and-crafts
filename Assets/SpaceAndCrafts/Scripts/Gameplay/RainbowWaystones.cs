@@ -11,7 +11,7 @@ namespace SpaceAndCrafts.Gameplay
     public sealed class RainbowWaystones : MonoBehaviour
     {
         public const int CreekIndex = RainbowExpanseLandmarks.RegionCount;
-        private const int Count = CreekIndex + 1;
+        public const int Count = CreekIndex + 1;
         private static string Name(int i) => i == CreekIndex ? "Creekside" : RainbowExpanseLandmarks.RegionName(i);
         private readonly Stone[] stones = new Stone[Count];
         private SplatMotor motor;
@@ -27,6 +27,15 @@ namespace SpaceAndCrafts.Gameplay
         private Material surface;
 
         public bool IsOpen => open;
+        public Transform StonePosition(int i) => i >= 0 && i < Count && stones[i] != null ? stones[i].transform : null;
+        public bool IsActivated(int i) => Available(i);
+        public bool IsAwakened(int index) => Available(index);
+        public bool TryGetStonePosition(int index, out Vector3 position)
+        {
+            var stone = StonePosition(index);
+            position = stone != null ? stone.position : Vector3.zero;
+            return stone != null;
+        }
 
         public static void Create(Transform parent)
         {
@@ -101,6 +110,8 @@ namespace SpaceAndCrafts.Gameplay
             private RainbowWaystones owner;
             private int index;
             private Transform gem;
+            private TextMesh label;
+            private bool lastActive;
             public override string DisplayPrompt => PlayerProgressSave.HasRainbowWaystone(Id(index))
                 ? "Travel from waystone" : "Awaken waystone";
             public void Setup(RainbowWaystones host, int i)
@@ -120,10 +131,31 @@ namespace SpaceAndCrafts.Gameplay
                 gem.SetParent(transform, false);
                 gem.localPosition = Vector3.up * 1.65f;
                 owner.Piece(gem, PrimitiveType.Cube, Vector3.zero, new Vector3(.6f,.85f,.6f), teal, new Vector3(0,45,25));
+                var sign = new GameObject("Waystone guide");
+                sign.transform.SetParent(transform, false);
+                sign.transform.localPosition = Vector3.up * 2.65f;
+                label = sign.AddComponent<TextMesh>();
+                label.fontSize = 48;
+                label.characterSize = .035f;
+                label.anchor = TextAnchor.MiddleCenter;
+                label.alignment = TextAlignment.Center;
+                label.color = new Color(1f,.84f,.4f);
+                sign.AddComponent<ScreenSafeWorldLabel>();
+                owner.Piece(sign.transform, PrimitiveType.Cube, new Vector3(0,0,.06f),
+                    new Vector3(3.1f,.65f,.025f), new Color(.07f,.10f,.17f), Vector3.zero);
+                RefreshLabel();
+            }
+            private void RefreshLabel()
+            {
+                lastActive = PlayerProgressSave.HasRainbowWaystone(Id(index));
+                if (label != null) label.text = Name(index) + "\n" +
+                    (lastActive ? "Awakened · Interact to travel" : "Interact to awaken");
             }
             private void Update()
             {
-                if (gem != null && PlayerProgressSave.HasRainbowWaystone(Id(index)))
+                bool active = PlayerProgressSave.HasRainbowWaystone(Id(index));
+                if (active != lastActive) RefreshLabel();
+                if (gem != null && active)
                     gem.Rotate(Vector3.up, 35f * Time.deltaTime, Space.Self);
             }
             protected override void HandleInteract(GameObject interactor)
@@ -208,9 +240,14 @@ namespace SpaceAndCrafts.Gameplay
                 motor.transform.position = dest;
                 controller.enabled = enabled;
                 motor.HardResetState();
+                var rig = FindAnyObjectByType<SpaceAndCrafts.Cameras.PlatformingCameraRig>();
+                if (rig != null) rig.SnapAfterTravel();
                 Close();
+                GameplayFeedback.Toast("Arrived at " + Name(i));
+
                 return true;
             }
+            GameplayFeedback.Toast("Landing area is blocked. Try another waystone.");
             return false;
         }
 

@@ -1,3 +1,7 @@
+**Iteration 3168:** Regional atlas guidance now points to waystones and shows activation status. Travel resets the camera and reports blocked landings. Overall **570/12 = 47.50 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3168-WaystoneTravel.md).
+
+- [ ] Verify long-distance waystone travel in WebGL. Measure activity density across connected land.
+
 **Iteration 3166:** Nearby Material Bend Lab labels now avoid sampled HUD regions. Browser checks passed. Overall **570/12 = 47.50 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3166-ScreenSafeLabels.md).
 
 - [ ] Review other world signs and portrait layouts. Measure activity density across connected land.

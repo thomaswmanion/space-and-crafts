@@ -43,6 +43,7 @@ namespace SpaceAndCrafts.Gameplay
         private RainbowSailLab sailLab;
         private RainbowCounterweightCrossing counterweight;
         private RainbowMaterialBendLab materialLab;
+        private RainbowWaystones waystones;
         private RainbowFieldSupplyExpedition fieldSupply;
         private RainbowTurbineSurvey turbine;
         private RainbowMaterialWorkshop workshop;
@@ -355,8 +356,11 @@ namespace SpaceAndCrafts.Gameplay
                 default: return "";
             }
         }
-        private static Vector3 RegionDestination(int i)
-            => i == 0 ? RainbowRibbonSculpture.Location : RainbowExpanseLandmarks.RegionCenter(i);
+        private Vector3 RegionDestination(int i)
+        {
+            if (waystones != null && waystones.TryGetStonePosition(i, out var stone)) return stone;
+            return i == 0 ? RainbowRibbonSculpture.Location : RainbowExpanseLandmarks.RegionCenter(i);
+        }
 
         private Vector3 Position(Section s, int i)
         {
@@ -397,7 +401,10 @@ namespace SpaceAndCrafts.Gameplay
         {
             switch (s)
             {
-                case Section.Regions: return visited[i] ? "Visited" : i == 0 ? "Ribbon sculpture · landmark" : "Landmark";
+                case Section.Regions:
+                    if (waystones != null && waystones.TryGetStonePosition(i, out _))
+                        return waystones.IsAwakened(i) ? "Waystone awakened · travel available" : "Find and awaken the waystone";
+                    return visited[i] ? "Visited" : i == 0 ? "Ribbon sculpture · landmark" : "Landmark";
                 case Section.Quests:
                     if (IsMaterialLab(i)) return materialLab.Instruction;
                     if (IsHubJet(i)) return hubJet.IsComplete ? "Experiment complete" : hubJet.HasLanding ? "Spray your Jet and land in the gold circle" : "Combine Resin + Coil, then place a Jet on level hub ground";
@@ -489,6 +496,7 @@ namespace SpaceAndCrafts.Gameplay
                 if (sailLab == null) sailLab = FindAnyObjectByType<RainbowSailLab>();
                 if (counterweight == null) counterweight = FindAnyObjectByType<RainbowCounterweightCrossing>();
                 if (materialLab == null) materialLab = FindAnyObjectByType<RainbowMaterialBendLab>();
+                if (waystones == null) waystones = FindAnyObjectByType<RainbowWaystones>();
                 if (fieldSupply == null) fieldSupply = FindAnyObjectByType<RainbowFieldSupplyExpedition>();
                 if (turbine == null) turbine = FindAnyObjectByType<RainbowTurbineSurvey>();
                 if (workshop == null) workshop = FindAnyObjectByType<RainbowMaterialWorkshop>();

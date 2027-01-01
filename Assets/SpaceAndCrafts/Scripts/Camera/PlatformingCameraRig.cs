@@ -162,6 +162,15 @@ namespace SpaceAndCrafts.Cameras
             _lensAttentionOffset = Vector3.zero;
         }
 
+        /// <summary>Reset follow smoothing immediately after a long-distance travel.</summary>
+        public void SnapAfterTravel()
+        {
+            HandlePlayerRespawned();
+            _pitch = startingPitch;
+            _currentDistance = settings != null ? settings.Distance : 6.6f;
+            _currentHeightOffset = settings != null ? settings.Height : 2.15f;
+        }
+
         private void Start()
         {
             _pitch = Mathf.Clamp(_pitch, settings != null ? settings.MinPitch : -18f, 28f);
