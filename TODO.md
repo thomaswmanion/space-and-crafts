@@ -1,3 +1,7 @@
+**Iteration 3200:** Splat’s authored body no longer samples directional shadows, reducing faceted self-shadowing in close-up. The shell still casts shadows. Front and angled Unity comparisons and WebGL motion/orbit checks passed. Splat **44/100**. Overall **575/12 = 47.92 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3200-SplatShell.md).
+
+- [ ] Recheck Splat in the rescue close-up and varied lighting. Disabling shell shadow reception removes cap-to-face shadows as well as self-shadow artifacts.
+
 **Iteration 3198:** Added staggered King celebration ribbons and original reveal, wave and road unlock sound cues. The staged Unity finale and browser rescue passed. Ribbon visibility and audible mix still need visual and listening review. Overall **574/12 = 47.83 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3198-KingCelebration.md).
 
 - [ ] Review the celebration ribbons in the King close-up and listen to the three cues in play. The captured Splat close-up shows facial speckling; resolve the visible surface artifacts.

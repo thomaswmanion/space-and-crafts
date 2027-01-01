@@ -1785,6 +1785,7 @@ namespace SpaceAndCrafts.Art
 
             if (hasAuthoredOdysseyHero)
             {
+                StabilizeOdysseyBodyShadows(visual);
                 foreach (var candidate in visual.GetComponentsInChildren<Transform>(true))
                 {
                     if (candidate == null) continue;
@@ -1887,6 +1888,42 @@ namespace SpaceAndCrafts.Art
                 glintRenderer.sharedMaterial = catchlightMaterial;
                 glintRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 glintRenderer.receiveShadows = false;
+            }
+        }
+
+        private static void StabilizeOdysseyBodyShadows(Transform visual)
+        {
+            // The authored shell is small on screen. Directional shadow-map
+            // self sampling can stipple its curved face at gameplay distance.
+            // Keep the shell's authored texture and lighting response, while
+            // leaving its shadow casting and the other materials untouched.
+            var owner = visual.GetComponentInParent<SplatVisualRepair>();
+            if (owner == null) return;
+
+            foreach (var skin in visual.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                if (skin == null || skin.sharedMesh == null
+                    || !(skin.name == "Splat_Hero_Mesh" || skin.sharedMesh.name.Contains("Splat_Hero")))
+                    continue;
+
+                var materials = skin.sharedMaterials;
+                var changed = false;
+                for (var i = 0; i < materials.Length; i++)
+                {
+                    var source = materials[i];
+                    if (source == null || !source.name.StartsWith("Mat_Splat_Body", System.StringComparison.OrdinalIgnoreCase)
+                        || source.name.EndsWith("_StableShell", System.StringComparison.Ordinal)
+                        || !source.HasProperty("_ReceiveShadows"))
+                        continue;
+
+                    var shell = new Material(source) { name = source.name + "_StableShell" };
+                    shell.SetFloat("_ReceiveShadows", 0f);
+                    shell.EnableKeyword("_RECEIVE_SHADOWS_OFF");
+                    materials[i] = shell;
+                    owner._ownedSurfaceMaterials.Add(shell);
+                    changed = true;
+                }
+                if (changed) skin.sharedMaterials = materials;
             }
         }
 

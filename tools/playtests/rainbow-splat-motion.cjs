@@ -150,7 +150,8 @@ async function main() {
         || !s.splatSurfaces?.length || s.splatSurfaces.some(m => !m.shaderSupported))
       throw Error('Invalid Splat visual at ' + name + ': ' + JSON.stringify({
         visual:s.splatVisualName, skinned:s.splatSkinnedCount, surfaces:s.splatSurfaces}));
-    const body = s.splatSurfaces.find(m => m.material === 'Mat_Splat_Body');
+    const body = s.splatSurfaces.find(m => m.material === 'Mat_Splat_Body'
+      || m.material === 'Mat_Splat_Body_StableShell');
     const eye = s.splatSurfaces.find(m => m.material === 'Mat_Splat_Eye');
     const tealPack = s.splatSurfaces.some(m => m.material === 'Mat_Splat_FieldPack'
       && m.color.g > m.color.r * 2 && m.color.b > m.color.r * 2);
