@@ -444,6 +444,14 @@ namespace SpaceAndCrafts.EditorTools
             if (EditorApplication.isPlayingOrWillChangePlaymode)
                 SessionState.SetBool("SpaceAndCrafts.RainbowFieldPairs", true);
         }
+        [MenuItem("Space & Crafts/Run Rainbow Materials and Connected Land (Isolated Save)")]
+        public static void RunRainbowMaterialsAndLand()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.RainbowMaterialsAndLand", true);
+        }
+
         [MenuItem("Space & Crafts/Run Arrival Camera Bounds (Isolated Save)")]
         public static void RunArrivalCameraBounds()
         {

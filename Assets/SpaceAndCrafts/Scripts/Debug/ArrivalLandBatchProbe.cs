@@ -430,6 +430,16 @@ namespace SpaceAndCrafts.Debugging
                 Finish(passed, report ?? "Field pair probe did not finish.");
                 yield break;
             }
+            if (UnityEditor.SessionState.GetBool("SpaceAndCrafts.RainbowMaterialsAndLand", false))
+            {
+                UnityEditor.SessionState.EraseBool("SpaceAndCrafts.RainbowMaterialsAndLand");
+                bool materialPassed = false, landPassed = false;
+                string materialReport = null, landReport = null;
+                yield return RainbowMaterialPropertiesProbe.Run((ok, msg) => { materialPassed = ok; materialReport = msg; });
+                yield return RainbowConnectedLandProbe.Run((ok, msg) => { landPassed = ok; landReport = msg; });
+                Finish(materialPassed && landPassed, materialReport + " " + landReport);
+                yield break;
+            }
             if (UnityEditor.SessionState.GetBool("SpaceAndCrafts.ArrivalCameraBounds", false))
             {
                 UnityEditor.SessionState.EraseBool("SpaceAndCrafts.ArrivalCameraBounds");

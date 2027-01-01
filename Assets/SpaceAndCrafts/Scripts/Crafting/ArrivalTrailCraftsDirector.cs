@@ -173,6 +173,7 @@ namespace SpaceAndCrafts.Crafting
             RainbowFieldDeposits.Create(transform);
             RainbowAdvancedFieldCrafts.Create(transform);
             RainbowFieldPairInventions.Create(transform);
+            RainbowMaterialBendLab.Create(transform);
             RainbowPressureTrial.Create(transform);
             RainbowHubJetExperiment.Create(transform);
             RainbowBalanceGarden.Create(transform);

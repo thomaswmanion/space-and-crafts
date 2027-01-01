@@ -1,3 +1,7 @@
+**Iteration 3160:** Material Bend Lab and capsule-connected land measurement added. Staged Unity checks passed. Crafting **88/100**. Overall **569/12 = 47.42 (47 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3160-MaterialLand.md).
+
+- [ ] Verify natural discovery and water aiming at Material Bend Lab. Measure activity density and walk the connected land in browser play.
+
 **Iteration 3158:** Objective text, pause rows and the atlas entry are clearer. The WebGL page has a dark space backdrop and accessible fullscreen button. Browser UI and motion checks passed. UI **59/100**. Overall **568/12 = 47.33 (47 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3158-Interface.md).
 
 - [ ] Review portrait and physical-controller focus across pause and atlas.
