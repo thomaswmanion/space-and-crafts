@@ -159,7 +159,7 @@ namespace SpaceAndCrafts.UI
             title.rectTransform.anchorMax = new Vector2(0.95f, 0.97f);
             title.rectTransform.offsetMin = Vector2.zero;
             title.rectTransform.offsetMax = Vector2.zero;
-            RuntimeUiFactory.SetBestFit(title, 11, 13);
+            RuntimeUiFactory.SetBestFit(title, 13, 16);
 
             _waterText = CreateRow(panel, "WaterGun", 0.53f, 0.76f, RuntimeUiFactory.SkyCyan);
             _shimmerText = CreateRow(panel, "Shimmer", 0.28f, 0.51f, new Color(0.79f, 0.64f, 1f, 1f));
@@ -260,7 +260,7 @@ namespace SpaceAndCrafts.UI
             label.rectTransform.anchorMax = new Vector2(0.97f, 0.95f);
             label.rectTransform.offsetMin = Vector2.zero;
             label.rectTransform.offsetMax = Vector2.zero;
-            RuntimeUiFactory.SetBestFit(label, 11, 14);
+            RuntimeUiFactory.SetBestFit(label, 13, 16);
             return label;
         }
 
@@ -300,8 +300,8 @@ namespace SpaceAndCrafts.UI
                 // Always stay sleek & compact in landscape so the world breathes
                 // and bottom-center/bottom-right HUD elements never collide.
                 _panelRect.anchorMin = new Vector2(0.018f, 0.018f);
-                _panelRect.anchorMax = new Vector2(Mathf.Min(0.46f, 0.018f + 0.237f * _lastTextScale),
-                    Mathf.Min(0.32f, 0.018f + 0.144f * _lastTextScale));
+                _panelRect.anchorMax = new Vector2(Mathf.Min(0.46f, 0.018f + 0.268f * _lastTextScale),
+                    Mathf.Min(0.32f, 0.018f + 0.17f * _lastTextScale));
             }
         }
 

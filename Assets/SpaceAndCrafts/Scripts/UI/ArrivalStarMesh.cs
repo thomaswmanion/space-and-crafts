@@ -26,10 +26,22 @@ namespace SpaceAndCrafts.UI
             var bandNormal = Vector3.Cross(
                 camera.ViewportPointToRay(new Vector3(.12f, .84f, 1)).direction,
                 camera.ViewportPointToRay(new Vector3(.88f, .99f, 1)).direction).normalized;
+            // Small stellar nurseries in the upper sky, anchored in world space.
+            var clusterDirections = new Vector3[5];
+            for (var c = 0; c < clusterDirections.Length; c++)
+                clusterDirections[c] = camera.ViewportPointToRay(new Vector3(
+                    .12f + .19f * c, .87f + .09f * (c % 2), 1f)).direction.normalized;
             for (var i = 0; i < StarCount; i++)
             {
                 Vector3 direction;
-                do
+                if (i >= StarCount - 320)
+                {
+                    var clusterCenter = clusterDirections[(i - (StarCount - 320)) / 64];
+                    var offset = new Vector3((float)random.NextDouble() - .5f,
+                        (float)random.NextDouble() - .5f, (float)random.NextDouble() - .5f);
+                    direction = (clusterCenter + offset * .13f).normalized;
+                }
+                else do
                 {
                     var y = Mathf.Lerp(-.3f, 1f, (float)random.NextDouble());
                     var angle = (float)random.NextDouble() * Mathf.PI * 2f;
@@ -38,9 +50,9 @@ namespace SpaceAndCrafts.UI
                     // One quarter of the stars occupy a gently scattered band.
                 } while (i >= 4200 && Mathf.Abs(Vector3.Dot(direction, bandNormal)) >
                          Mathf.Lerp(.025f, .14f, (float)random.NextDouble()));
-                var glint = i % 23 == 0;
+                var glint = i % 13 == 0;
                 var size = radius * (glint
-                    ? Mathf.Lerp(.014f, .024f, (float)random.NextDouble())
+                    ? Mathf.Lerp(.017f, .030f, (float)random.NextDouble())
                     : Mathf.Lerp(.0035f, .009f, (float)random.NextDouble()));
                 var center = direction * radius * Mathf.Lerp(.975f, 1f, (float)random.NextDouble());
                 var right = Vector3.Cross(Vector3.up, direction);

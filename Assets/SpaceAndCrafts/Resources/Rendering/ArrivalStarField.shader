@@ -53,7 +53,10 @@ Shader "SpaceAndCrafts/ArrivalStarField"
                 float2 ray = saturate(1.0 - abs(p));
                 float crossRay = max(pow(saturate(1.0 - abs(p.x) * 9.0), 2.0) * ray.y,
                                      pow(saturate(1.0 - abs(p.y) * 9.0), 2.0) * ray.x);
-                float shape = saturate(core + halo * 0.56 + crossRay * input.variation.y);
+                float diagonal = pow(saturate(1.0 - abs(p.x - p.y) * 13.0), 2.0)
+                    * saturate(1.0 - r) * 0.24;
+                float shape = saturate(core + halo * 0.56
+                    + (crossRay + diagonal) * input.variation.y);
                 float twinkle = 0.83 + 0.17 * sin(_Time.y * (0.7 + input.variation.y * 0.6) + input.variation.x);
                 // A cool outer edge holds the silhouette against bright painted clouds.
                 // The warm center and cross rays stay legible against dark sky.

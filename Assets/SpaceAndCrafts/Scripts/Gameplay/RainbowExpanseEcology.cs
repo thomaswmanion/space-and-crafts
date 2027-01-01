@@ -8,13 +8,13 @@ namespace SpaceAndCrafts.Gameplay
     public sealed class RainbowExpanseEcology : MonoBehaviour
     {
         private static readonly int[,] Links = { {0,1},{0,2},{1,2},{1,3},{2,4},{3,4},{3,5},{4,5} };
-        private static readonly Color Stem = new Color(.29f,.48f,.22f);
-        private static readonly Color Leaf = new Color(.39f,.68f,.30f);
-        private static readonly Color Gold = new Color(.98f,.72f,.25f);
-        private static readonly Color Paper = new Color(.89f,.80f,.58f);
-        private static readonly Color Teal = new Color(.18f,.74f,.67f);
-        private static readonly Color Violet = new Color(.61f,.40f,.88f);
-        private static readonly Color Coral = new Color(.94f,.40f,.40f);
+        private static readonly Color Stem = new Color(.26f,.40f,.21f);
+        private static readonly Color Leaf = new Color(.36f,.56f,.28f);
+        private static readonly Color Gold = new Color(.88f,.66f,.29f);
+        private static readonly Color Paper = new Color(.81f,.74f,.55f);
+        private static readonly Color Teal = new Color(.24f,.58f,.49f);
+        private static readonly Color Violet = new Color(.53f,.39f,.72f);
+        private static readonly Color Coral = new Color(.81f,.39f,.36f);
         private readonly List<Mesh> meshes = new List<Mesh>();
         private readonly Vector2[] centers = new Vector2[6];
         private Material material;
@@ -182,6 +182,21 @@ namespace SpaceAndCrafts.Gameplay
             {
                 if(region==0 || region==1)
                 {
+                    if (variation < .32f)
+                    {
+                        // Lower, unflowered folded fans break up repeated blossoms.
+                        // Use the same mesh budget as the three-petal flower below.
+                        for (int j=0;j<3;j++)
+                        {
+                            float a=angle+j*2.0944f;
+                            var d=new Vector3(Mathf.Cos(a),0,Mathf.Sin(a));
+                            var s=new Vector3(-d.z,0,d.x);
+                            var tint=Color.Lerp(Stem,Leaf,.55f+j*.18f);
+                            Petal(p,p+d*(.34f+variation*.35f)*size
+                                +Vector3.up*(.25f+j*.10f)*size,s*.085f*size,tint);
+                        }
+                        return;
+                    }
                     // Low folded meadow leaves with a bright paper blossom.
                     float h=(.42f+variation*.34f)*size;
                     var top=p+Vector3.up*h;

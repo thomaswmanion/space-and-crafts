@@ -1,3 +1,7 @@
+**Iteration 3156:** The sky has stellar clusters and stronger glints, outer-land flora has softer colors and folded fans, and the Field Kit is larger. WebGL smoke and the opening capture passed. Visual direction **44/100**. Overall **567/12 = 47.25 (47 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3156-SkyLand.md).
+
+- [ ] Review outer-land foliage and long rebound labels in natural play.
+
 **Iteration 3154:** Camera sight checks include shoulders and contact ripples have feathered edges. Isolated geometry and contact checks and clean WebGL smoke passed. Scores unchanged. Overall **566/12 = 47.17 (47 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3154-CameraContact.md).
 
 - [ ] Review camera obstruction and contact ripples in natural play.
