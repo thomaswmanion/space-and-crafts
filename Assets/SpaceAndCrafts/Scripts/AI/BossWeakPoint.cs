@@ -35,6 +35,7 @@ namespace SpaceAndCrafts.AI
         private Vector3 _restLocalPosition;
         private bool _hasRestPosition;
         private Transform _exposureFacing;
+        private readonly RaycastHit[] _relayGroundHits = new RaycastHit[16];
         private Collider _bodyBlocker;
         private LineRenderer _relayLink;
         private Material _relayLinkMaterial;
@@ -205,6 +206,24 @@ namespace SpaceAndCrafts.AI
             Vector3 surface = _bodyBlocker.ClosestPoint(_bodyBlocker.bounds.center + forward * 100f);
             float extension = Mathf.Max(0f, Vector3.Dot(surface - anchor, forward) + .8f);
             Vector3 target = anchor + forward * extension;
+            // Keep the strike at jump height above the actual approach surface.
+            // The chest anchor can sit high on the commissioned chassis, and
+            // terrain height varies around the courtyard.
+            var groundOrigin = target + Vector3.up * 5f;
+            var count = Physics.RaycastNonAlloc(groundOrigin, Vector3.down, _relayGroundHits,
+                12f, 1 << 0, QueryTriggerInteraction.Ignore);
+            float nearest = float.PositiveInfinity;
+            for (int i = 0; i < count; i++)
+            {
+                var hit = _relayGroundHits[i];
+                if (hit.collider == null || hit.collider == _bodyBlocker
+                    || hit.collider.transform.IsChildOf(_exposureFacing)
+                    || hit.collider.GetComponentInParent<SplatMotor>() != null
+                    || hit.normal.y < .65f || hit.distance >= nearest) continue;
+                nearest = hit.distance;
+                target.y = hit.point.y + 1.25f;
+            }
+
             transform.position = target;
             if (_relayLink == null) return;
             _relayLink.SetPosition(0, anchor);

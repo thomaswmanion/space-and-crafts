@@ -519,7 +519,7 @@ namespace SpaceAndCrafts.DebugTools
             if (_hud == null || !_hud.VisibleForDiagnostics) return;
             var action = _hud.ActionForDiagnostics;
             _sawDodgeHud |= action.StartsWith("DODGE");
-            _sawStrikeHud |= action.StartsWith("STRIKE");
+            _sawStrikeHud |= action == "JUMP & STOMP · Glowing relay";
             var window = _hud.WindowForDiagnostics;
             _sawWindowDrain |= window > 0.05f && window < 0.85f;
         }

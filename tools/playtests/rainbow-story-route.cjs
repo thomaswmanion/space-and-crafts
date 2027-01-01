@@ -116,8 +116,12 @@ async function main() {
   const fieldTableOpened = state?.fieldTableOpen === true;
   if (fieldTableOpened) {
     await shot('FieldTable');
-    await key('Escape', true); await sleep(180); await key('Escape', false);
-    await sleep(1000);
+    await key('Escape', true); await sleep(350); await key('Escape', false);
+    for (let i = 0; i < 12; i++) {
+      await sleep(500);
+      if (!(await evaljs('window.spaceAndCraftsPlaytest'))?.fieldTableOpen) break;
+      if (i === 5) { await key('b', true); await sleep(350); await key('b', false); }
+    }
   }
   state = await evaljs('window.spaceAndCraftsPlaytest');
   const fieldTableClosed = state?.fieldTableOpen === false;
@@ -130,7 +134,7 @@ async function main() {
   let lastPos = state.position, lastMove = Date.now(), targetId = '', detourUntil = 0, detourSign = 1;
   let workshopReached = false, interacted = false, lastAction = 0, lastJump = 0;
   let lastProgress = Date.now(), progressKey = '', rescue = false, stopReason = 'timeout', poundUntil = 0;
-  let relayCapture = false;
+  let relayCapture = false, relayPosition = null;
   const bossMovement = [];
   let lastMovementSample = -1;
   const creekWaypoints = [{x: 0, z: 27.5}, {x: 0, z: 30.5}, {x: 0, z: 34}, {x: 0, z: 37.8}];
@@ -202,6 +206,9 @@ async function main() {
           nearest(story.filter(t => t.id.startsWith('pinwheel_material:'))) || find('pinwheel_station');
         id = selected?.id; target = selected?.position;
       } else if (!state.gatePassed) {
+        // The checkpoint publishes authored trail lookahead. Use it to
+        // rejoin the approach from the side signal before taking the deck.
+        if (creekStage === 0) selected = find('Checkpoint_GulchFar');
         const creekPoint = creekWaypoints[creekStage];
         if (creekPoint) {
           if (dist(creekPoint) < .85) {
@@ -216,8 +223,20 @@ async function main() {
           id = selected?.id; target = selected?.position;
         }
       } else if (!state.bossDefeated) {
+        if (state.weakPointExposed && find('boss_relay')) relayPosition = find('boss_relay').position;
         selected = state.weakPointExposed ? find('boss_relay') : find('boss_front') || find('castle_boss');
         id = selected?.id; target = selected?.position;
+        // Return to the last observed strike location between windows. The
+        // chassis center is solid, so wait on its approach side.
+        if (!state.weakPointExposed && relayPosition && target) {
+          const boss = find('castle_boss')?.position;
+          if (boss) {
+            const dx = relayPosition.x - boss.x, dz = relayPosition.z - boss.z;
+            const length = Math.hypot(dx, dz) || 1;
+            target = {x: relayPosition.x + dx / length * 1.5, z: relayPosition.z + dz / length * 1.5};
+            id = 'boss_front';
+          }
+        }
       } else {
         await steer([]);
         await sleep(700); continue;
@@ -258,14 +277,14 @@ async function main() {
           target, targetDistance: dist(target), weakPointExposed: state.weakPointExposed });
         stopReason = 'no story progress'; await shot('Stalled'); break;
       }
-      if (id === 'boss_front' && dist(target) < 3.2 || id === 'castle_boss' && dist(target) < 4.5) {
+      if (id === 'boss_front' && dist(target) < (relayPosition ? 0.9 : 3.2) || id === 'castle_boss' && dist(target) < 4.5) {
         await steer([]); await sleep(150); continue;
       }
       if (Date.now() < poundUntil) { await steer([]); await sleep(250); continue; }
       if (id === 'boss_relay') {
-        if (state.grounded && dist(target) < 5.5 && Date.now() - lastJump > 700) {
+        if (state.grounded && dist(target) < 4.5 && Date.now() - lastJump > 700) {
           await key(' ', true); await sleep(100); await key(' ', false); lastJump = Date.now();
-        } else if (!state.grounded && state.verticalVelocity < -0.1 && dist(target) < 1.1 && Date.now() - lastJump > 250) {
+        } else if (!state.grounded && state.verticalVelocity < -0.1 && dist(target) < 1.5 && Date.now() - lastJump > 250) {
           // The production ground pound uses a fresh jump edge while holding
           // camera-relative backward in the air.
           await steer(['s']); await sleep(100);
@@ -283,13 +302,24 @@ async function main() {
       // approaches. Interaction and relay targets use their actual position.
       if (id === 'castle_gate' && dist(target) < 5)
         steerPoint = { x: target.x, z: target.z + 3 };
+      else if (id === 'creek_waypoint_0' && selected?.steeringPosition && dist(target) > 4
+          && dist(selected.steeringPosition) > 0.7) steerPoint = selected.steeringPosition;
       else if (selected?.steeringPosition && dist(target) > 10) steerPoint = selected.steeringPosition;
       else steerPoint = target;
       let dx = steerPoint.x - p.x, dz = steerPoint.z - p.z;
       const yaw = state.cameraYaw * Math.PI / 180;
       let f = dx * Math.sin(yaw) + dz * Math.cos(yaw);
       let r = dx * Math.cos(yaw) - dz * Math.sin(yaw);
-      if (Date.now() < detourUntil) { const old = f; f = -r * detourSign; r = old * detourSign; }
+      if (Date.now() < detourUntil) {
+        const normal = state.obstructionNormal;
+        if (normal && Math.hypot(normal.x, normal.z) > .3) {
+          const sideX = -normal.z * detourSign, sideZ = normal.x * detourSign;
+          f = sideX * Math.sin(yaw) + sideZ * Math.cos(yaw);
+          r = sideX * Math.cos(yaw) - sideZ * Math.sin(yaw);
+        } else {
+          const old = f; f = -r * detourSign; r = old * detourSign;
+        }
+      }
       const threshold = Math.hypot(f, r) * .38, keys = [];
       if (f > threshold) keys.push('w'); else if (f < -threshold) keys.push('s');
       if (r > threshold) keys.push('d'); else if (r < -threshold) keys.push('a');

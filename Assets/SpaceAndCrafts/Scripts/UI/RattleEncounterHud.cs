@@ -29,13 +29,13 @@ namespace SpaceAndCrafts.UI
         {
             var canvas = RuntimeUiFactory.EnsureGameplayHudCanvas("UI_RattleEncounter", 145);
             _card = RuntimeUiFactory.RoundedCard(canvas.transform, "RattleEncounter",
-                new Vector2(0.34f, 0.69f), new Vector2(0.66f, 0.79f),
+                new Vector2(0.30f, 0.18f), new Vector2(0.70f, 0.30f),
                 RuntimeUiFactory.NavySurface, new Color(1f, 1f, 1f, 0.45f), true, false);
             _card.GetComponent<Image>().raycastTarget = false;
             _title = RuntimeUiFactory.Label(_card, "Progress", "", 16, FontStyle.Bold,
                 RuntimeUiFactory.InkLight, TextAnchor.MiddleLeft);
             _title.rectTransform.anchorMin = new Vector2(0.05f, 0.51f);
-            _title.rectTransform.anchorMax = new Vector2(0.67f, 0.97f);
+            _title.rectTransform.anchorMax = new Vector2(0.62f, 0.97f);
             _title.raycastTarget = false;
             RuntimeUiFactory.SetBestFit(_title, 12, 16);
             _action = RuntimeUiFactory.Label(_card, "Action", "", 15, FontStyle.Bold,
@@ -43,7 +43,7 @@ namespace SpaceAndCrafts.UI
             _action.rectTransform.anchorMin = new Vector2(0.04f, 0.14f);
             _action.rectTransform.anchorMax = new Vector2(0.96f, 0.53f);
             _action.raycastTarget = false;
-            RuntimeUiFactory.SetBestFit(_action, 11, 15);
+            RuntimeUiFactory.SetBestFit(_action, 12, 18);
 
             for (var i = 0; i < _pips.Length; i++)
             {
@@ -70,8 +70,9 @@ namespace SpaceAndCrafts.UI
                 _layoutWidth = Screen.width;
                 _layoutHeight = Screen.height;
                 var portrait = Screen.height > Screen.width * 1.15f;
-                _card.anchorMin = new Vector2(portrait ? 0.16f : 0.34f, 0.69f);
-                _card.anchorMax = new Vector2(portrait ? 0.84f : 0.66f, 0.79f);
+                // Keep the action separate from the combat alert stack at the top.
+                _card.anchorMin = new Vector2(portrait ? 0.12f : 0.30f, 0.18f);
+                _card.anchorMax = new Vector2(portrait ? 0.88f : 0.70f, 0.30f);
             }
             if (Time.unscaledTime >= _nextLookup && (_boss == null || _player == null))
             {
@@ -108,9 +109,9 @@ namespace SpaceAndCrafts.UI
                     pip.gameObject.SetActive(i < shown);
                     if (i >= shown) continue;
                     var rect = pip.rectTransform;
-                    var width = 0.27f / shown;
-                    rect.anchorMin = new Vector2(0.69f + i * width, 0.64f);
-                    rect.anchorMax = new Vector2(0.69f + (i + 0.78f) * width, 0.85f);
+                    var width = 0.32f / shown;
+                    rect.anchorMin = new Vector2(0.63f + i * width, 0.62f);
+                    rect.anchorMax = new Vector2(0.63f + (i + 0.78f) * width, 0.88f);
                     rect.offsetMin = rect.offsetMax = Vector2.zero;
                     pip.color = i < hits ? RuntimeUiFactory.MintReady : RuntimeUiFactory.InkMuted;
                 }
@@ -118,7 +119,7 @@ namespace SpaceAndCrafts.UI
 
             var open = _boss.IsWeakPointOpenForVisuals;
             var action = needsCraft ? "BUILD · Boing-O-Matic"
-                : open ? "STRIKE · Jump onto relay"
+                : open ? "JUMP & STOMP · Glowing relay"
                 : _boss.SlamTelegraphWeightForVisuals > 0.02f ? "DODGE · Slam incoming"
                 : _boss.SlamImpactWeightForVisuals > 0.02f ? "WAIT · Shockwave"
                 : "WATCH · Wait for relay";

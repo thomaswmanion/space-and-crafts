@@ -1,3 +1,7 @@
+**Iteration 3188:** Rattle’s relay now sits at a reachable height above local ground. The camera favors the open relay and the HUD clarifies the stomp action. Isolated Unity play passed three physical hits, rescue and save restoration. Browser play still stopped before the creek. Boss **36/100**. Overall **573/12 = 47.75 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3188-RelayApproach.md).
+
+- [ ] Verify the full continuous browser route after rejoining the creek trail. Review relay framing and HUD with a human player and controller.
+
 **Iteration 3186:** Rattle now requires an armed relay window for each hit and keeps a minimum slam warning. The HUD points to Boing-O-Matic before combat. Creek banks have grounded ramps, and the freed King welcomes nearby visitors. Browser play crafted both inventions, crossed the creek, entered the Castle and landed one hit. Scores unchanged. Overall **572/12 = 47.67 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3186-RainbowFinale.md).
 
 - [ ] Resolve the boss-front waiting behavior after the first hit using a targeted relay approach test. Verify defeat, King rescue and hub unlock in continuous play. Review the freed King’s wave on the rig.

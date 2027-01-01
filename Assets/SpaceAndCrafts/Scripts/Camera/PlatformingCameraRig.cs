@@ -73,6 +73,7 @@ namespace SpaceAndCrafts.Cameras
         private float _combatFraming;
         private float _nextBossLookup;
         private SpaceAndCrafts.AI.ScrapStormSentinel _framingBoss;
+        private SpaceAndCrafts.AI.BossWeakPoint _framingRelay;
         private bool _wasAirborne;
         private float _descentSpeed;
         private float _skyFramingLift;
@@ -483,6 +484,7 @@ namespace SpaceAndCrafts.Cameras
                 {
                     _nextBossLookup = Time.unscaledTime + 1f;
                     _framingBoss = FindAnyObjectByType<SpaceAndCrafts.AI.ScrapStormSentinel>();
+                    _framingRelay = _framingBoss != null ? _framingBoss.GetComponentInChildren<SpaceAndCrafts.AI.BossWeakPoint>(true) : null;
                 }
             }
             _landingFraming = Mathf.MoveTowards(_landingFraming, 0f, 3.8f * dt);
@@ -728,7 +730,12 @@ namespace SpaceAndCrafts.Cameras
                 }
                 else if (_combatFraming > .01f && _framingBoss != null)
                 {
-                    var toBoss = _framingBoss.transform.position + Vector3.up * 1.4f - cameraPivot.position;
+                    // During an opening, favor the reachable relay over the chassis.
+                    // Manual orbit still owns the lens whenever the player looks.
+                    var focus = _framingRelay != null && _framingRelay.IsExposed
+                        ? _framingRelay.transform.position
+                        : _framingBoss.transform.position + Vector3.up * 1.4f;
+                    var toBoss = focus - cameraPivot.position;
                     var angle = Vector3.Angle(cameraToFocus, toBoss);
                     // Avoid pulling the view toward a boss behind the player.
                     var visibility = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(35f, 75f, angle));
