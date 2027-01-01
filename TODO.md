@@ -1,3 +1,7 @@
+**Iteration 3198:** Added staggered King celebration ribbons and original reveal, wave and road unlock sound cues. The staged Unity finale and browser rescue passed. Ribbon visibility and audible mix still need visual and listening review. Overall **574/12 = 47.83 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3198-KingCelebration.md).
+
+- [ ] Review the celebration ribbons in the King close-up and listen to the three cues in play. The captured Splat close-up shows facial speckling; resolve the visible surface artifacts.
+
 **Iteration 3196:** The hub board now opens a readable preview of each unfinished kingdom, including its invention. Duplicate travel requests are guarded, and destination pause menus have a saved return to Rainbow. Browser input browsed all nine roads after the rescue and opened and closed a preview. All nine destinations remain unavailable. Overall **574/12 = 47.83 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3196-HubRoads.md).
 
 - [ ] Finish human/controller Rainbow slice acceptance, including visual, audio and performance review. All nine destination assets still have systemsPlayable disabled. After slice acceptance, author and verify the first destination and its outbound/return travel in a campaign build.

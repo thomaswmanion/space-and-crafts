@@ -171,6 +171,9 @@ namespace SpaceAndCrafts.DebugTools
             var rightArm = endingAtStart != null ? armField?.GetValue(endingAtStart) as Transform : null;
             var initialArmRotation = rightArm != null ? rightArm.localRotation : Quaternion.identity;
             var sawKingWave = false;
+            var initialRevealCount = SpaceAndCrafts.Audio.RainbowRescueAudio.RevealCount;
+            var initialWaveCount = SpaceAndCrafts.Audio.RainbowRescueAudio.WaveCount;
+            var initialRoadsCount = SpaceAndCrafts.Audio.RainbowRescueAudio.RoadsCount;
             var hitReports = new System.Text.StringBuilder();
             for (var targetHit = 1; targetHit <= boss.HitsToDefeatForVisuals; targetHit++)
             {
@@ -282,9 +285,32 @@ namespace SpaceAndCrafts.DebugTools
 
             var ending = FindAnyObjectByType<RainbowKingdomEndingDirector>();
             var endingWait = 0f;
+            var maxCelebrationRibbons = 0;
+            var capturedKingRibbons = false;
+            var capturedKingRibbonsLate = false;
             while (endingWait < EndingWaitLimit
                    && (ending == null || !ending.RescueCompletedForDiagnostics))
             {
+                if (ending != null && ending.KingCelebrationActiveForDiagnostics)
+                {
+                    maxCelebrationRibbons = Mathf.Max(maxCelebrationRibbons,
+                        ending.KingCelebrationVisibleCountForDiagnostics);
+                    if (ending.KingCelebrationVisibleCountForDiagnostics >= 4)
+                    {
+                        var captureDir = System.IO.Path.GetFullPath("Temp/KingCelebrationCapture");
+                        System.IO.Directory.CreateDirectory(captureDir);
+                        if (!capturedKingRibbons)
+                        {
+                            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(captureDir, "ribbons-early.png"));
+                            capturedKingRibbons = true;
+                        }
+                        else if (!capturedKingRibbonsLate && endingWait > 0.75f)
+                        {
+                            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(captureDir, "ribbons-late.png"));
+                            capturedKingRibbonsLate = true;
+                        }
+                    }
+                }
                 if (rightArm != null && Quaternion.Angle(initialArmRotation, rightArm.localRotation) > 45f)
                     sawKingWave = true;
                 endingWait += Time.unscaledDeltaTime;
@@ -321,6 +347,14 @@ namespace SpaceAndCrafts.DebugTools
                     waveWait += Time.unscaledDeltaTime;
                     yield return null;
                 }
+            }
+            bool rescueAudioRequested = SpaceAndCrafts.Audio.RainbowRescueAudio.RevealCount == initialRevealCount + 1
+                && SpaceAndCrafts.Audio.RainbowRescueAudio.WaveCount == initialWaveCount + 1
+                && SpaceAndCrafts.Audio.RainbowRescueAudio.RoadsCount == initialRoadsCount + 1;
+            if (maxCelebrationRibbons < 2 || !rescueAudioRequested)
+            {
+                Finish(false, $"Rescue cues incomplete: ribbons={maxCelebrationRibbons}, audio requests={rescueAudioRequested}.{hitReports}");
+                yield break;
             }
             if (!sawKingWave || !sawRoadWave)
             {

@@ -62,6 +62,19 @@ namespace SpaceAndCrafts.Gameplay
         private float _welcomeStartedAt = -1f;
         private Quaternion _welcomeLeftRest;
         private Quaternion _welcomeRightRest;
+        private LineRenderer[] _celebrationLines;
+        public bool KingCelebrationActiveForDiagnostics => _celebrationLines != null;
+        public int KingCelebrationVisibleCountForDiagnostics
+        {
+            get
+            {
+                int count = 0;
+                if (_celebrationLines != null)
+                    foreach (var line in _celebrationLines)
+                        if (line != null && line.startColor.a > .1f) count++;
+                return count;
+            }
+        }
 
         // The rescue root also owns the oversized card-stock restraint prop.
         // Frame only the character artwork during the King close-up.
@@ -559,6 +572,9 @@ namespace SpaceAndCrafts.Gameplay
             Debug.Log("[ArrivalEnding] King freed; celebration started.", this);
 #endif
             GameplayFeedback.Toast("King: You brought the colors back!", 2.2f);
+            RainbowRescueAudio.PlayReveal();
+            if (kingRoot != null)
+                StartCoroutine(KingCelebrationRibbons(kingRoot.position + Vector3.up * 1.5f));
             yield return CelebrateKing();
 
             // This is the only gameplay call site for the ship unlock. It runs
@@ -724,6 +740,64 @@ namespace SpaceAndCrafts.Gameplay
             }
         }
 
+        // Short, staggered ribbons rise beside the King as he waves.
+        private IEnumerator KingCelebrationRibbons(Vector3 center)
+        {
+            var shader = Shader.Find("Sprites/Default");
+            if (shader == null) yield break;
+            var root = new GameObject("~KingCelebrationRibbons");
+            var material = new Material(shader);
+            var lines = new LineRenderer[6];
+            _celebrationLines = lines;
+            var colors = new[] { new Color(1f, .48f, .3f), new Color(1f, .82f, .3f),
+                new Color(.35f, .92f, .66f), new Color(.3f, .78f, 1f),
+                new Color(.65f, .5f, 1f), new Color(1f, .49f, .8f) };
+            for (int i = 0; i < lines.Length; i++)
+            {
+                var child = new GameObject("Ribbon");
+                child.transform.SetParent(root.transform, false);
+                var line = child.AddComponent<LineRenderer>();
+                line.sharedMaterial = material;
+                line.positionCount = 16;
+                line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                line.receiveShadows = false;
+                lines[i] = line;
+            }
+            float elapsed = 0f;
+            try
+            {
+                while (elapsed < 1.8f && root != null)
+                {
+                    elapsed += Time.deltaTime;
+                    for (int i = 0; i < lines.Length; i++)
+                    {
+                        float t = Mathf.Clamp01((elapsed - i * .07f) / 1.4f);
+                        float angle = i * Mathf.PI * 2f / lines.Length;
+                        var side = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                        var color = colors[i];
+                        color.a = Mathf.Sin(t * Mathf.PI) * .9f;
+                        lines[i].startColor = lines[i].endColor = color;
+                        lines[i].startWidth = .075f;
+                        lines[i].endWidth = .01f;
+                        for (int n = 0; n < 16; n++)
+                        {
+                            float u = Mathf.Clamp01(t - n / 15f * .25f);
+                            var curl = Quaternion.Euler(0f, u * 95f, 0f) * side;
+                            lines[i].SetPosition(n, center + curl * (.55f + u * 1.45f)
+                                + Vector3.up * (u * 1.7f));
+                        }
+                    }
+                    yield return null;
+                }
+            }
+            finally
+            {
+                _celebrationLines = null;
+                if (root != null) Destroy(root);
+                if (material != null) Destroy(material);
+            }
+        }
+
         private IEnumerator CelebrateKing()
         {
             if (kingRoot == null)
@@ -737,10 +811,16 @@ namespace SpaceAndCrafts.Gameplay
             var leftStart = kingLeftArm != null ? kingLeftArm.localRotation : Quaternion.identity;
             var rightStart = kingRightArm != null ? kingRightArm.localRotation : Quaternion.identity;
             var elapsed = 0f;
+            var wavePlayed = false;
             while (elapsed < kingCelebrationDuration)
             {
                 elapsed += Time.deltaTime;
                 var t = Mathf.Clamp01(elapsed / kingCelebrationDuration);
+                if (!wavePlayed && t >= .48f)
+                {
+                    wavePlayed = true;
+                    RainbowRescueAudio.PlayWave();
+                }
                 var standT = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 0.58f));
                 var bounce = Mathf.Abs(Mathf.Sin(t * Mathf.PI * 2f)) * (1f - t * 0.35f);
                 var position = startPosition;
@@ -993,6 +1073,7 @@ namespace SpaceAndCrafts.Gameplay
 #if UNITY_EDITOR
             Debug.Log("[ArrivalEnding] Sequence completed.", this);
 #endif
+            RainbowRescueAudio.PlayRoads();
             GameEvents.RaiseLevelCompleted();
         }
     }

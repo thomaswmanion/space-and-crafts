@@ -134,7 +134,7 @@ async function main() {
   let lastPos = state.position, lastMove = Date.now(), targetId = '', detourUntil = 0, detourSign = 1;
   let workshopReached = false, interacted = false, lastAction = 0, lastJump = 0;
   let lastProgress = Date.now(), progressKey = '', rescue = false, stopReason = 'timeout', poundUntil = 0;
-  let relayCapture = false, relayPosition = null;
+  let relayCapture = false, relayPosition = null, rescueSequenceCaptured = false;
   const bossMovement = [];
   let lastMovementSample = -1;
   const creekWaypoints = [{x: 10, z: 25.5}, {x: 5, z: 27}, {x: 0, z: 27.5}, {x: 0, z: 30.5}, {x: 0, z: 34}, {x: 0, z: 37.8}];
@@ -159,6 +159,16 @@ async function main() {
       if (state.weakPointExposed) milestone('relay-exposed');
       if (state.bossHits > 0) milestone('boss-hit', { hits: state.bossHits });
       if (state.bossDefeated) milestone('boss-defeated');
+      if (process.env.RESCUE_CAPTURE === '1' && state.bossDefeated && !rescueSequenceCaptured) {
+        rescueSequenceCaptured = true;
+        await steer([]);
+        // Sample the automatic release and celebration while the camera is
+        // still in the sequence, before the reward-complete event.
+        for (let i = 0; i < 14; i++) {
+          await shot('KingSequence' + String(i + 1).padStart(2, '0'));
+          await sleep(400);
+        }
+      }
       if (state.rescueCompleted) milestone('king-rescued');
       if (state.hubUnlocked) milestone('hub-unlocked');
       if (state.rescueCompleted && state.hubUnlocked) {
@@ -301,6 +311,20 @@ async function main() {
       // approaches. Interaction and relay targets use their actual position.
       if (id === 'castle_gate' && dist(target) < 5)
         steerPoint = { x: target.x, z: target.z + 3 };
+      else if (id.startsWith('boss_') && find('castle_boss') && find('boss_front')) {
+        // The chassis blocks a direct approach from behind. Use its forward
+        // vector to go around the nearer flank before aiming at the relay.
+        const b = find('castle_boss').position, front = find('boss_front').position;
+        const vx = front.x - b.x, vz = front.z - b.z, len = Math.hypot(vx, vz) || 1;
+        const fx = vx / len, fz = vz / len;
+        const forward = (p.x-b.x)*fx + (p.z-b.z)*fz;
+        const lateral = (p.x-b.x)*fz - (p.z-b.z)*fx;
+        if (forward < 2 && Math.abs(lateral) < 4.5) {
+          const side = lateral < 0 ? -1 : 1;
+          steerPoint = { x: b.x + fz*side*5.2 + fx*2, z: b.z - fx*side*5.2 + fz*2 };
+        } else if (forward < 2) steerPoint = front;
+        else steerPoint = target;
+      }
       else if (selected?.steeringPosition && dist(target) > 10) steerPoint = selected.steeringPosition;
       else steerPoint = target;
       let dx = steerPoint.x - p.x, dz = steerPoint.z - p.z;
