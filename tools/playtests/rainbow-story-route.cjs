@@ -95,8 +95,12 @@ async function main() {
     if (await evaljs("document.querySelector('#unity-loading-bar')?.style.display === 'none'")) { ready = true; break; }
   }
   if (!ready) throw Error('Unity boot timed out');
-  await sleep(3000); await click(470, 522); await sleep(4000);
-  for (let i = 0; i < 4; i++) { await click(740, 455); await sleep(1800); }
+  const canvasClick = async (x, y) => {
+    const r = await evaljs("(()=>{let r=document.querySelector('#unity-canvas').getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}})()");
+    await click(Math.round(r.x+x*r.w), Math.round(r.y+y*r.h));
+  };
+  await sleep(3000); await canvasClick(.5, .885); await sleep(4000);
+  for (let i = 0; i < 4; i++) { await canvasClick(.79, .77); await sleep(1800); }
   let state;
   for (let i = 0; i < 45; i++) {
     state = await evaljs('window.spaceAndCraftsPlaytest');
@@ -129,12 +133,30 @@ async function main() {
   let relayCapture = false;
   const bossMovement = [];
   let lastMovementSample = -1;
+  const creekWaypoints = [{x: 0, z: 27.5}, {x: 0, z: 30.5}, {x: 0, z: 34}, {x: 0, z: 37.8}];
+  let creekStage = 0;
+  const milestoneNames = new Set();
+  const milestone = (name, details = {}) => {
+    if (milestoneNames.has(name)) return;
+    milestoneNames.add(name);
+    trail.push({ event: 'milestone', name, seconds: Math.round((Date.now() - start) / 1000), ...details });
+    console.log(JSON.stringify(trail[trail.length - 1]));
+  };
   try {
     while (Date.now() - start < 420000) {
       state = await evaljs('window.spaceAndCraftsPlaytest');
       if (!state?.hasPlayer || state.scene !== 'RainbowWorld_Arrival') {
         stopReason = 'scene or player unavailable'; await sleep(700); continue;
       }
+      if ((state.crafted || []).includes('boing_o_matic')) milestone('boing-crafted');
+      if ((state.crafted || []).includes('craft_pinwheel_boost')) milestone('pinwheel-crafted');
+      if (state.castlePowered) milestone('castle-powered');
+      if (state.gatePassed) milestone('castle-entered');
+      if (state.weakPointExposed) milestone('relay-exposed');
+      if (state.bossHits > 0) milestone('boss-hit', { hits: state.bossHits });
+      if (state.bossDefeated) milestone('boss-defeated');
+      if (state.rescueCompleted) milestone('king-rescued');
+      if (state.hubUnlocked) milestone('hub-unlocked');
       if (state.rescueCompleted && state.hubUnlocked) {
         await steer([]); rescue = true; stopReason = 'rescue complete';
         await shot('Rescue');
@@ -180,8 +202,19 @@ async function main() {
           nearest(story.filter(t => t.id.startsWith('pinwheel_material:'))) || find('pinwheel_station');
         id = selected?.id; target = selected?.position;
       } else if (!state.gatePassed) {
-        selected = find('Checkpoint_GulchFar') || find('castle_gate');
-        id = selected?.id; target = selected?.position;
+        const creekPoint = creekWaypoints[creekStage];
+        if (creekPoint) {
+          if (dist(creekPoint) < .85) {
+            milestone('creek-waypoint-' + creekStage);
+            creekStage++;
+          }
+          target = creekWaypoints[creekStage];
+          id = 'creek_waypoint_' + creekStage;
+        }
+        if (!target) {
+          selected = find('Checkpoint_GulchFar') || find('castle_gate');
+          id = selected?.id; target = selected?.position;
+        }
       } else if (!state.bossDefeated) {
         selected = state.weakPointExposed ? find('boss_relay') : find('boss_front') || find('castle_boss');
         id = selected?.id; target = selected?.position;
@@ -268,6 +301,12 @@ async function main() {
     bossDefeated: state.bossDefeated, rescueCompleted: state.rescueCompleted, hubUnlocked: state.hubUnlocked,
     rescue, stopReason: rescue ? 'rescue complete' : stopReason,
     elapsedSeconds: Math.round((Date.now() - start) / 1000), trail, errors };
+  const required = ['boing-crafted', 'pinwheel-crafted', 'castle-powered', 'castle-entered',
+    'relay-exposed', 'boss-hit', 'boss-defeated', 'king-rescued', 'hub-unlocked'];
+  result.milestones = [...milestoneNames];
+  result.missingMilestones = required.filter(name => !milestoneNames.has(name));
+  result.passed = rescue && result.missingMilestones.length === 0;
+  if (!result.passed) process.exitCode = 2;
   fs.writeFileSync(path.join(output, 'rainbow-route-result.json'), JSON.stringify(result, null, 2));
   fs.writeFileSync(path.join(output, 'rainbow-boss-movement.json'), JSON.stringify(bossMovement, null, 2));
   console.log(JSON.stringify(result));

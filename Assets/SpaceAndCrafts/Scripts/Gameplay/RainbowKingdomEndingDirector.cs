@@ -58,6 +58,10 @@ namespace SpaceAndCrafts.Gameplay
         private bool _kingCaptiveWorldPositionCaptured;
         private Transform _nearbyPlayer;
         private float _nextPlayerSearch;
+        private bool _visitorWelcomed;
+        private float _welcomeStartedAt = -1f;
+        private Quaternion _welcomeLeftRest;
+        private Quaternion _welcomeRightRest;
 
         // The rescue root also owns the oversized card-stock restraint prop.
         // Frame only the character artwork during the King close-up.
@@ -182,9 +186,43 @@ namespace SpaceAndCrafts.Gameplay
                 var player = GameObject.FindGameObjectWithTag("Player");
                 _nearbyPlayer = player != null ? player.transform : null;
             }
-            if (_nearbyPlayer == null) return;
+            if (_nearbyPlayer == null)
+            {
+                RestoreVisitorWelcome();
+                return;
+            }
+            var distance = Vector3.Distance(kingRoot.position, _nearbyPlayer.position);
+            if (distance > 7f) _visitorWelcomed = false;
+            if (_welcomeStartedAt >= 0f) UpdateVisitorWelcome();
             if (!TryGetVisitorFacing(kingRoot.position, _nearbyPlayer.position, out var facing)) return;
             kingRoot.rotation = Quaternion.RotateTowards(kingRoot.rotation, facing, 100f * Time.deltaTime);
+            if (!_visitorWelcomed && distance < 4f && _welcomeStartedAt < 0f)
+            {
+                _visitorWelcomed = true;
+                _welcomeStartedAt = Time.time;
+                if (kingLeftArm != null) _welcomeLeftRest = kingLeftArm.localRotation;
+                if (kingRightArm != null) _welcomeRightRest = kingRightArm.localRotation;
+            }
+        }
+
+        private void UpdateVisitorWelcome()
+        {
+            var progress = Mathf.Clamp01((Time.time - _welcomeStartedAt) / 1.8f);
+            var weight = Mathf.Sin(progress * Mathf.PI);
+            if (kingLeftArm != null)
+                kingLeftArm.localRotation = _welcomeLeftRest * Quaternion.Euler(0f, 0f, -12f * weight);
+            if (kingRightArm != null)
+                kingRightArm.localRotation = _welcomeRightRest * Quaternion.Euler(0f, 0f,
+                    weight * (48f + 18f * Mathf.Sin(progress * Mathf.PI * 6f)));
+            if (progress >= 1f) RestoreVisitorWelcome();
+        }
+
+        private void RestoreVisitorWelcome()
+        {
+            if (_welcomeStartedAt < 0f) return;
+            if (kingLeftArm != null) kingLeftArm.localRotation = _welcomeLeftRest;
+            if (kingRightArm != null) kingRightArm.localRotation = _welcomeRightRest;
+            _welcomeStartedAt = -1f;
         }
 
         public static bool TryGetVisitorFacing(Vector3 king, Vector3 visitor, out Quaternion facing)
@@ -198,6 +236,7 @@ namespace SpaceAndCrafts.Gameplay
 
         private void OnDisable()
         {
+            RestoreVisitorWelcome();
             GameEvents.BossDefeated -= HandleBossDefeated;
             StopAllCoroutines();
 

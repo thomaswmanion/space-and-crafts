@@ -83,8 +83,14 @@ namespace SpaceAndCrafts.UI
                     if (motor != null) _player = motor.transform;
                 }
             }
+            var needsCraft = _boss != null && !_boss.HasRequiredInventionForVisuals;
+            var distanceSquared = _boss != null && _player != null
+                ? (_player.position - _boss.transform.position).sqrMagnitude : float.PositiveInfinity;
+            // Show the craft requirement on approach, before combat can start.
             var visible = !GameplayPauseMenu.IsPaused && _boss != null && _player != null
-                && _boss.IsEncounterActive && (_player.position - _boss.transform.position).sqrMagnitude < 900f;
+                && !_boss.IsCalmedDownForVisuals
+                && ((_boss.IsEncounterActive && distanceSquared < 900f)
+                    || (needsCraft && distanceSquared < 324f));
             if (_card.gameObject.activeSelf != visible) _card.gameObject.SetActive(visible);
             if (!visible) return;
 
@@ -111,7 +117,8 @@ namespace SpaceAndCrafts.UI
             }
 
             var open = _boss.IsWeakPointOpenForVisuals;
-            var action = open ? "STRIKE · Jump onto relay"
+            var action = needsCraft ? "BUILD · Boing-O-Matic"
+                : open ? "STRIKE · Jump onto relay"
                 : _boss.SlamTelegraphWeightForVisuals > 0.02f ? "DODGE · Slam incoming"
                 : _boss.SlamImpactWeightForVisuals > 0.02f ? "WAIT · Shockwave"
                 : "WATCH · Wait for relay";

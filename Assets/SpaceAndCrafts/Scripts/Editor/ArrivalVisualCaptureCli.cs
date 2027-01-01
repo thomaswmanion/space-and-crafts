@@ -17699,6 +17699,9 @@ namespace SpaceAndCrafts.EditorTools
             var defeatThreshold = sentinelType.GetField("hitsToDefeat", flags);
             var hitsToDefeat = defeatThreshold != null ? (int)defeatThreshold.GetValue(sentinel) : 3;
             hitsField?.SetValue(sentinel, Mathf.Max(0, hitsToDefeat - 1));
+            // This capture deliberately stages the final open relay window.
+            sentinelType.GetField("_relayHitArmed", flags)?.SetValue(sentinel, true);
+            sentinelType.GetField("_relayClosesAt", flags)?.SetValue(sentinel, Time.time + 1f);
             sentinel.NotifyWeakPointHit();
             Physics.SyncTransforms();
             SessionState.SetBool(FocusAggroStagedKey, true);

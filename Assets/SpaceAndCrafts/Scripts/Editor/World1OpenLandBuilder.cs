@@ -674,7 +674,9 @@ namespace SpaceAndCrafts.EditorTools
             // collectibles without brushing the creek edge.
             const float halfWidth = 3.8f;
             const int widthSegments = 15;
-            const int lengthSegments = 14;
+            const int approachSegments = 4;
+            const int lengthSegments = 14 + 2 * approachSegments;
+            const float approachLength = 2f;
             const float deckLift = 0.025f;
             const float deckThickness = 0.18f;
             const float maxBankCrossStep = 0.65f;
@@ -725,12 +727,28 @@ namespace SpaceAndCrafts.EditorTools
             for (var row = 0; row < rows; row++)
             {
                 var along = row / (float)lengthSegments;
-                var z = Mathf.Lerp(startZ, endZ, along);
+                var z = row < approachSegments
+                    ? Mathf.Lerp(startZ - approachLength, startZ, row / (float)approachSegments)
+                    : row > lengthSegments - approachSegments
+                        ? Mathf.Lerp(endZ, endZ + approachLength,
+                            (row - (lengthSegments - approachSegments)) / (float)approachSegments)
+                        : Mathf.Lerp(startZ, endZ, (row - approachSegments) / 14f);
                 for (var column = 0; column < columns; column++)
                 {
                     var across = column / (float)widthSegments;
                     var x = Mathf.Lerp(-halfWidth, halfWidth, across);
-                    var bankY = Mathf.Lerp(startBank[column], endBank[column], along);
+                    var deckAlong = Mathf.Clamp01((z - startZ) / (endZ - startZ));
+                    var bankY = Mathf.Lerp(startBank[column], endBank[column], deckAlong);
+                    // Extend both caps onto the sampled terrain so a grounded player
+                    // can walk onto the deck without climbing its vertical lip.
+                    if (z < startZ || z > endZ)
+                    {
+                        if (!TrySampleLandscapeY(x, z, out var terrainY))
+                            throw new InvalidOperationException($"Cannot ground {CreekWalkwayName} approach at ({x:F2}, {z:F2}).");
+                        var distanceFromBank = z < startZ ? startZ - z : z - endZ;
+                        var blend = Mathf.SmoothStep(0f, 1f, distanceFromBank / approachLength);
+                        bankY = Mathf.Lerp(bankY, terrainY, blend);
+                    }
                     var topIndex = row * columns + column;
                     vertices[topIndex] = new Vector3(x, bankY + deckLift, z);
                     vertices[surfaceVertexCount + topIndex] = new Vector3(x, bankY + deckLift - deckThickness, z);

@@ -1,3 +1,7 @@
+**Iteration 3186:** Rattle now requires an armed relay window for each hit and keeps a minimum slam warning. The HUD points to Boing-O-Matic before combat. Creek banks have grounded ramps, and the freed King welcomes nearby visitors. Browser play crafted both inventions, crossed the creek, entered the Castle and landed one hit. Scores unchanged. Overall **572/12 = 47.67 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3186-RainbowFinale.md).
+
+- [ ] Resolve the boss-front waiting behavior after the first hit using a targeted relay approach test. Verify defeat, King rescue and hub unlock in continuous play. Review the freed King’s wave on the rig.
+
 **Iteration 3184:** Water hits show cyan confirmation and blocked craft hits show amber. Interrupting a Tape Roller attack creates a longer opening. WebGL and isolated interruption checks passed. Scores unchanged. Overall **572/12 = 47.67 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3184-WaterCombat.md).
 
 - [ ] Verify accepted and blocked water reticle feedback in a live combat encounter. Review animated Roller rigs during interrupted charges.

@@ -46,6 +46,7 @@ namespace SpaceAndCrafts.AI
         private bool _defeated;
         private bool _combatStarted;
         private float _relayClosesAt = -1f;
+        private bool _relayHitArmed;
         private SplatMotor _playerMotor;
         private readonly RaycastHit[] _slamGroundHits = new RaycastHit[16];
         private BossSlamGroundTelegraph _groundTelegraph;
@@ -70,6 +71,7 @@ namespace SpaceAndCrafts.AI
         private Quaternion _clawRBase;
         private readonly List<GameObject> _phaseMites = new();
 
+        public bool HasRequiredInventionForVisuals => _hasInvention;
         public bool IsEncounterActive => _combatStarted && !_defeated;
         public float RelayWindowRemaining01 => IsWeakPointOpenForVisuals
             ? Mathf.Clamp01((_relayClosesAt - Time.time) / Mathf.Max(0.01f, PhaseWeakWindow())) : 0f;
@@ -358,6 +360,7 @@ namespace SpaceAndCrafts.AI
             }
 
             _busy = false;
+            _relayHitArmed = false;
             if (!_defeated)
             {
                 // A toggled, non-defeated arena restarts from phase one because
@@ -381,11 +384,13 @@ namespace SpaceAndCrafts.AI
 
         public void NotifyWeakPointHit()
         {
-            if (_defeated || !_hasInvention)
+            if (_defeated || !_hasInvention || !_relayHitArmed || Time.time > _relayClosesAt)
             {
                 return;
             }
 
+            // The hitbox closes before invoking this callback. Consume the opening once.
+            _relayHitArmed = false;
             _hits++;
             _hitRecoilUntil = Time.time + 0.45f;
             if (_craftBossAnimator != null)
@@ -614,6 +619,7 @@ namespace SpaceAndCrafts.AI
                     if (weakPoint != null)
                     {
                         _relayClosesAt = Time.time + weakWindow;
+                        _relayHitArmed = true;
                         weakPoint.OpenTimedExposure(weakWindow);
                         // Telegraph the punish window with the existing claw pivots
                         // so the player can read the opening before a projectile lands.
@@ -631,6 +637,7 @@ namespace SpaceAndCrafts.AI
                     }
 
                     yield return WeakPointOpenPose(weakWindow);
+                    _relayHitArmed = false;
                     if (weakPoint != null && weakPoint.IsExposed)
                     {
                         weakPoint.SetExposed(false);
@@ -773,7 +780,8 @@ namespace SpaceAndCrafts.AI
 
             // The final inner strike rebounds quickly after the broad impact.
             // The wider second-phase strike gets a longer warning.
-            var tel = PhaseTelegraph() * (followup ? (_phase >= 3 ? 0.82f : 1.12f) : 1f);
+            // Keep even the fast inner follow-up readable on its own.
+            var tel = Mathf.Max(0.85f, PhaseTelegraph() * (followup ? (_phase >= 3 ? 0.82f : 1.12f) : 1f));
             // The second strike has its own clearly marked footprint. In the
             // final phase the safe outer lane stays open during the inner hit.
             var radius = PhaseSlamRadius() * (followup && _phase >= 3 ? 0.72f : !followup && _phase == 2 ? 0.83f : 1f);
