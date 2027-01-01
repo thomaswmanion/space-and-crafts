@@ -42,6 +42,7 @@ namespace SpaceAndCrafts.Gameplay
         private RainbowSummitWindSurvey summitSurvey;
         private RainbowSailLab sailLab;
         private RainbowCounterweightCrossing counterweight;
+        private RainbowThreadLoom threadLoom;
         private RainbowMaterialBendLab materialLab;
         private RainbowWaystones waystones;
         private RainbowCraftWildlife wildlife;
@@ -145,6 +146,8 @@ namespace SpaceAndCrafts.Gameplay
 
         private void UpdateSurvey()
         {
+            if (waypointSection == Section.Quests && waypoint >= 0 && IsThreadLoom(waypoint) && threadLoom.IsComplete)
+            { waypoint = -1; followingTrail = false; }
             if (waypointSection == Section.Quests && waypoint >= 0 && IsMaterialLab(waypoint) && materialLab.Completed)
             { waypoint = -1; followingTrail = false; }
             if (player == null) return;
@@ -193,7 +196,7 @@ namespace SpaceAndCrafts.Gameplay
             switch (s)
             {
                 case Section.Regions: return RainbowExpanseLandmarks.RegionCount;
-                case Section.Quests: return (quests != null ? quests.RouteCount : 0) + (discovery != null ? 1 : 0) + (trials != null ? 2 : 0) + (waterWheel != null ? 1 : 0) + (spanSites != null ? spanSites.SiteCount : 0) + (patrols != null ? patrols.PatrolCount : 0) + (breezewick != null ? 1 : 0) + (portableCrossing != null ? 1 : 0) + (creekSurvey != null ? 1 : 0) + (balanceGarden != null ? 1 : 0) + (signalRelay != null ? 1 : 0) + (prismDial != null ? 1 : 0) + (magnetGarden != null ? 1 : 0) + (pressureLab != null ? 1 : 0) + (fieldSupply != null ? 1 : 0) + (turbine != null ? 1 : 0) + (pulleyYard != null ? 1 : 0) + (hubJet != null ? 1 : 0) + (spectrumTerrace != null ? 1 : 0) + (lostCourier != null ? 1 : 0) + (summitSurvey != null ? 1 : 0) + (sailLab != null ? 1 : 0) + (counterweight != null ? 1 : 0) + (materialLab != null ? 1 : 0);
+                case Section.Quests: return (quests != null ? quests.RouteCount : 0) + (discovery != null ? 1 : 0) + (trials != null ? 2 : 0) + (waterWheel != null ? 1 : 0) + (spanSites != null ? spanSites.SiteCount : 0) + (patrols != null ? patrols.PatrolCount : 0) + (breezewick != null ? 1 : 0) + (portableCrossing != null ? 1 : 0) + (creekSurvey != null ? 1 : 0) + (balanceGarden != null ? 1 : 0) + (signalRelay != null ? 1 : 0) + (prismDial != null ? 1 : 0) + (magnetGarden != null ? 1 : 0) + (pressureLab != null ? 1 : 0) + (fieldSupply != null ? 1 : 0) + (turbine != null ? 1 : 0) + (pulleyYard != null ? 1 : 0) + (hubJet != null ? 1 : 0) + (spectrumTerrace != null ? 1 : 0) + (lostCourier != null ? 1 : 0) + (summitSurvey != null ? 1 : 0) + (sailLab != null ? 1 : 0) + (counterweight != null ? 1 : 0) + (materialLab != null ? 1 : 0) + (threadLoom != null ? 1 : 0);
                 case Section.Materials: return workshop != null ? workshop.MaterialNodeCount : 0;
                 case Section.Benches: return workshop != null ? workshop.RecipeCount : 0;
                 case Section.Wildlife: return wildlife != null ? RainbowCraftWildlife.Count : 0;
@@ -305,12 +308,13 @@ namespace SpaceAndCrafts.Gameplay
         private bool IsCreekSurvey(int i) => creekSurvey != null
             && PatrolIndex(i) == (patrols != null ? patrols.PatrolCount : 0)
                 + (breezewick != null ? 1 : 0) + (portableCrossing != null ? 1 : 0);
-        private int ExistingQuestEnd => Count(Section.Quests) - (spectrumTerrace != null ? 1 : 0) - (lostCourier != null ? 1 : 0) - (summitSurvey != null ? 1 : 0) - (sailLab != null ? 1 : 0) - (counterweight != null ? 1 : 0) - (materialLab != null ? 1 : 0);
-        private bool IsMaterialLab(int i) => materialLab != null && i == Count(Section.Quests) - 1;
-        private bool IsCounterweight(int i) => counterweight != null && i == Count(Section.Quests) - 1 - (materialLab != null ? 1 : 0);
-        private bool IsSailLab(int i) => sailLab != null && i == Count(Section.Quests) - 1 - (counterweight != null ? 1 : 0) - (materialLab != null ? 1 : 0);
-        private bool IsSummitSurvey(int i) => summitSurvey != null && i == Count(Section.Quests) - 1 - (sailLab != null ? 1 : 0) - (counterweight != null ? 1 : 0) - (materialLab != null ? 1 : 0);
-        private bool IsLostCourier(int i) => lostCourier != null && i == Count(Section.Quests) - 1 - (summitSurvey != null ? 1 : 0) - (sailLab != null ? 1 : 0) - (counterweight != null ? 1 : 0) - (materialLab != null ? 1 : 0);
+        private int ExistingQuestEnd => Count(Section.Quests) - (threadLoom != null ? 1 : 0) - (spectrumTerrace != null ? 1 : 0) - (lostCourier != null ? 1 : 0) - (summitSurvey != null ? 1 : 0) - (sailLab != null ? 1 : 0) - (counterweight != null ? 1 : 0) - (materialLab != null ? 1 : 0);
+        private bool IsThreadLoom(int i) => threadLoom != null && i == Count(Section.Quests) - 1;
+        private bool IsMaterialLab(int i) => materialLab != null && i == ExistingQuestEnd + (spectrumTerrace != null ? 1 : 0) + (lostCourier != null ? 1 : 0) + (summitSurvey != null ? 1 : 0) + (sailLab != null ? 1 : 0) + (counterweight != null ? 1 : 0);
+        private bool IsCounterweight(int i) => counterweight != null && i == ExistingQuestEnd - 1 - (materialLab != null ? 1 : 0);
+        private bool IsSailLab(int i) => sailLab != null && i == ExistingQuestEnd - 1 - (counterweight != null ? 1 : 0) - (materialLab != null ? 1 : 0);
+        private bool IsSummitSurvey(int i) => summitSurvey != null && i == ExistingQuestEnd - 1 - (sailLab != null ? 1 : 0) - (counterweight != null ? 1 : 0) - (materialLab != null ? 1 : 0);
+        private bool IsLostCourier(int i) => lostCourier != null && i == ExistingQuestEnd - 1 - (summitSurvey != null ? 1 : 0) - (sailLab != null ? 1 : 0) - (counterweight != null ? 1 : 0) - (materialLab != null ? 1 : 0);
         private bool IsSpectrumTerrace(int i) => spectrumTerrace != null && i == ExistingQuestEnd;
         private int LegacyQuestCount => ExistingQuestEnd - (pressureLab != null ? 1 : 0) - (fieldSupply != null ? 1 : 0) - (turbine != null ? 1 : 0) - (pulleyYard != null ? 1 : 0) - (hubJet != null ? 1 : 0);
         private bool IsHubJet(int i) => hubJet != null && i == ExistingQuestEnd - 1;
@@ -329,6 +333,7 @@ namespace SpaceAndCrafts.Gameplay
             {
                 case Section.Regions: return RainbowExpanseLandmarks.RegionName(i);
                 case Section.Quests:
+                    if (IsThreadLoom(i)) return "Thread Loom";
                     if (IsMaterialLab(i)) return "Material Bend Lab";
                     if (IsCounterweight(i)) return "Counterweight Crossing";
                     if (IsSailLab(i)) return "Sail Cart Lab";
@@ -372,6 +377,7 @@ namespace SpaceAndCrafts.Gameplay
                 case Section.Regions: return RegionDestination(i);
                 case Section.Quests:
                     if (IsHubJet(i)) return hubJet.HasLanding ? hubJet.LandingPosition : workshop != null && workshop.MaterialNodeCount > 1 ? workshop.MaterialNode(1).transform.position : Vector3.zero;
+                    if (IsThreadLoom(i)) return threadLoom.TargetPosition;
                     if (IsMaterialLab(i)) return materialLab.Target;
                     if (IsCounterweight(i)) return counterweight.TargetTransform.position;
                     if (IsSailLab(i)) return sailLab.TargetTransform.position;
@@ -410,6 +416,7 @@ namespace SpaceAndCrafts.Gameplay
                         return waystones.IsAwakened(i) ? "Waystone awakened · travel available" : "Find and awaken the waystone";
                     return visited[i] ? "Visited" : i == 0 ? "Ribbon sculpture · landmark" : "Landmark";
                 case Section.Quests:
+                    if (IsThreadLoom(i)) return threadLoom.Instruction;
                     if (IsMaterialLab(i)) return materialLab.Instruction;
                     if (IsHubJet(i)) return hubJet.IsComplete ? "Experiment complete" : hubJet.HasLanding ? "Spray your Jet and land in the gold circle" : "Combine Resin + Coil, then place a Jet on level hub ground";
                     if (IsCounterweight(i)) return counterweight.Instruction;
@@ -499,6 +506,7 @@ namespace SpaceAndCrafts.Gameplay
                 if (lostCourier == null) lostCourier = FindAnyObjectByType<RainbowLostCourier>();
                 if (summitSurvey == null) summitSurvey = FindAnyObjectByType<RainbowSummitWindSurvey>();
                 if (sailLab == null) sailLab = FindAnyObjectByType<RainbowSailLab>();
+                if (threadLoom == null) threadLoom = FindAnyObjectByType<RainbowThreadLoom>();
                 if (counterweight == null) counterweight = FindAnyObjectByType<RainbowCounterweightCrossing>();
                 if (materialLab == null) materialLab = FindAnyObjectByType<RainbowMaterialBendLab>();
                 if (waystones == null) waystones = FindAnyObjectByType<RainbowWaystones>();
@@ -581,6 +589,7 @@ namespace SpaceAndCrafts.Gameplay
             if (selected < 0 || selected >= Count(section)) return;
             regionArrivalAnnounced = false;
             if (section == Section.Wildlife && wildlife.IsRecorded(selected)) return;
+            if (section == Section.Quests && IsThreadLoom(selected) && threadLoom.IsComplete) return;
             if (section == Section.Quests && IsHubJet(selected) && hubJet.IsComplete) return;
             if (section == Section.Quests && IsSpectrumTerrace(selected) && spectrumTerrace.IsComplete) return;
             if (section == Section.Materials)

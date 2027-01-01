@@ -205,6 +205,7 @@ namespace SpaceAndCrafts.Crafting
             RainbowExpansePatrols.Create(transform);
             RainbowWaystones.Create(transform);
             RainbowCraftWildlife.Create(transform);
+            RainbowThreadLoom.Create(transform);
             GulchFootbridge.Create(transform);
             GulchSalvageEncounter.Create(transform);
             if (TrySnapToGround(new Vector3(-10f, 0f, 8f), out var firstBloom)

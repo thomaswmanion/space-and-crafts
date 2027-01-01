@@ -552,6 +552,14 @@ namespace SpaceAndCrafts.Debugging
                     "Rainbow activity density sampled " + RainbowActivityDensityProbe.LastActivityCount + " selected roots.");
                 yield break;
             }
+            if (UnityEditor.SessionState.GetBool("SpaceAndCrafts.RainbowThreadLoomOnly", false))
+            {
+                UnityEditor.SessionState.EraseBool("SpaceAndCrafts.RainbowThreadLoomOnly");
+                bool passed = false; string report = null;
+                yield return RainbowThreadLoomProbe.Run((ok, msg) => { passed = ok; report = msg; });
+                Finish(passed, report ?? "Thread loom probe did not finish.");
+                yield break;
+            }
             if (UnityEditor.SessionState.GetBool("SpaceAndCrafts.RainbowWildlifeOnly", false))
             {
                 UnityEditor.SessionState.EraseBool("SpaceAndCrafts.RainbowWildlifeOnly");

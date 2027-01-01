@@ -33,6 +33,7 @@ namespace SpaceAndCrafts.Debugging
             Add<RainbowWaterWheelLab>();
             Add<RainbowTurbineSurvey>();
             Add<RainbowCounterweightCrossing>();
+            Add<RainbowThreadLoom>();
             Add<RainbowSummitWindSurvey>();
             Add<RainbowCreekSurveyQuest>();
             Add<RainbowBreezewickQuest>();

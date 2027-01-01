@@ -112,6 +112,11 @@ namespace SpaceAndCrafts.Debugging
             public bool counterweightRight, counterweightBalanced, counterweightComplete;
             public List<WaystoneTarget> waystones = new();
             public bool waystoneMenuOpen;
+            public Vector3[] loomTargets = Array.Empty<Vector3>();
+            public Vector3[] loomSteering = Array.Empty<Vector3>();
+            public int[] loomDirections = Array.Empty<int>();
+            public bool loomComplete;
+            public Vector3 loomTestTarget, loomTestSteering;
             public List<Target> restStops = new();
             public Vector3 checkpointPosition;
             public List<WildlifeTarget> wildlife = new();
@@ -290,6 +295,27 @@ namespace SpaceAndCrafts.Debugging
                 var launchControl = sailLab.transform.Find("Launch cart");
                 if (angleControl != null) data.sailLabAngleControl = angleControl.position;
                 if (launchControl != null) data.sailLabLaunchControl = launchControl.position;
+            }
+            var loom = FindAnyObjectByType<RainbowThreadLoom>();
+            if (loom != null)
+            {
+                data.loomTargets = new Vector3[3];
+                data.loomSteering = new Vector3[3];
+                data.loomDirections = new int[3];
+                data.loomComplete = loom.IsComplete;
+                data.loomTestTarget = loom.TestTarget;
+                data.loomTestSteering = loom.TestTarget;
+                if (motor != null && RainbowTrailNavigator.TryGetSteeringPoint(motor.transform.position, loom.TestTarget, out var testSteering))
+                    data.loomTestSteering = testSteering;
+                for (int i = 0; i < 3; i++)
+                {
+                    var point = loom.Target(i);
+                    data.loomTargets[i] = point;
+                    data.loomSteering[i] = point;
+                    data.loomDirections[i] = loom.GuideDirection(i);
+                    if (motor != null && RainbowTrailNavigator.TryGetSteeringPoint(motor.transform.position, point, out var steering))
+                        data.loomSteering[i] = steering;
+                }
             }
             var respawn = FindAnyObjectByType<PlayerRespawn>();
             if (respawn != null) data.checkpointPosition = respawn.CheckpointPosition;
@@ -526,9 +552,9 @@ namespace SpaceAndCrafts.Debugging
                                     data.storyTargets.Add(new Target { id = "pinwheel_material:" + goo,
                                         position = pickup.transform.position });
                         }
-                        foreach (var station in FindObjectsByType<SpaceAndCrafts.Crafting.FieldCraftStation>())
-                            if (station.InventionIdForDiagnostics == "craft_pinwheel_boost")
-                                data.storyTargets.Add(new Target { id = "pinwheel_station", position = station.transform.position });
+                        foreach (var fieldCraftStation in FindObjectsByType<SpaceAndCrafts.Crafting.FieldCraftStation>())
+                            if (fieldCraftStation.InventionIdForDiagnostics == "craft_pinwheel_boost")
+                                data.storyTargets.Add(new Target { id = "pinwheel_station", position = fieldCraftStation.transform.position });
                     }
                 }
                 foreach (var checkpoint in FindObjectsByType<CheckpointVolume>())
