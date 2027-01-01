@@ -23,6 +23,7 @@ namespace SpaceAndCrafts.EditorTools
         private const string RootKey = "SpaceAndCrafts.ArrivalPlayModeSmoke.Root";
         private const string RunSmokeKey = "SpaceAndCrafts.ArrivalPlayModeSmoke.RunSmoke";
         private const string StrictTraversalKey = "SpaceAndCrafts.ArrivalPlayModeSmoke.StrictTraversal";
+        private const string MaterialMixerProbeKey = "SpaceAndCrafts.ArrivalPlayModeSmoke.MaterialMixerProbe";
         private const string WaterAimProbeKey = "SpaceAndCrafts.ArrivalPlayModeSmoke.WaterAimProbe";
         private const string BridgeLandingProbeKey = "SpaceAndCrafts.ArrivalPlayModeSmoke.BridgeLandingProbe";
         private const string PhaseGateProbeKey = "SpaceAndCrafts.ArrivalPlayModeSmoke.PhaseGateProbe";
@@ -52,6 +53,9 @@ namespace SpaceAndCrafts.EditorTools
 
         [MenuItem("Space & Crafts/Run Arrival Unassisted Course Gate")]
         public static void RunStrictManualCourseGate() => StartIsolatedArrival(runSmoke: true, strictManualTraversal: true);
+
+        [MenuItem("Space & Crafts/Run Material Mixer Probe (Isolated Save)")]
+        public static void RunMaterialMixerProbe() => StartIsolatedArrival(runSmoke: false, runMaterialMixerProbe: true);
 
         [MenuItem("Space & Crafts/Run Water Aim Movement Probe (Isolated Save)")]
         public static void RunWaterAimProbe() => StartIsolatedArrival(runSmoke: false, runWaterAimProbe: true);
@@ -599,6 +603,7 @@ namespace SpaceAndCrafts.EditorTools
             bool runDoomOrbWaterProbe = false, bool runBossEndingAcceptanceProbe = false,
             bool runGulchLandRouteProbe = false,
             bool runContinuousRouteProbe = false, bool runLandBatchProbe = false,
+            bool runMaterialMixerProbe = false,
             bool runWaterAimProbe = false,
             bool runPhaseGateProbe = false, bool runBridgeLandingProbe = false,
             int miteFairnessMode = -1)
@@ -634,6 +639,7 @@ namespace SpaceAndCrafts.EditorTools
                 SessionState.SetBool(SessionKey, true);
                 SessionState.SetBool(RunSmokeKey, runSmoke);
                 SessionState.SetBool(StrictTraversalKey, strictManualTraversal);
+                SessionState.SetBool(MaterialMixerProbeKey, runMaterialMixerProbe);
                 SessionState.SetBool(WaterAimProbeKey, runWaterAimProbe);
                 SessionState.SetBool(BridgeLandingProbeKey, runBridgeLandingProbe);
                 SessionState.SetBool(PhaseGateProbeKey, runPhaseGateProbe);
@@ -729,6 +735,10 @@ namespace SpaceAndCrafts.EditorTools
                         var host = new GameObject("~ArrivalBossEndingAcceptanceProbe");
                         UnityEngine.Object.DontDestroyOnLoad(host);
                         host.AddComponent<ArrivalBossEndingAcceptanceProbe>();
+                    }
+                    else if (SessionState.GetBool(MaterialMixerProbeKey, false))
+                    {
+                        ArrivalPlayModeSmokeRunner.StartMaterialMixerProbeForTesting();
                     }
                     else if (SessionState.GetBool(WaterAimProbeKey, false))
                     {
@@ -1002,6 +1012,7 @@ namespace SpaceAndCrafts.EditorTools
             SessionState.SetBool(SessionKey, false);
             SessionState.SetBool(RunSmokeKey, false);
             SessionState.SetBool(StrictTraversalKey, false);
+            SessionState.SetBool(MaterialMixerProbeKey, false);
             SessionState.SetBool(WaterAimProbeKey, false);
             SessionState.SetBool(BridgeLandingProbeKey, false);
             SessionState.SetBool(PhaseGateProbeKey, false);

@@ -101,6 +101,7 @@ namespace SpaceAndCrafts.DebugTools
         private bool _phaseGateProbeOnly;
         private bool _bridgeLandingProbeOnly;
         private bool _waterAimProbeOnly;
+        private bool _materialMixerProbeOnly;
 
         /// <summary>
         /// Starts only the isolated camera collision characterization on the
@@ -132,6 +133,25 @@ namespace SpaceAndCrafts.DebugTools
             DontDestroyOnLoad(host);
             var runner = host.AddComponent<ArrivalPlayModeSmokeRunner>();
             runner._phaseGateProbeOnly = true;
+        }
+
+        public static void StartMaterialMixerProbeForTesting()
+        {
+            if (!PersistentStoragePaths.IsEditorIsolatedSessionActive) return;
+            var host = new GameObject("~ArrivalMaterialMixerProbe");
+            DontDestroyOnLoad(host);
+            host.AddComponent<ArrivalPlayModeSmokeRunner>()._materialMixerProbeOnly = true;
+        }
+
+        private IEnumerator RunMaterialMixerProbe()
+        {
+            yield return null;
+            bool passed = false;
+            string report = "Probe did not finish.";
+            yield return SpaceAndCrafts.Debugging.RainbowMaterialMixerProbe.Run((ok, message) =>
+            { passed = ok; report = message; });
+            Debug.Log("[ArrivalSmoke][MaterialMixer] " + report);
+            Finish(passed, (passed ? "OK: " : "FAIL: ") + report);
         }
 
         public static void StartWaterAimProbeForTesting()
@@ -297,7 +317,11 @@ namespace SpaceAndCrafts.DebugTools
             }
 
             Debug.Log("[ArrivalSmoke] " + profileReport);
-            if (_waterAimProbeOnly)
+            if (_materialMixerProbeOnly)
+            {
+                StartCoroutine(RunMaterialMixerProbe());
+            }
+            else if (_waterAimProbeOnly)
             {
                 StartCoroutine(RunWaterAimProbe());
             }

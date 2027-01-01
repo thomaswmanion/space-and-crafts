@@ -1,3 +1,7 @@
+**Iteration 3218:** The Rainbow Material Mixer lets players select gathered materials, spray the bench and save measured prototypes. Unity and WebGL passed. Crafting **90/100**. Overall **579/12 = 48.25 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3218-MaterialMixer.md).
+
+- [ ] Review all material-pair responses and socket readability with a player and physical controller. Explore how measured prototypes can feed portable inventions.
+
 **Iteration 3216:** Splat now counterbalances while strafing with water aim, and camera framing eases in and out. Unity and WebGL movement checks passed. Overall **578/12 = 48.17 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3216-WaterAim.md).
 
 - [ ] Review water-aim arm alignment and camera comfort with a physical controller and during combat. Automated input and screenshots cover a short open-land strafe only.

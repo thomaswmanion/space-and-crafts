@@ -175,6 +175,7 @@ namespace SpaceAndCrafts.Crafting
             RainbowAdvancedFieldCrafts.Create(transform);
             RainbowFieldPairInventions.Create(transform);
             RainbowMaterialBendLab.Create(transform);
+            RainbowMaterialMixer.Create(transform);
             RainbowPressureTrial.Create(transform);
             RainbowHubJetExperiment.Create(transform);
             RainbowBalanceGarden.Create(transform);

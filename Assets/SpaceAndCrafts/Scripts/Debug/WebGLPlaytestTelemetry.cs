@@ -139,6 +139,12 @@ namespace SpaceAndCrafts.Debugging
             public Vector3 checkpointPosition;
             public List<WildlifeTarget> wildlife = new();
             public int wildlifeProgress;
+            public bool materialMixerRunning, materialMixerDiscovered;
+            public float materialMixerProgress;
+            public int materialMixerA = -1, materialMixerB = -1, materialMixerFocus = -1;
+            public Vector3 materialMixerInlet, materialMixerViewport;
+            public Vector3[] materialMixerSockets = Array.Empty<Vector3>();
+            public Vector3[] materialMixerSocketViewports = Array.Empty<Vector3>();
             public Vector3 materialLabTarget, materialLabViewport;
             public int materialLabSelected = -1, materialLabMeasured = -1;
             public bool materialLabRunning, materialLabComplete;
@@ -465,6 +471,28 @@ namespace SpaceAndCrafts.Debugging
                         revealed = wildlife.IsRevealed(i), recorded = wildlife.IsRecorded(i)
                     });
                 }
+            }
+            var mixer = FindAnyObjectByType<RainbowMaterialMixer>();
+            if (mixer != null)
+            {
+                data.materialMixerRunning = mixer.IsRunning;
+                data.materialMixerDiscovered = mixer.IsDiscovered;
+                data.materialMixerProgress = mixer.Progress;
+                data.materialMixerA = mixer.SelectedIndex(0);
+                data.materialMixerB = mixer.SelectedIndex(1);
+                data.materialMixerInlet = mixer.transform.TransformPoint(new Vector3(0f, 1.25f, -.65f));
+                if (camera != null) data.materialMixerViewport = camera.WorldToViewportPoint(data.materialMixerInlet);
+                data.materialMixerSockets = new[] {
+                    mixer.transform.TransformPoint(new Vector3(-1.25f, .8f, .25f)),
+                    mixer.transform.TransformPoint(new Vector3(1.25f, .8f, .25f))
+                };
+                if (camera != null) data.materialMixerSocketViewports = new[] {
+                    camera.WorldToViewportPoint(data.materialMixerSockets[0]), camera.WorldToViewportPoint(data.materialMixerSockets[1])
+                };
+                var mixerFocus = motor != null ? motor.GetComponent<SplatInteractor>()?.CurrentFocus : null;
+                if (mixerFocus is RainbowMaterialMixerSocket)
+                    data.materialMixerFocus = Vector3.Distance(mixerFocus.transform.position, data.materialMixerSockets[0])
+                        < Vector3.Distance(mixerFocus.transform.position, data.materialMixerSockets[1]) ? 0 : 1;
             }
             var materialLab = FindAnyObjectByType<RainbowMaterialBendLab>();
             if (materialLab != null)
