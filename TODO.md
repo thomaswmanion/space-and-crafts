@@ -1,3 +1,7 @@
+**Iteration 3184:** Water hits show cyan confirmation and blocked craft hits show amber. Interrupting a Tape Roller attack creates a longer opening. WebGL and isolated interruption checks passed. Scores unchanged. Overall **572/12 = 47.67 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3184-WaterCombat.md).
+
+- [ ] Verify accepted and blocked water reticle feedback in a live combat encounter. Review animated Roller rigs during interrupted charges.
+
 **Iteration 3182:** Nearby world signs now share collision-aware screen layout. Quest signs have stronger contrast and backing. The focused waystone remains readable in the Spool Meadow browser capture. Scores unchanged. Overall **572/12 = 47.67 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3182-WorldLabels.md).
 
 - [ ] Review world signs across more camera angles and controller play. Profile label layout in crowded regions. Measure route density and first-playthrough duration.

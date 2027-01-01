@@ -49,6 +49,8 @@ namespace SpaceAndCrafts.AI
         private float _waterStaggerUntil = -1f;
         private float _waterShotImmuneUntil = -1f;
         private int _waterShotsReceived;
+        private float _waterImpactAt = -10f;
+        private Vector3 _waterImpactLocal;
 
         public bool IsWindingUpForDiagnostics => _windupStartedAt >= 0f;
         public bool IsChargingForDiagnostics => _charging;
@@ -83,9 +85,13 @@ namespace SpaceAndCrafts.AI
             var staggerDuration = Mathf.Clamp(staggerSeconds, 0.1f, 1.1f);
             _waterStaggerUntil = Time.time + staggerDuration;
             _waterShotImmuneUntil = Time.time + Mathf.Clamp(Mathf.Max(1f, staggerDuration + 0.1f), 1f, 1.2f);
+            var interruptedAttack = _charging || IsWindingUpForDiagnostics;
+            _waterImpactAt = Time.time;
+            _waterImpactLocal = transform.InverseTransformDirection(shotDirection.normalized);
             if (_charging) FinishCharge();
             _windupStartedAt = -1f;
-            _nextCharge = Mathf.Max(_nextCharge, _waterStaggerUntil + 0.25f);
+            // A spray that stops a committed charge gives Splat time to approach.
+            _nextCharge = Mathf.Max(_nextCharge, _waterStaggerUntil + (interruptedAttack ? 0.65f : 0.25f));
             var animator = GetComponentInChildren<CraftEnemyAnimator>(true);
             if (animator != null)
                 animator.TriggerHitFlash(new Color(0.48f, 0.88f, 1f), 0.24f);
@@ -309,6 +315,16 @@ namespace SpaceAndCrafts.AI
                     targetVisualPose = Quaternion.Euler(-38f * anticipation + 12f * recoil,
                         0f, Mathf.Sin(idleTime * 1.1f) * 3f);
                 }
+            }
+
+            // Recoil belongs to the visible shell, leaving the collision root
+            // upright. It settles even if the player cloaks after the hit.
+            var impactAge = t - _waterImpactAt;
+            if (impactAge < 0.32f)
+            {
+                var recoil = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(impactAge / 0.32f));
+                targetVisualPose *= Quaternion.Euler(18f * _waterImpactLocal.z * recoil, 0f,
+                    -18f * _waterImpactLocal.x * recoil);
             }
 
             transform.rotation = Quaternion.Slerp(

@@ -60,6 +60,7 @@ namespace SpaceAndCrafts.Player
         private Material _waterMaterial;
         private Material _waterParticleMaterial;
         private float _nextWaterShotAt;
+        private WaterHitConfirmation _waterHitConfirmation;
         private float _waterTapExpiresAt = -1f;
         private float _waterRecoilAt = -10f;
         private float _nextWaterAimScanAt;
@@ -119,6 +120,8 @@ namespace SpaceAndCrafts.Player
 
         private void Awake()
         {
+            _waterHitConfirmation = GetComponent<WaterHitConfirmation>();
+            if (_waterHitConfirmation == null) _waterHitConfirmation = gameObject.AddComponent<WaterHitConfirmation>();
             if (input == null) input = GetComponent<SplatInputReader>();
             _characterController = GetComponent<CharacterController>();
             _motor = GetComponent<SplatMotor>();
@@ -463,12 +466,15 @@ namespace SpaceAndCrafts.Player
             if (accepted)
             {
                 WaterHitsForDiagnostics++;
+                _waterHitConfirmation.Show(true);
                 TempSfxPlayer.PlayWaterHit();
                 TempCraftSparkBurst.Spawn(hitInfo.point, 6, 0.28f);
                 return;
             }
 
-            if (hitInfo.collider.GetComponentInParent<ScrapStormSentinel>() != null
+            var bossBlocked = hitInfo.collider.GetComponentInParent<ScrapStormSentinel>() != null;
+            if (target != null || bossBlocked) _waterHitConfirmation.Show(false);
+            if (bossBlocked
                 && Time.time >= _nextBossHintAt)
             {
                 GameplayFeedback.Toast("Rattle's relay needs a crafted invention!");
