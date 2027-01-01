@@ -544,6 +544,14 @@ namespace SpaceAndCrafts.Debugging
                 Finish(passed, report ?? "Atlas controller probe did not finish.");
                 yield break;
             }
+            if (UnityEditor.SessionState.GetBool("SpaceAndCrafts.RainbowDensityOnly", false))
+            {
+                UnityEditor.SessionState.EraseBool("SpaceAndCrafts.RainbowDensityOnly");
+                RainbowActivityDensityProbe.Measure();
+                Finish(RainbowActivityDensityProbe.LastActivityCount > 0,
+                    "Rainbow activity density sampled " + RainbowActivityDensityProbe.LastActivityCount + " selected roots.");
+                yield break;
+            }
             if (UnityEditor.SessionState.GetBool("SpaceAndCrafts.RainbowWildlifeOnly", false))
             {
                 UnityEditor.SessionState.EraseBool("SpaceAndCrafts.RainbowWildlifeOnly");

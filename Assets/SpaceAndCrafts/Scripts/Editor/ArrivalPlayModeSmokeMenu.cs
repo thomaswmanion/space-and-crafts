@@ -537,6 +537,14 @@ namespace SpaceAndCrafts.EditorTools
                 SessionState.SetBool("SpaceAndCrafts.RainbowAtlasControllerOnly", true);
         }
 
+        [MenuItem("Space & Crafts/Measure Rainbow Activity Density (Isolated Save)")]
+        public static void RunRainbowDensity()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.RainbowDensityOnly", true);
+        }
+
         [MenuItem("Space & Crafts/Run Rainbow Wildlife (Isolated Save)")]
         public static void RunRainbowWildlife()
         {
@@ -981,6 +989,7 @@ namespace SpaceAndCrafts.EditorTools
             SessionState.SetBool(ContinuousRouteProbeKey, false);
             SessionState.SetBool(LandBatchProbeKey, false);
             SessionState.SetBool("SpaceAndCrafts.RainbowContinuousWalk", false);
+            SessionState.SetBool("SpaceAndCrafts.RainbowDensityOnly", false);
             SessionState.SetBool("SpaceAndCrafts.RainbowWildlifeOnly", false);
             SessionState.SetBool("SpaceAndCrafts.RainbowWaystoneOnly", false);
             SessionState.SetBool("SpaceAndCrafts.RainbowAtlasControllerOnly", false);

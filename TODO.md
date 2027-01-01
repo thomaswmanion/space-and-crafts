@@ -1,3 +1,7 @@
+**Iteration 3174:** Rest-point signs now stay on screen and blocked placement gives feedback. Browser input set a rest point. The density probe sampled 15 selected activity roots across six regions. Scores unchanged. Overall **571/12 = 47.58 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3174-RestStopsDensity.md).
+
+- [ ] Measure route-based activity density and walk sparse areas. The selected-root sample is not a connected-route measurement. Review physical controller and first-playthrough duration.
+
 **Iteration 3172:** The waystone menu shows departure, current location and distance. Browser keyboard play traveled 200 m between awakened stones. Scores unchanged. Overall **571/12 = 47.58 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3172-WaystoneTravel.md).
 
 - [ ] Verify longer waystone routes and physical controller navigation. Measure activity density and first-playthrough duration.

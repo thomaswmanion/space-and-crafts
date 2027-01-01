@@ -112,6 +112,8 @@ namespace SpaceAndCrafts.Debugging
             public bool counterweightRight, counterweightBalanced, counterweightComplete;
             public List<WaystoneTarget> waystones = new();
             public bool waystoneMenuOpen;
+            public List<Target> restStops = new();
+            public Vector3 checkpointPosition;
             public List<WildlifeTarget> wildlife = new();
             public int wildlifeProgress;
             public Vector3 materialLabTarget, materialLabViewport;
@@ -288,6 +290,15 @@ namespace SpaceAndCrafts.Debugging
                 var launchControl = sailLab.transform.Find("Launch cart");
                 if (angleControl != null) data.sailLabAngleControl = angleControl.position;
                 if (launchControl != null) data.sailLabLaunchControl = launchControl.position;
+            }
+            var respawn = FindAnyObjectByType<PlayerRespawn>();
+            if (respawn != null) data.checkpointPosition = respawn.CheckpointPosition;
+            foreach (var stop in FindObjectsByType<RainbowExpanseRestStop>())
+            {
+                var target = new Target { id = stop.name, position = stop.transform.position, steeringPosition = stop.transform.position };
+                if (motor != null && RainbowTrailNavigator.TryGetSteeringPoint(motor.transform.position, target.position, out var steering))
+                    target.steeringPosition = steering;
+                data.restStops.Add(target);
             }
             var stones = FindAnyObjectByType<RainbowWaystones>();
             if (stones != null)

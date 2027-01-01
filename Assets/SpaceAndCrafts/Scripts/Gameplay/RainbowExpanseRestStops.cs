@@ -98,7 +98,8 @@ namespace SpaceAndCrafts.Gameplay
             label.anchor = TextAnchor.MiddleCenter; label.alignment = TextAlignment.Center;
             label.fontSize = 48; label.characterSize = .035f;
             label.color = new Color(1f,.85f,.44f);
-            label.text = RainbowExpanseLandmarks.RegionName(region) + "\nRest stop";
+            label.text = RainbowExpanseLandmarks.RegionName(region) + "\nRest point";
+            text.gameObject.AddComponent<ScreenSafeWorldLabel>();
         }
 
         private void Piece(PrimitiveType type, Vector3 pos, Vector3 scale, Color color)
@@ -121,7 +122,11 @@ namespace SpaceAndCrafts.Gameplay
             if (respawn == null) return;
             // Spawn beside the marker on verified ground, clear of its trigger.
             var p = transform.position + Vector3.right * 2f;
-            if (!RainbowExpanseRestStops.TryGround(p, out var ground, interactor != null ? interactor.transform : null)) return;
+            if (!RainbowExpanseRestStops.TryGround(p, out var ground, interactor != null ? interactor.transform : null))
+            {
+                GameplayFeedback.Toast("Rest point unavailable. Try again when the ground is clear.");
+                return;
+            }
             respawn.SetCheckpoint(ground + Vector3.up * .12f, Quaternion.identity);
             GameplayFeedback.Toast("Rest point set for this visit. " + RainbowExpanseLandmarks.RegionName(region));
         }
@@ -131,7 +136,6 @@ namespace SpaceAndCrafts.Gameplay
             if (view == null) view = Camera.main;
             if (view == null || label == null) return;
             label.gameObject.SetActive((view.transform.position - transform.position).sqrMagnitude < 28f*28f);
-            label.transform.rotation = Quaternion.LookRotation(label.transform.position - view.transform.position);
         }
     }
 }
