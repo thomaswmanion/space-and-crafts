@@ -147,6 +147,8 @@ namespace SpaceAndCrafts.Debugging
             public Vector3[] materialMixerSocketViewports = Array.Empty<Vector3>();
             public Vector3 materialMixerAssembly, materialMixerAssemblyViewport;
             public bool materialMixerAssemblyFocus, craftedLaunch;
+            public Vector3 surveyDialPosition, surveyCachePosition, surveyBeaconTarget, surveyBeaconPosition, surveyBeaconViewport;
+            public bool surveyDialComplete, surveyCacheCollected, surveyBeaconPlaced, surveyBeaconLit;
             public string materialMixerDesign;
             public Vector3 materialLabTarget, materialLabViewport;
             public int materialLabSelected = -1, materialLabMeasured = -1;
@@ -474,6 +476,27 @@ namespace SpaceAndCrafts.Debugging
                         viewport = camera != null ? camera.WorldToViewportPoint(target) : Vector3.zero,
                         revealed = wildlife.IsRevealed(i), recorded = wildlife.IsRecorded(i)
                     });
+                }
+            }
+            var surveyDial = FindAnyObjectByType<RainbowPrismSurveyDial>();
+            if (surveyDial != null)
+            {
+                data.surveyDialPosition = surveyDial.transform.position;
+                data.surveyCachePosition = surveyDial.CachePosition;
+                data.surveyDialComplete = surveyDial.IsComplete;
+                data.surveyCacheCollected = surveyDial.IsCacheCollected;
+                float nearest = float.PositiveInfinity;
+                foreach (var beacon in FindObjectsByType<RainbowPrismBeacon>())
+                {
+                    if (!beacon.IsPortable) continue;
+                    float distance = (beacon.transform.position - surveyDial.transform.position).sqrMagnitude;
+                    if (distance >= nearest) continue;
+                    nearest = distance;
+                    data.surveyBeaconPlaced = true;
+                    data.surveyBeaconLit = beacon.IsLit;
+                    data.surveyBeaconPosition = beacon.transform.position;
+                    data.surveyBeaconTarget = beacon.TargetPosition;
+                    if (camera != null) data.surveyBeaconViewport = camera.WorldToViewportPoint(beacon.TargetPosition);
                 }
             }
             var mixer = FindAnyObjectByType<RainbowMaterialMixer>();

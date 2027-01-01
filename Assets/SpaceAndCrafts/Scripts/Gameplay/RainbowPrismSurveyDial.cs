@@ -11,6 +11,9 @@ namespace SpaceAndCrafts.Gameplay
         public const string RewardId = "rainbow_prism_survey_dial";
         public const string Title = "Prism Survey Dial";
         public bool IsComplete { get; private set; }
+        public bool IsCacheCollected => cache != null && cache.IsCollected;
+        public Vector3 CachePosition => cache != null ? cache.transform.position : Vector3.zero;
+        private RainbowPrismSurveyCache cache;
         public Vector3 TargetPosition => transform.position;
         public string Instruction => IsComplete ? "Survey dial illuminated"
             : "Place and spray a Prism Beacon beside the dial";
@@ -74,6 +77,14 @@ namespace SpaceAndCrafts.Gameplay
             sign.AddComponent<TrialLabelFacing>();
             IsComplete = SecretWonderRegistry.Ensure().RestoreSavedClaim(RewardId);
             Refresh();
+            if (IsComplete) RevealCache();
+        }
+
+        private void RevealCache()
+        {
+            if (cache != null) return;
+            cache = RainbowPrismSurveyCache.Create(transform);
+            if (cache != null) RainbowPrismSurveyGuidance.Create(transform, cache.transform.position);
         }
 
         private void Refresh()
@@ -86,6 +97,11 @@ namespace SpaceAndCrafts.Gameplay
         {
             if (IsComplete)
             {
+                if (cache == null && Time.time >= nextCheck)
+                {
+                    nextCheck = Time.time + 1f;
+                    RevealCache();
+                }
                 if (dial != null) dial.Rotate(0, 35f * Time.deltaTime, 0);
                 return;
             }
@@ -95,7 +111,8 @@ namespace SpaceAndCrafts.Gameplay
             IsComplete = true;
             SecretWonderRegistry.Ensure().TryClaim(RewardId);
             Refresh();
-            GameplayFeedback.Toast("Survey dial recorded! Light turned the compass.");
+            RevealCache();
+            GameplayFeedback.Toast("Survey recorded! Follow the spectrum to the prism cache.");
         }
     }
 }

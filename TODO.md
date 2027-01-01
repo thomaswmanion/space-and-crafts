@@ -1,3 +1,7 @@
+**Iteration 3224:** The Prism Survey Dial reveals a grounded cache and spectrum trail. Browser play lit the dial, collected the cache and restored both after reload. Overall **579/12 = 48.25 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3224-PrismSurvey.md).
+
+- [ ] Review survey trail readability and land accessibility with a first-time player.
+
 **Iteration 3222:** Portable inventions now restore in their owning scene, with clearer assembly and placement guidance. WebGL reload and live sling launch passed. Overall **579/12 = 48.25 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3222-PortableReload.md).
 
 - [ ] Check scene ownership across multiple playable kingdoms once destination travel is available. Physical-controller feel remains unreviewed.
