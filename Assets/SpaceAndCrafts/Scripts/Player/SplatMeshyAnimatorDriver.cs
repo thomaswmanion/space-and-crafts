@@ -94,6 +94,8 @@ namespace SpaceAndCrafts.Player
         public float AccelerationPoseForDiagnostics => _accelerationPose.magnitude;
         private bool _hasPlanarVelocity;
         private float _turnYaw, _turnBank;
+        private float _brakePose;
+        public float BrakePoseForDiagnostics => _brakePose;
         private float _turnBalanceWeight;
         private float _ascentReach;
         private float _previousFacingYaw;
@@ -285,7 +287,7 @@ namespace SpaceAndCrafts.Player
             _hasStableSoleCorrection = false;
             RestorePoseOverlay();
             _hasFacingYaw = false;
-            _turnYaw = _turnBank = _turnBalanceWeight = _ascentReach = 0f;
+            _turnYaw = _turnBank = _turnBalanceWeight = _ascentReach = _brakePose = 0f;
             _travelPitch = _travelRoll = 0f;
             _previousPlanarVelocity = _accelerationPose = Vector3.zero;
             _hasPlanarVelocity = false;
@@ -742,6 +744,15 @@ namespace SpaceAndCrafts.Player
                 : Vector3.zero;
             _accelerationPose = Vector3.Lerp(_accelerationPose, accelerationTarget,
                 1f - Mathf.Exp(-14f * dt));
+            // A short rearward brace makes stopping readable without reacting to
+            // contact jitter or to a stationary camera orbit.
+            float speed = filteredVelocity.magnitude;
+            float braking = groundedTravel && locomotion && speed > 0.7f
+                && Time.time >= _hitReactionUntil
+                ? Mathf.Clamp01(-Vector3.Dot(acceleration, filteredVelocity / speed) / 18f)
+                    * Mathf.Clamp01(speed / 3f) : 0f;
+            _brakePose = Mathf.Lerp(_brakePose, braking,
+                1f - Mathf.Exp(-(braking > _brakePose ? 18f : 9f) * dt));
             // Bank into actual facing changes, independent of camera orbit.
             var facing = motor.transform.eulerAngles.y;
             var turnRate = _hasFacingYaw && dt > 0.0001f
@@ -755,8 +766,10 @@ namespace SpaceAndCrafts.Player
             _turnBank = Mathf.Lerp(_turnBank, -6f * turnTarget, 1f - Mathf.Exp(-12f * dt));
             var motionPose = groundedTravel && locomotion && Time.time >= _hitReactionUntil
                 ? _accelerationPose : Vector3.zero;
-            _odysseyBody.localRotation *= Quaternion.Euler(_travelPitch + 7f * motionPose.z,
+            _odysseyBody.localRotation *= Quaternion.Euler(_travelPitch + 7f * motionPose.z - 9f * _brakePose,
                 _turnYaw, _travelRoll + _turnBank - 5f * motionPose.x);
+            if (_idleHead != null && _brakePose > 0.001f)
+                _idleHead.localRotation *= Quaternion.Euler(5f * _brakePose, 0f, 0f);
 
             // Counterbalance a grounded turn with the arms while leaving the
             // authored run cycle in charge of the straight-ahead stride.

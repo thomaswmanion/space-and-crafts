@@ -1,3 +1,7 @@
+**Iteration 3146:** Splat has a warm off-white face, stitched purple cap and grounded braking pose. Camera lead and caption placement improved. Motion probes and WebGL keyboard captures passed. Movement **41/100**, Splat **43/100**, camera **42/100**. Overall **563/12 = 46.92 (47 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3146-SplatPresentation.md).
+
+- [ ] Review continuous Splat animation, controller feel and camera behavior on reference hardware.
+
 **Iteration 3142:** Keyboard play gathered Fiber and Iron, balanced Counterweight Crossing and reached its finish. Deck support and saved reconstruction passed isolated checks. World design **86/100**, crafting **87/100**. Overall **560/12 = 46.67 (47 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3142-CounterweightWalk.md).
 
 - [ ] Review Counterweight Crossing on a physical controller and measure reference-hardware frame time.

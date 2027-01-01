@@ -50,6 +50,20 @@ namespace SpaceAndCrafts.Art
                 var seam = OrganicMeshFactory.TubeAlongPath(path, .0045f, 6, "Splat cap seam");
                 temporary.Add(seam);
                 pieces.Add(new CombineInstance { mesh = seam, transform = Matrix4x4.identity });
+                // Short cross stitches follow each panel seam on the crown.
+                // Their offset keeps the thread clear of the cloth surface.
+                var tangent = new Vector3(radial.z, 0f, -radial.x);
+                for (int i = 3; i < path.Count - 2; i += 3)
+                {
+                    var center = path[i] + radial * .0015f;
+                    var stitch = OrganicMeshFactory.TubeAlongPath(new List<Vector3> {
+                        center - tangent * .008f - Vector3.up * .0015f,
+                        center + radial * .001f,
+                        center + tangent * .008f + Vector3.up * .0015f
+                    }, .0018f, 5, "Cap cross stitch");
+                    temporary.Add(stitch);
+                    pieces.Add(new CombineInstance { mesh = stitch, transform = Matrix4x4.identity });
+                }
             }
             var button = OrganicMeshFactory.SoftBlob(2, .043f, 1f, 0f);
             temporary.Add(button);
@@ -63,7 +77,8 @@ namespace SpaceAndCrafts.Art
             renderer.sharedMaterial = capMaterial;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             var block = new MaterialPropertyBlock();
-            block.SetColor("_BaseColor", new Color(.34f, .10f, .78f));
+            var cloth = capMaterial.HasProperty("_BaseColor") ? capMaterial.GetColor("_BaseColor") : new Color(.56f, .38f, .76f);
+            block.SetColor("_BaseColor", Color.Lerp(cloth, new Color(.85f, .73f, .92f), .23f));
             renderer.SetPropertyBlock(block);
         }
 

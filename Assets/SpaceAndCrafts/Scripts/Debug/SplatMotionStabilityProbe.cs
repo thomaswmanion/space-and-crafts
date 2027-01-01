@@ -55,7 +55,7 @@ namespace SpaceAndCrafts.Debugging
                 }
                 // Exercise deliberate forward travel, a turn, then braking.
                 // These measure the active rig and lens response, not visual quality.
-                float forwardLens = 0f, turnBank = 0f;
+                float forwardLens = 0f, turnBank = 0f, brakePose = 0f;
                 for (int frame = 0; frame < 100; frame++)
                 {
                     if (frame == 0) input.DebugSetMove(Vector2.zero);
@@ -70,10 +70,12 @@ namespace SpaceAndCrafts.Debugging
                             Vector3.ProjectOnPlane(camera.transform.forward, Vector3.up).normalized));
                     if (frame >= 50 && frame < 85)
                         turnBank = Mathf.Max(turnBank, Mathf.Abs(driver.TurnBankForDiagnostics));
+                    if (frame >= 85) brakePose = Mathf.Max(brakePose, driver.BrakePoseForDiagnostics);
                 }
                 float settledLens = rig.LensAttentionOffsetForDiagnostics.magnitude;
-                bool ok = moved && airborne && landed && maxIdleStep < .25f && maxHeadStep < 8f && minArm > 0f && maxArm < 30f && forwardLens > .025f && turnBank > .25f && settledLens < .12f;
-                done(ok, $"Motion moved={moved}, airborne={airborne}, landed={landed}, idle visual step={maxIdleStep:F3}m, head step={maxHeadStep:F2}deg, camera arm={minArm:F2}–{maxArm:F2}m, forward lens={forwardLens:F3}m, turn bank={turnBank:F2}deg, settled lens={settledLens:F3}m. Visual feel unreviewed.");
+                float settledBrake = driver.BrakePoseForDiagnostics;
+                bool ok = moved && airborne && landed && maxIdleStep < .25f && maxHeadStep < 8f && minArm > 0f && maxArm < 30f && forwardLens > .025f && turnBank > .25f && settledLens < .12f && brakePose > .01f && settledBrake < brakePose;
+                done(ok, $"Motion moved={moved}, airborne={airborne}, landed={landed}, idle visual step={maxIdleStep:F3}m, head step={maxHeadStep:F2}deg, camera arm={minArm:F2}–{maxArm:F2}m, forward lens={forwardLens:F3}m, turn bank={turnBank:F2}deg, brake={brakePose:F3}/{settledBrake:F3}, settled lens={settledLens:F3}m. Visual feel unreviewed.");
             }
             finally { input.DebugClear(); Time.captureFramerate = previousRate; }
         }

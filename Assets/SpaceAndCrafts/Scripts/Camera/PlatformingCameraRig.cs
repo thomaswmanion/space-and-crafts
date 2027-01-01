@@ -440,7 +440,14 @@ namespace SpaceAndCrafts.Cameras
                     // it off at a single alignment threshold.
                     var alignment = Vector3.Dot(planarVelocity.normalized, moveIntent.normalized);
                     var confidence = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.2f, 0.85f, alignment));
-                    desiredLead = Vector3.ClampMagnitude(planarVelocity * 0.12f, 0.85f) * confidence;
+                    // Ease out low-speed contact jitter and keep strafing from
+                    // pushing Splat toward the opposite screen edge.
+                    float speedWeight = Mathf.SmoothStep(0f, 1f,
+                        Mathf.InverseLerp(0.5f, 2.5f, planarVelocity.magnitude));
+                    float forwardWeight = Mathf.Lerp(0.65f, 1f,
+                        Mathf.Abs(Vector3.Dot(planarVelocity.normalized, cameraForward)));
+                    desiredLead = Vector3.ClampMagnitude(planarVelocity * 0.12f, 0.85f)
+                        * confidence * speedWeight * forwardWeight;
                 }
             }
 

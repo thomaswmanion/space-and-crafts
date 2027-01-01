@@ -97,6 +97,7 @@ namespace SpaceAndCrafts.UI
             {
                 _until = Mathf.Max(_until, Time.unscaledTime + ReadingTime(text, duration));
                 _urgent |= urgent;
+                ApplyResponsiveLayout();
                 return;
             }
             // Routine movement sounds must not replace a combat warning while
@@ -121,6 +122,7 @@ namespace SpaceAndCrafts.UI
         {
             _current = text;
             _urgent = urgent;
+            ApplyResponsiveLayout();
             if (urgent) _pending = null;
             _label.text = text;
             _shownAt = Time.unscaledTime;
@@ -184,9 +186,8 @@ namespace SpaceAndCrafts.UI
             _lastTextScale = AccessibilityPreferences.TextScale;
             if (_root == null) return;
 
-            // Captions can be full attack descriptions rather than one-word cues.
-            // Reserve bands that stay clear of the action prompt, movement hint,
-            // and objective/toast panels instead of stacking them at the bottom.
+            // Routine cues sit above the field kit. Urgent descriptions use a
+            // wider upper band so neither covers Splat or the action prompt.
             float scale = Mathf.Clamp(_lastTextScale, 1f, 2f);
             if (Screen.height > Screen.width * 1.15f)
             {
@@ -195,9 +196,17 @@ namespace SpaceAndCrafts.UI
             }
             else
             {
-                float halfWidth = .24f + .10f * (scale - 1f);
-                _root.anchorMin = new Vector2(.5f - halfWidth, .20f);
-                _root.anchorMax = new Vector2(.5f + halfWidth, .20f + .085f * scale);
+                if (_urgent)
+                {
+                    float halfWidth = .24f + .10f * (scale - 1f);
+                    _root.anchorMin = new Vector2(.5f - halfWidth, .73f);
+                    _root.anchorMax = new Vector2(.5f + halfWidth, .73f + .085f * scale);
+                }
+                else
+                {
+                    _root.anchorMin = new Vector2(.02f, .19f);
+                    _root.anchorMax = new Vector2(.31f + .10f * (scale - 1f), .19f + .06f * scale);
+                }
             }
         }
     }

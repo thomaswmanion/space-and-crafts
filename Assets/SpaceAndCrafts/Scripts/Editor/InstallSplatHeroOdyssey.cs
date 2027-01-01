@@ -180,8 +180,8 @@ namespace SpaceAndCrafts.EditorTools
 
             var specs = new (string name, Shader shader, Color baseColor, float smoothness, Texture2D normal, float bumpScale, float normalTile, Color? emission)[]
             {
-                // Lavender plush shell based on the mapmaker portrait
-                ("Mat_Splat_Body",       litShader,   new Color(0.34f, 0.27f, 0.70f, 1f), 0.16f, plushNormal, 0.09f, 4f, new Color(0.018f, 0.008f, 0.030f, 1f)),
+                // Warm plush face and body based on the mapmaker portrait
+                ("Mat_Splat_Body",       litShader,   new Color(0.86f, 0.74f, 0.61f, 1f), 0.16f, plushNormal, 0.09f, 4f, new Color(0.025f, 0.018f, 0.012f, 1f)),
                 // Rich royal craft-violet backwards cap (calibrated against ACES so sunlit purple stays true violet, NOT neon magenta!)
                 ("Mat_Splat_Cap",        litShader,   new Color(0.28f, 0.10f, 0.74f, 1f),    0.20f, capNormal,   0.24f, 6f, new Color(0.015f, 0.004f, 0.045f, 1f)),
                 // Slightly brighter snapback strap & pegs

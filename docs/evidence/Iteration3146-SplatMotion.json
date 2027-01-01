@@ -1,0 +1,879 @@
+{
+  "samples": [
+    {
+      "name": "Idle",
+      "position": {
+        "x": 0,
+        "y": 0.2949999272823334,
+        "z": -1.079999566078186
+      },
+      "grounded": true,
+      "verticalVelocity": -5.5,
+      "splatVisual": "ART_MeshySplatVisual",
+      "skinned": 1,
+      "surfaces": [
+        {
+          "renderer": "Splat_Hero_Mesh",
+          "material": "Mat_Splat_Body",
+          "shader": "Universal Render Pipeline/Lit",
+          "texture": "",
+          "shaderSupported": true,
+          "color": {
+            "r": 0.8600000143051147,
+            "g": 0.7400000095367432,
+            "b": 0.6100000143051147,
+            "a": 1
+          }
+        },
+        {
+          "renderer": "Splat_Hero_Mesh",
+          "material": "Mat_Splat_Cap",
+          "shader": "Universal Render Pipeline/Lit",
+          "texture": "",
+          "shaderSupported": true,
+          "color": {
+            "r": 0.2800000011920929,
+            "g": 0.10000000149011612,
+            "b": 0.7400000095367432,
+            "a": 1
+          }
+        },
+        {
+          "renderer": "Splat_Hero_Mesh",
+          "material": "Mat_Splat_CapStrap",
+          "shader": "Universal Render Pipeline/Lit",
+          "texture": "",
+          "shaderSupported": true,
+          "color": {
+            "r": 0.36000001430511475,
+            "g": 0.15000000596046448,
+            "b": 0.8399999737739563,
+            "a": 1
+          }
+        },
+        {
+          "renderer": "Splat_Hero_Mesh",
+          "material": "Mat_Splat_Eye",
+          "shader": "Universal Render Pipeline/Lit",
+          "texture": "",
+          "shaderSupported": true,
+          "color": {
+            "r": 0.02500000037252903,
+            "g": 0.30000001192092896,
+            "b": 0.6399999856948853,
+            "a": 1
+          }
+        },
+        {
+          "renderer": "Splat_Hero_Mesh",
+          "material": "Mat_Splat_Catchlight",
+          "shader": "Universal Render Pipeline/Unlit",
+          "texture": "",
+          "shaderSupported": true,
+          "color": {
+            "r": 1,
+            "g": 1,
+            "b": 1,
+            "a": 1
+          }
+        },
+        {
+          "renderer": "Splat_Hero_Mesh",
+          "material": "Mat_Splat_Brow",
+          "shader": "Universal Render Pipeline/Lit",
+          "texture": "",
+          "shaderSupported": true,
+          "color": {
+            "r": 0.30000001192092896,
+            "g": 0.10000000149011612,
+            "b": 0.7599999904632568,
+            "a": 1
+          }
+        },
+        {
+          "renderer": "Splat_Hero_Mesh",
+          "material": "Mat_Splat_Smile",
+          "shader": "Universal Render Pipeline/Lit",
+          "texture": "",
+          "shaderSupported": true,
+          "color": {
+            "r": 0.05999999865889549,
+            "g": 0.03500000014901161,
+            "b": 0.04500000178813934,
+            "a": 1
+          }
+        },
+        {
+          "renderer": "Splat_Hero_Mesh",
+          "material": "Mat_Splat_Limbs",
+          "shader": "Universal Render Pipeline/Lit",
+          "texture": "",
+          "shaderSupported": true,
+          "color": {
+            "r": 0.3199999928474426,
+            "g": 0.10999999940395355,
+            "b": 0.800000011920929,
+            "a": 1
+          }
+        },
+        {
+          "renderer": "Splat_Hero_Mesh",
+          "material": "Mat_Splat_Boots",
+          "shader": "Universal Render Pipeline/Lit",
+          "texture": "",
+          "shaderSupported": true,
+          "color": {
+            "r": 0.7799999713897705,
+            "g": 0.07500000298023224,
+            "b": 0.2199999988079071,
+            "a": 1
+          }
+        },
+        {
+          "renderer": "PackDetail",
+          "material": "Mat_Splat_FieldPack",
+          "shader": "Universal Render Pipeline/Lit",
+          "texture": "",
+          "shaderSupported": true,
+          "color": {
+            "r": 0.07999999821186066,
+            "g": 0.5299999713897705,
+            "b": 0.5600000023841858,
+            "a": 1
+          }
+        },
+        {
+          "renderer": "PackDetail",
+          "material": "Mat_Splat_FieldPack",
+          "shader": "Universal Render Pipeline/Lit",
+          "texture": "",
+          "shaderSupported": true,
+          "color": {
+            "r": 0.23000000417232513,
+            "g": 0.8799999952316284,
+            "b": 0.7599999904632568,
+            "a": 1
+          }
+        },
+        {
+          "renderer": "PackDetail",
+          "material": "Mat_Splat_FieldPack",
+          "shader": "Universal Render Pipeline/Lit",
+          "texture": "",
+          "shaderSupported": true,
+          "color": {
+            "r": 0.23000000417232513,
+            "g": 0.8799999952316284,
+            "b": 0.7599999904632568,
+            "a": 1
+          }
+        },
+        {
+          "renderer": "PackDetail",
+          "material": "Mat_Splat_FieldPack",
+          "shader": "Universal Render Pipeline/Lit",
+          "texture": "",
+          "shaderSupported": true,
+          "color": {
+            "r": 0.23000000417232513,
+            "g": 0.8799999952316284,
+            "b": 0.7599999904632568,
+            "a": 1
+          }
+        },
+        {
+          "renderer": "PackDetail",
+          "material": "Mat_Splat_FieldPack",
+          "shader": "Universal Render Pipeline/Lit",
+          "texture": "",
+          "shaderSupported": true,
+          "color": {
+            "r": 1,
+            "g": 0.6800000071525574,
+            "b": 0.23999999463558197,
+            "a": 1
+          }
+        },
+        {
+          "renderer": "PackDetail",
+          "material": "Mat_Splat_FieldPack",
+          "shader": "Universal Render Pipeline/Lit",
+          "texture": "",
+          "shaderSupported": true,
+          "color": {
+            "r": 0.8399999737739563,
+            "g": 0.49000000953674316,
+            "b": 0.23000000417232513,
+            "a": 1
+          }
+        },
+        {
+          "renderer": "PackDetail",
+          "material": "Mat_Splat_FieldPack",
+          "shader": "Universal Render Pipeline/Lit",
+          "texture": "",
+          "shaderSupported": true,
+          "color": {
+            "r": 1,
+            "g": 0.6800000071525574,
+            "b": 0.23999999463558197,
+            "a": 1
+          }
+        },
+        {
+          "renderer": "PackDetail",
+          "material": "Mat_Splat_FieldPack",
+          "shader": "Universal Render Pipeline/Lit",
+          "texture": "",
+          "shaderSupported": true,
+          "color": {
+            "r": 1,
+            "g": 0.6800000071525574,
+            "b": 0.23999999463558197,
+            "a": 1
+          }
+        },
+        {
+          "renderer": "PackDetail",
+          "material": "Mat_Splat_FieldPack",
+          "shader": "Universal Render Pipeline/Lit",
+          "texture": "",
+          "shaderSupported": true,
+          "color": {
+            "r": 1,
+            "g": 0.6800000071525574,
+            "b": 0.23999999463558197,
+            "a": 1
+          }
+        },
+        {
+          "renderer": "PackDetail",
+          "material": "Mat_Splat_FieldPack",
+          "shader": "Universal Render Pipeline/Lit",
+          "texture": "",
+          "shaderSupported": true,
+          "color": {
+            "r": 1,
+            "g": 0.6800000071525574,
+            "b": 0.23999999463558197,
+            "a": 1
+          }
+        },
+        {
+          "renderer": "PackDetail",
+          "material": "Mat_Splat_FieldPack",
+          "shader": "Universal Render Pipeline/Lit",
+          "texture": "",
+          "shaderSupported": true,
+          "color": {
+            "r": 1,
+            "g": 0.6800000071525574,
+            "b": 0.23999999463558197,
+            "a": 1
+          }
+        },
+        {
+          "renderer": "PackDetail",
+          "material": "Mat_Splat_FieldPack",
+          "shader": "Universal Render Pipeline/Lit",
+          "texture": "",
+          "shaderSupported": true,
+          "color": {
+            "r": 1,
+            "g": 0.6800000071525574,
+            "b": 0.23999999463558197,
+            "a": 1
+          }
+        },
+        {
+          "renderer": "PackDetail",
+          "material": "Mat_Splat_FieldPack",
+          "shader": "Universal Render Pipeline/Lit",
+          "texture": "",
+          "shaderSupported": true,
+          "color": {
+            "r": 1,
+            "g": 0.6800000071525574,
+            "b": 0.23999999463558197,
+            "a": 1
+          }
+        },
+        {
+          "renderer": "PackDetail",
+          "material": "Mat_Splat_FieldPack",
+          "shader": "Universal Render Pipeline/Lit",
+          "texture": "",
+          "shaderSupported": true,
+          "color": {
+            "r": 1,
+            "g": 0.6800000071525574,
+            "b": 0.23999999463558197,
+            "a": 1
+          }
+        },
+        {
+          "renderer": "PackDetail",
+          "material": "Mat_Splat_FieldPack",
+          "shader": "Universal Render Pipeline/Lit",
+          "texture": "",
+          "shaderSupported": true,
+          "color": {
+            "r": 0.07999999821186066,
+            "g": 0.5299999713897705,
+            "b": 0.5600000023841858,
+            "a": 1
+          }
+        },
+        {
+          "renderer": "PackDetail",
+          "material": "Mat_Splat_FieldPack",
+          "shader": "Universal Render Pipeline/Lit",
+          "texture": "",
+          "shaderSupported": true,
+          "color": {
+            "r": 0.12999999523162842,
+            "g": 0.09000000357627869,
+            "b": 0.3199999928474426,
+            "a": 1
+          }
+        },
+        {
+          "renderer": "AquaNozzleLip",
+          "material": "World1_PaintAqua",
+          "shader": "Universal Render Pipeline/Lit",
+          "texture": "",
+          "shaderSupported": true,
+          "color": {
+            "r": 0.23999999463558197,
+            "g": 0.8999999761581421,
+            "b": 0.9800000190734863,
+            "a": 1
+          }
+        },
+        {
+          "renderer": "AquaNozzle",
+          "material": "World1_PaintAqua",
+          "shader": "Universal Render Pipeline/Lit",
+          "texture": "",
+          "shaderSupported": true,
+          "color": {
+            "r": 0.23999999463558197,
+            "g": 0.8999999761581421,
+            "b": 0.9800000190734863,
+            "a": 1
+          }
+        },
+        {
+          "renderer": "CorkRearStopper",
+          "material": "Mat_Craft_CorkPad",
+          "shader": "Universal Render Pipeline/Lit",
+          "texture": "Craft_Wood_Albedo",
+          "shaderSupported": true,
+          "color": {
+            "r": 0.8799999952316284,
+            "g": 0.6600000262260437,
+            "b": 0.4000000059604645,
+            "a": 1
+          }
+        },
+        {
+          "renderer": "CorkGrip",
+          "material": "Mat_Craft_CorkPad",
+          "shader": "Universal Render Pipeline/Lit",
+          "texture": "Craft_Wood_Albedo",
+          "shaderSupported": true,
+          "color": {
+            "r": 0.8799999952316284,
+            "g": 0.6600000262260437,
+            "b": 0.4000000059604645,
+            "a": 1
+          }
+        },
+        {
+          "renderer": "AquaPaperLabel",
+          "material": "World1_PaintAqua",
+          "shader": "Universal Render Pipeline/Lit",
+          "texture": "",
+          "shaderSupported": true,
+          "color": {
+            "r": 0.23999999463558197,
+            "g": 0.8999999761581421,
+            "b": 0.9800000190734863,
+            "a": 1
+          }
+        },
+        {
+          "renderer": "PaperReservoir",
+          "material": "Mat_Craft_OrigamiCream",
+          "shader": "Universal Render Pipeline/Lit",
+          "texture": "Craft_Felt_Albedo",
+          "shaderSupported": true,
+          "color": {
+            "r": 1,
+            "g": 0.9599999785423279,
+            "b": 0.8600000143051147,
+            "a": 1
+          }
+        },
+        {
+          "renderer": "SignalTip",
+          "material": "Universal Render Pipeline/Lit",
+          "shader": "Universal Render Pipeline/Lit",
+          "texture": "",
+          "shaderSupported": true,
+          "color": {
+            "r": 0.949999988079071,
+            "g": 0.3199999928474426,
+            "b": 0.04500000178813934,
+            "a": 1
+          }
+        },
+        {
+          "renderer": "PackDetail",
+          "material": "Mat_Splat_FieldPack",
+          "shader": "Universal Render Pipeline/Lit",
+          "texture": "",
+          "shaderSupported": true,
+          "color": {
+            "r": 0.07999999821186066,
+            "g": 0.5299999713897705,
+            "b": 0.5600000023841858,
+            "a": 1
+          }
+        },
+        {
+          "renderer": "ART_SplatSignalAntenna",
+          "material": "Universal Render Pipeline/Lit",
+          "shader": "Universal Render Pipeline/Lit",
+          "texture": "",
+          "shaderSupported": true,
+          "color": {
+            "r": 0.3799999952316284,
+            "g": 0.12999999523162842,
+            "b": 0.6800000071525574,
+            "a": 1
+          }
+        }
+      ],
+      "cameraYaw": 356.2051086425781,
+      "playerViewport": {
+        "x": 0.5,
+        "y": 0.4288643002510071,
+        "z": 5.451099872589111
+      },
+      "clearSamples": 3,
+      "finalBlocker": ""
+    },
+    {
+      "name": "Run",
+      "position": {
+        "x": 0,
+        "y": 0.29499998688697815,
+        "z": 1.1292556524276733
+      },
+      "grounded": true,
+      "verticalVelocity": -5.5,
+      "splatVisual": "ART_MeshySplatVisual",
+      "skinned": 1,
+      "cameraYaw": 356.44781494140625,
+      "playerViewport": {
+        "x": 0.49819526076316833,
+        "y": 0.4477303922176361,
+        "z": 5.580111026763916
+      },
+      "clearSamples": 3,
+      "finalBlocker": ""
+    },
+    {
+      "name": "Jump",
+      "position": {
+        "x": 0,
+        "y": 1.5656450986862183,
+        "z": 3.195655345916748
+      },
+      "grounded": false,
+      "verticalVelocity": 11.590658187866211,
+      "splatVisual": "ART_MeshySplatVisual",
+      "skinned": 1,
+      "cameraYaw": 356.4543762207031,
+      "playerViewport": {
+        "x": 0.49618497490882874,
+        "y": 0.5545574426651001,
+        "z": 5.215323448181152
+      },
+      "clearSamples": 3,
+      "finalBlocker": ""
+    },
+    {
+      "name": "Land",
+      "position": {
+        "x": 0,
+        "y": 0.29499995708465576,
+        "z": 9.4358549118042
+      },
+      "grounded": true,
+      "verticalVelocity": -5.5,
+      "splatVisual": "ART_MeshySplatVisual",
+      "skinned": 1,
+      "cameraYaw": 356.41131591796875,
+      "playerViewport": {
+        "x": 0.4962465167045593,
+        "y": 0.47796058654785156,
+        "z": 5.324464797973633
+      },
+      "clearSamples": 3,
+      "finalBlocker": ""
+    },
+    {
+      "name": "Turn",
+      "position": {
+        "x": -0.022357646375894547,
+        "y": 0.2941308617591858,
+        "z": 11.520862579345703
+      },
+      "grounded": true,
+      "verticalVelocity": -5.500065326690674,
+      "splatVisual": "ART_MeshySplatVisual",
+      "skinned": 1,
+      "cameraYaw": 356.43804931640625,
+      "playerViewport": {
+        "x": 0.4937230348587036,
+        "y": 0.4553237855434418,
+        "z": 5.311370849609375
+      },
+      "clearSamples": 3,
+      "finalBlocker": ""
+    },
+    {
+      "name": "Rest",
+      "position": {
+        "x": -1.6095056533813477,
+        "y": 0.5263743996620178,
+        "z": 12.78051471710205
+      },
+      "grounded": true,
+      "verticalVelocity": -6.575170040130615,
+      "splatVisual": "ART_MeshySplatVisual",
+      "skinned": 1,
+      "cameraYaw": 356.2066650390625,
+      "playerViewport": {
+        "x": 0.5005155205726624,
+        "y": 0.4314693808555603,
+        "z": 5.449533462524414
+      },
+      "clearSamples": 3,
+      "finalBlocker": ""
+    }
+  ],
+  "motionWindows": [
+    {
+      "phase": "run",
+      "frames": [
+        {
+          "time": 1798762929408,
+          "position": {
+            "x": -1.6095056533813477,
+            "y": 0.5263743996620178,
+            "z": 12.78051471710205
+          },
+          "viewport": {
+            "x": 0.5005155205726624,
+            "y": 0.4314693808555603,
+            "z": 5.449533462524414
+          },
+          "offset": {
+            "x": 0.34459424018859863,
+            "y": 2.4659904837608337,
+            "z": -5.263779163360596
+          }
+        },
+        {
+          "time": 1798762929694,
+          "position": {
+            "x": -1.6285488605499268,
+            "y": 0.34333497285842896,
+            "z": 14.235584259033203
+          },
+          "viewport": {
+            "x": 0.4991477131843567,
+            "y": 0.4454578757286072,
+            "z": 5.713651180267334
+          },
+          "offset": {
+            "x": 0.35407066345214844,
+            "y": 2.5008336901664734,
+            "z": -5.52398681640625
+          }
+        },
+        {
+          "time": 1798762929993,
+          "position": {
+            "x": -1.6285488605499268,
+            "y": 0.29499995708465576,
+            "z": 16.33950424194336
+          },
+          "viewport": {
+            "x": 0.496578186750412,
+            "y": 0.4419924020767212,
+            "z": 5.420186996459961
+          },
+          "offset": {
+            "x": 0.34999263286590576,
+            "y": 2.534016966819763,
+            "z": -5.211370468139648
+          }
+        },
+        {
+          "time": 1798762930293,
+          "position": {
+            "x": -1.6285488605499268,
+            "y": 0.29500001668930054,
+            "z": 18.430503845214844
+          },
+          "viewport": {
+            "x": 0.4956444501876831,
+            "y": 0.43728095293045044,
+            "z": 5.325308799743652
+          },
+          "offset": {
+            "x": 0.34999263286590576,
+            "y": 2.5649176239967346,
+            "z": -5.10499382019043
+          }
+        },
+        {
+          "time": 1798762930586,
+          "position": {
+            "x": -1.6285488605499268,
+            "y": 0.29499995708465576,
+            "z": 20.505104064941406
+          },
+          "viewport": {
+            "x": 0.4953860938549042,
+            "y": 0.43572911620140076,
+            "z": 5.298525810241699
+          },
+          "offset": {
+            "x": 0.34999799728393555,
+            "y": 2.5767918825149536,
+            "z": -5.0739898681640625
+          }
+        }
+      ]
+    },
+    {
+      "phase": "brake",
+      "frames": [
+        {
+          "time": 1798762930891,
+          "position": {
+            "x": -1.6285488605499268,
+            "y": 0.29500001668930054,
+            "z": 22.563304901123047
+          },
+          "viewport": {
+            "x": 0.49532052874565125,
+            "y": 0.4352710545063019,
+            "z": 5.291704177856445
+          },
+          "offset": {
+            "x": 0.3499990701675415,
+            "y": 2.581637918949127,
+            "z": -5.065557479858398
+          }
+        },
+        {
+          "time": 1798762931181,
+          "position": {
+            "x": -1.6200462579727173,
+            "y": 0.294999897480011,
+            "z": 24.496862411499023
+          },
+          "viewport": {
+            "x": 0.49859797954559326,
+            "y": 0.45079898834228516,
+            "z": 7.0041823387146
+          },
+          "offset": {
+            "x": 0.24434363842010498,
+            "y": 2.474578082561493,
+            "z": -6.864057540893555
+          }
+        },
+        {
+          "time": 1798762931476,
+          "position": {
+            "x": -1.6190822124481201,
+            "y": 0.29499995708465576,
+            "z": 24.598060607910156
+          },
+          "viewport": {
+            "x": 0.4999851584434509,
+            "y": 0.439987450838089,
+            "z": 7.59671688079834
+          },
+          "offset": {
+            "x": 0.03376591205596924,
+            "y": 2.320497155189514,
+            "z": -7.5064239501953125
+          }
+        },
+        {
+          "time": 1798762931776,
+          "position": {
+            "x": -1.6190822124481201,
+            "y": 0.294999897480011,
+            "z": 24.598060607910156
+          },
+          "viewport": {
+            "x": 0.5000004172325134,
+            "y": 0.4380844235420227,
+            "z": 7.607788562774658
+          },
+          "offset": {
+            "x": -0.033620357513427734,
+            "y": 2.3116714358329773,
+            "z": -7.520227432250977
+          }
+        }
+      ]
+    },
+    {
+      "phase": "turn",
+      "frames": [
+        {
+          "time": 1798762932070,
+          "position": {
+            "x": -1.6190822124481201,
+            "y": 0.29499995708465576,
+            "z": 24.598060607910156
+          },
+          "viewport": {
+            "x": 0.5000004768371582,
+            "y": 0.4372211992740631,
+            "z": 7.608177661895752
+          },
+          "offset": {
+            "x": -0.08430051803588867,
+            "y": 2.309297204017639,
+            "z": -7.521120071411133
+          }
+        },
+        {
+          "time": 1798762932370,
+          "position": {
+            "x": -2.1123106479644775,
+            "y": 0.29500001668930054,
+            "z": 24.628358840942383
+          },
+          "viewport": {
+            "x": 0.4811156094074249,
+            "y": 0.4379885494709015,
+            "z": 7.6277899742126465
+          },
+          "offset": {
+            "x": 0.1303706169128418,
+            "y": 2.3466292023658752,
+            "z": -7.538473129272461
+          }
+        },
+        {
+          "time": 1798762932669,
+          "position": {
+            "x": -4.163334846496582,
+            "y": 0.3015902638435364,
+            "z": 24.772294998168945
+          },
+          "viewport": {
+            "x": 0.4826480746269226,
+            "y": 0.44015228748321533,
+            "z": 7.64827299118042
+          },
+          "offset": {
+            "x": -0.01874685287475586,
+            "y": 2.430219829082489,
+            "z": -7.544872283935547
+          }
+        },
+        {
+          "time": 1798762932959,
+          "position": {
+            "x": -3.7487270832061768,
+            "y": 0.6345083117485046,
+            "z": 24.150482177734375
+          },
+          "viewport": {
+            "x": 0.5441081523895264,
+            "y": 0.46435266733169556,
+            "z": 7.297167778015137
+          },
+          "offset": {
+            "x": -1.146864652633667,
+            "y": 2.4855902791023254,
+            "z": -7.093347549438477
+          }
+        }
+      ]
+    },
+    {
+      "phase": "settle",
+      "frames": [
+        {
+          "time": 1798762933268,
+          "position": {
+            "x": -5.943061351776123,
+            "y": 0.30974453687667847,
+            "z": 22.155160903930664
+          },
+          "viewport": {
+            "x": 0.48218226432800293,
+            "y": 0.45788678526878357,
+            "z": 7.769291400909424
+          },
+          "offset": {
+            "x": -0.5140948295593262,
+            "y": 2.465739071369171,
+            "z": -7.635587692260742
+          }
+        },
+        {
+          "time": 1798762933557,
+          "position": {
+            "x": -6.698314666748047,
+            "y": 0.3398832082748413,
+            "z": 22.266616821289062
+          },
+          "viewport": {
+            "x": 0.5111773610115051,
+            "y": 0.4316416382789612,
+            "z": 5.489861488342285
+          },
+          "offset": {
+            "x": -0.5276837348937988,
+            "y": 2.497765898704529,
+            "z": -5.284217834472656
+          }
+        },
+        {
+          "time": 1798762933849,
+          "position": {
+            "x": -6.698314666748047,
+            "y": 0.33988314867019653,
+            "z": 22.266616821289062
+          },
+          "viewport": {
+            "x": 0.5016854405403137,
+            "y": 0.4286133944988251,
+            "z": 5.4582061767578125
+          },
+          "offset": {
+            "x": -0.43909740447998047,
+            "y": 2.4460367560386658,
+            "z": -5.272449493408203
+          }
+        }
+      ]
+    }
+  ],
+  "errors": []
+}

@@ -150,7 +150,7 @@ namespace SpaceAndCrafts.Audio
         private void OnLand()
         {
             // Skip initial spawn settle touchdown so opening vistas stay clean.
-            if (Time.timeSinceLevelLoad > 0.9f)
+            if (Time.timeSinceLevelLoad > 0.9f && motor != null && motor.LastLandingImpactSpeed >= 4.5f)
             {
                 GameEvents.RaisePlayerCaptionRequested("Splat: [lands]", 1.1f);
             }

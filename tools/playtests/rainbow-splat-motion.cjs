@@ -49,7 +49,8 @@ async function main() {
   const url = 'http://127.0.0.1:' + server.address().port + '/?playtest=1';
   chrome = cp.spawn(chromePath, [
     '--headless=new', '--disable-background-networking', '--no-first-run', '--no-default-browser-check',
-    '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--remote-debugging-port=0',
+    ...(process.env.SAC_SOFTWARE_RENDER === '1' ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+      : ['--enable-gpu', '--ignore-gpu-blocklist']), '--remote-debugging-port=0',
     '--user-data-dir=' + profile, '--window-size=1100,720', 'about:blank'
   ], { windowsHide: true, stdio: 'ignore', detached: process.platform !== 'win32' });
   chrome.on('error', e => console.error('Chrome launch failed:', e.message));
@@ -121,6 +122,18 @@ async function main() {
   };
   await sleep(2500);
   const samples = [];
+  const motionWindows = [];
+  const sampleWindow = async (phase, duration) => {
+    const end=Date.now()+duration, frames=[];
+    while(Date.now()<end){
+      const s=await snapshot(), v=s?.cameraView?.playerViewport, c=s?.cameraView?.cameraPosition, p=s?.position;
+      if(!v || !c || !p || ![v.x,v.y,v.z,c.x,c.y,c.z,p.x,p.y,p.z].every(Number.isFinite)
+          || v.z<=0 || v.x<0 || v.x>1 || v.y<0 || v.y>1) throw Error('Framing lost during '+phase);
+      frames.push({time:Date.now(),position:p,viewport:v,offset:{x:c.x-p.x,y:c.y-p.y,z:c.z-p.z}});
+      await sleep(280);
+    }
+    motionWindows.push({phase,frames});
+  };
   const capture = async (name, state) => {
     const s = state || await snapshot();
     if (!s?.hasPlayer || !s.position || !['x','y','z'].every(k => Number.isFinite(s.position[k])))
@@ -139,7 +152,7 @@ async function main() {
       && m.color.g > m.color.r * 2 && m.color.b > m.color.r * 2);
     const boots = s.splatSurfaces.find(m => m.material === 'Mat_Splat_Boots');
     const antenna = s.splatSurfaces.some(m => m.renderer === 'SignalTip');
-    if (!body || !(body.color.b > body.color.r && body.color.r > body.color.g)
+    if (!body || !(body.color.r > body.color.g && body.color.g > body.color.b && body.color.b > .45)
         || !eye || !(eye.color.b > eye.color.g && eye.color.g > eye.color.r) || !tealPack
         || !boots || !(boots.color.r > boots.color.b && boots.color.b > boots.color.g) || !antenna)
       throw Error('Splat identity incomplete at ' + name + ': ' + JSON.stringify({body, eye, tealPack, boots, antenna}));
@@ -172,7 +185,11 @@ async function main() {
     await steer(['a']);
     await capture('Turn', await waitFor('turn', s => Math.hypot(s.position.x-turnStart.x,s.position.z-turnStart.z) > .5));
     await steer([]); await sleep(600); await capture('Rest');
-    fs.writeFileSync(path.join(output,'motion-result.json'),JSON.stringify({samples,errors},null,2));
+    await steer(['w']); await sampleWindow('run',1400);
+    await steer([]); await sampleWindow('brake',1000);
+    await steer(['a']); await sampleWindow('turn',1000);
+    await steer([]); await sampleWindow('settle',800);
+    fs.writeFileSync(path.join(output,'motion-result.json'),JSON.stringify({samples,motionWindows,errors},null,2));
   } finally { try { await key(' ',false); await steer([]); } catch(e) { console.error(String(e)); } }
 }
 main().catch(e => { console.error(String(e)); process.exitCode = 1; }).finally(async () => {
