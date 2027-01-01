@@ -65,6 +65,9 @@ namespace SpaceAndCrafts.Debugging
             public int bossHits;
             public bool rescueCompleted;
             public bool hubUnlocked;
+            public int hubBoardSelectedWorldIndex;
+            public bool hubBoardCanTravel, hubBoardPreviewOpen;
+            public string hubBoardTravelReason;
             public bool grounded;
             public float verticalVelocity;
             public Vector3 requestedMove;
@@ -535,6 +538,13 @@ namespace SpaceAndCrafts.Debugging
                 data.weakPointExposed = relay != null && relay.IsExposed;
                 data.rescueCompleted = ending != null && ending.RescueCompletedForDiagnostics;
                 data.hubUnlocked = PlayerProgressSave.HasCompletedWorld(data.scene);
+                if (board != null)
+                {
+                    data.hubBoardSelectedWorldIndex = board.SelectedWorldIndex;
+                    data.hubBoardCanTravel = board.TryGetTravelSceneName(out _, out var travelReason);
+                    data.hubBoardTravelReason = travelReason;
+                    data.hubBoardPreviewOpen = board.IsPreviewOpen;
+                }
                 if (!data.castlePowered)
                 {
                     var registry = FindAnyObjectByType<SecretWonderRegistry>();

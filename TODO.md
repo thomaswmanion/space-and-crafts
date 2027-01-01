@@ -1,3 +1,7 @@
+**Iteration 3196:** The hub board now opens a readable preview of each unfinished kingdom, including its invention. Duplicate travel requests are guarded, and destination pause menus have a saved return to Rainbow. Browser input browsed all nine roads after the rescue and opened and closed a preview. All nine destinations remain unavailable. Overall **574/12 = 47.83 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3196-HubRoads.md).
+
+- [ ] Finish human/controller Rainbow slice acceptance, including visual, audio and performance review. All nine destination assets still have systemsPlayable disabled. After slice acceptance, author and verify the first destination and its outbound/return travel in a campaign build.
+
 **Iteration 3190:** Added a marked land return from the Pinwheel signal, shared trail lookahead, and persistent post guidance. WebGL built with zero errors or warnings. Continuous browser play reached the rescue and hub unlock. Boss **37/100**. Overall **574/12 = 47.83 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3190-SignalReturn.md).
 
 - [ ] Verify the continuous signal-to-creek-to-rescue route and review guidance in play.

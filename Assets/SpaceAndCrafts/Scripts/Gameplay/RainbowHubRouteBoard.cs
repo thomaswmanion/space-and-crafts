@@ -30,9 +30,14 @@ namespace SpaceAndCrafts.Gameplay
         private bool _wasFocused;
         private bool _wasBossCombatLocked;
         private bool _bossCombatEngaged;
+        private bool _loadingDestination;
+        private bool _previewOpen;
+        public bool IsPreviewOpen => _previewOpen;
 
-        public override bool CanInteract => base.CanInteract && !IsBossCombatLocked();
-        public override string DisplayPrompt => PlayerProgressSave.HasCompletedWorld("RainbowWorld_Arrival")
+        public override bool CanInteract => base.CanInteract && !_loadingDestination && !IsBossCombatLocked();
+        public override string DisplayPrompt => _previewOpen ? "Close kingdom preview"
+            : _loadingDestination ? "Traveling the rainbow road…"
+            : PlayerProgressSave.HasCompletedWorld("RainbowWorld_Arrival")
             ? "Browse the star roads"
             : "Free the King to open the star roads";
         public int SelectedWorldIndex => Mathf.Clamp(
@@ -96,10 +101,11 @@ namespace SpaceAndCrafts.Gameplay
             {
                 _wasFocused = isFocused;
                 _wasBossCombatLocked = bossCombatLocked;
+                if (!isFocused) _previewOpen = false;
                 RefreshLabel();
             }
 
-            if (!isFocused || !PlayerProgressSave.HasCompletedWorld("RainbowWorld_Arrival"))
+            if (_loadingDestination || !isFocused || !PlayerProgressSave.HasCompletedWorld("RainbowWorld_Arrival"))
             {
                 return;
             }
@@ -146,6 +152,7 @@ namespace SpaceAndCrafts.Gameplay
             }
 
             var step = direction < 0 ? -1 : 1;
+            _previewOpen = false;
             var offset = SelectedWorldIndex - FirstRouteWorldIndex;
             var routeCount = CampaignWorldCount - FirstRouteWorldIndex + 1;
             if (routeCount <= 0)
@@ -160,16 +167,71 @@ namespace SpaceAndCrafts.Gameplay
 
         protected override void HandleInteract(GameObject interactor)
         {
+            if (_loadingDestination) return;
+            if (_previewOpen)
+            {
+                _previewOpen = false;
+                return;
+            }
             if (!TryGetTravelSceneName(out var sceneName, out var reason))
             {
+                if (PlayerProgressSave.HasCompletedWorld("RainbowWorld_Arrival")
+                    && SelectedDestination != null)
+                {
+                    _previewOpen = true;
+                    return;
+                }
                 GameplayFeedback.Toast(reason, 3.4f);
                 return;
             }
 
             // Keep the campaign save intact while travelling out from and back to
             // the permanent Rainbow Kingdom hub.
+            _loadingDestination = true;
+            var operation = SceneManager.LoadSceneAsync(sceneName);
+            if (operation == null)
+            {
+                _loadingDestination = false;
+                GameplayFeedback.Toast("This rainbow road could not be opened. Try again.", 3.4f);
+                return;
+            }
             PlayerProgressSave.RecordWorldStart(sceneName);
-            SceneManager.LoadSceneAsync(sceneName);
+        }
+
+        // This non-modal field card uses the board's existing interact action
+        // to close. Walking away or choosing another road also dismisses it.
+        private void OnGUI()
+        {
+            var destination = SelectedDestination;
+            if (!_previewOpen || destination == null || GameplayPauseMenu.IsPaused) return;
+            float scale = Mathf.Min(Screen.width / 900f, Screen.height / 560f);
+            if (scale <= 0f) return;
+            var matrix = GUI.matrix;
+            var color = GUI.color;
+            GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
+            float x = (Screen.width / scale - 480f) * .5f;
+            float y = (Screen.height / scale - 270f) * .5f;
+            GUI.color = new Color(.045f, .075f, .14f, .97f);
+            GUI.DrawTexture(new Rect(x, y, 480, 270), Texture2D.whiteTexture);
+            GUI.color = destination.accentColor;
+            GUI.DrawTexture(new Rect(x, y, 480, 4), Texture2D.whiteTexture);
+            GUI.color = Color.white;
+            var heading = new GUIStyle(GUI.skin.label) { fontSize = 22, fontStyle = FontStyle.Bold, wordWrap = true };
+            heading.normal.textColor = Color.white;
+            var subheading = new GUIStyle(heading) { fontSize = 18 };
+            var body = new GUIStyle(GUI.skin.label) { fontSize = 16, wordWrap = true };
+            body.normal.textColor = Color.white;
+            GUI.Label(new Rect(x+20, y+12, 440, 34), GetShortName(destination), heading);
+            GUI.Label(new Rect(x+20, y+48, 440, 65), destination.fantasyBlurb, body);
+            GUI.Label(new Rect(x+20, y+116, 440, 30), "Invention  ·  " + destination.inventionDisplayName, subheading);
+            GUI.Label(new Rect(x+20, y+148, 440, 62), destination.inventionBlurb, body);
+            GUI.color = new Color(1f, .81f, .40f);
+            GUI.Label(new Rect(x+20, y+218, 440, 23), "Road revealed  ·  Kingdom still being crafted", body);
+            string closeHint = _splatInputReader != null
+                ? _splatInputReader.GetBindingHint("Interact", _splatInputReader.ActiveBindingGroup) : "E";
+            GUI.Label(new Rect(x+20, y+244, 440, 23), closeHint + " · Close preview   |   Walk away to close", body);
+            GUI.color = color;
+            GUI.matrix = matrix;
         }
 
         /// <summary>

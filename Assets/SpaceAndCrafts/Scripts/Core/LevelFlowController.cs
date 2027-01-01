@@ -18,12 +18,14 @@ namespace SpaceAndCrafts.Core
 
         private bool _returning;
         private static bool _pendingHubReturn;
+        private static bool _hubLoadRequested;
         public static bool LastHubReturnPlacedForDiagnostics { get; private set; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetReturnState()
         {
             _pendingHubReturn = false;
+            _hubLoadRequested = false;
             LastHubReturnPlacedForDiagnostics = false;
         }
 
@@ -32,6 +34,7 @@ namespace SpaceAndCrafts.Core
             if (!_pendingHubReturn || SceneManager.GetActiveScene().name != rainbowKingdomSceneName)
                 yield break;
             _pendingHubReturn = false;
+            _hubLoadRequested = false;
             // Let the player and respawn components restore their scene state first.
             yield return null;
             LastHubReturnPlacedForDiagnostics = PlacePlayerNearHubRoutes();
@@ -171,6 +174,21 @@ namespace SpaceAndCrafts.Core
             {
                 SceneManager.LoadScene("HomeMenu");
             }
+        }
+
+        /// <summary>Return from a kingdom through the pause menu, preserving progress.</summary>
+        public static bool TryReturnFromPause()
+        {
+            const string hub = "RainbowWorld_Arrival";
+            if (_hubLoadRequested || SceneManager.GetActiveScene().name == hub
+                || !PlayerProgressSave.HasCompletedWorld(hub)
+                || !Application.CanStreamedLevelBeLoaded(hub)) return false;
+            if (!PlayerProgressSave.Save()) return false;
+            _hubLoadRequested = true;
+            _pendingHubReturn = true;
+            SceneManager.LoadSceneAsync(hub);
+            PlayerProgressSave.RecordWorldStart(hub);
+            return true;
         }
     }
 }

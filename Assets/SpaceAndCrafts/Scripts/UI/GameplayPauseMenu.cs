@@ -463,10 +463,18 @@ namespace SpaceAndCrafts.UI
                 RuntimeUiFactory.NavyElevated, RuntimeUiFactory.InkLight, 18);
             restartBtn.onClick.AddListener(RestartWorld);
 
-            var hubBtn = RuntimeUiFactory.MakeButton(card, "HubBtn", "CRAFTING WORKSHOP",
+            var activeScene = SceneManager.GetActiveScene().name;
+            var returnToRainbow = activeScene.StartsWith("World", System.StringComparison.Ordinal)
+                && PlayerProgressSave.HasCompletedWorld("RainbowWorld_Arrival");
+            var hubBtn = RuntimeUiFactory.MakeButton(card, "HubBtn", returnToRainbow ? "RETURN TO RAINBOW KINGDOM" : "CRAFTING WORKSHOP",
                 new Vector2(0.12f, 0.09f), new Vector2(0.88f, 0.18f), Vector2.zero, Vector2.zero,
                 RuntimeUiFactory.NavyElevated, RuntimeUiFactory.InkLight, 18);
-            hubBtn.onClick.AddListener(() => GoToScene("WorkshopHub"));
+            hubBtn.onClick.AddListener(() =>
+            {
+                if (!returnToRainbow) { GoToScene("WorkshopHub"); return; }
+                if (LevelFlowController.TryReturnFromPause()) ForceUnpause();
+                else TempSfxPlayer.PlayUiBack();
+            });
 
             var homeBtn = RuntimeUiFactory.MakeButton(card, "HomeBtn", "TITLE SCREEN",
                 new Vector2(0.12f, 0.00f), new Vector2(0.88f, 0.08f), Vector2.zero, Vector2.zero,

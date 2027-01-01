@@ -73,7 +73,7 @@ async function main() {
     await send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 });
     await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 });
   };
-  const codes = { w: 87, a: 65, s: 83, d: 68, e: 69, b: 66, Escape: 27, ' ': 32 };
+  const codes = { w: 87, a: 65, s: 83, d: 68, e: 69, b: 66, x: 88, Escape: 27, ' ': 32 };
   const key = async (k, down) => {
     const code = k === ' ' ? 'Space' : k === 'Escape' ? 'Escape' : 'Key' + k.toUpperCase();
     await send('Input.dispatchKeyEvent', { type: down ? 'keyDown' : 'keyUp', key: k, code,
@@ -323,7 +323,69 @@ async function main() {
       await steer(keys); await sleep(id.startsWith('boss_') ? 120 : 450);
     }
   } finally { await steer([]); }
-  const result = { fieldTableOpened, fieldTableClosed, collected: state.collected, crafted: state.crafted, workshopReached, interacted,
+  const rescueState = state;
+  // Optional continuation exercises the production board after the real rescue.
+  let hubTravel = null;
+  if (process.env.HUB_TRAVEL === '1' && rescue) {
+    const departure = state.position;
+    let last = departure, lastMoved = Date.now(), detourUntil = 0, side = 1;
+    const roads = [];
+    try {
+      const deadline = Date.now() + 150000;
+      while (Date.now() < deadline) {
+        state = await evaljs('window.spaceAndCraftsPlaytest');
+        if (!state) { await sleep(500); continue; }
+        if (state.scene !== 'RainbowWorld_Arrival') break;
+        const board = state.storyTargets?.find(t => t.id === 'hub_board');
+        if (!board) throw Error('Hub board telemetry missing');
+        if (state.focusType === 'RainbowHubRouteBoard') {
+          await steer([]);
+          const visited = new Set();
+          let previewChecked = false;
+          for (let n = 0; n < 9; n++) {
+            state = await evaljs('window.spaceAndCraftsPlaytest');
+            const index = state.hubBoardSelectedWorldIndex;
+            if (!Number.isInteger(index) || index < 2 || index > 10 || visited.has(index))
+              throw Error('Invalid or repeated road selection: ' + index);
+            visited.add(index);
+            roads.push({ index, canTravel: state.hubBoardCanTravel, reason: state.hubBoardTravelReason });
+            if (typeof state.hubBoardCanTravel !== 'boolean') throw Error('Road availability missing: ' + index);
+            if (!state.hubBoardCanTravel && !previewChecked) {
+              await key('e', true); await sleep(250); await key('e', false); await sleep(900);
+              const after = await evaljs('window.spaceAndCraftsPlaytest');
+              if (after?.scene !== 'RainbowWorld_Arrival') throw Error('Unavailable road changed scene');
+              if (after.hubBoardPreviewOpen !== true) throw Error('Road preview did not open');
+              await shot('HubRoadPreview');
+              await key('e', true); await sleep(250); await key('e', false); await sleep(700);
+              if ((await evaljs('window.spaceAndCraftsPlaytest'))?.hubBoardPreviewOpen !== false)
+                throw Error('Road preview did not close');
+              previewChecked = true;
+            }
+            await key('x', true); await sleep(180); await key('x', false); await sleep(550);
+          }
+          hubTravel = { passed: visited.size === 9, roads, previewChecked, scene: state.scene, departure };
+          await shot('HubRoads'); break;
+        }
+        const p = state.position, q = board.steeringPosition || board.position;
+        const yaw = state.cameraYaw * Math.PI / 180;
+        let dx = q.x - p.x, dz = q.z - p.z;
+        if (Date.now() - lastMoved > 2500) {
+          if (Math.hypot(p.x-last.x,p.z-last.z) < .45) { detourUntil = Date.now()+1600; side *= -1; }
+          last = p; lastMoved = Date.now();
+        }
+        if (Date.now() < detourUntil) { const old = dx; dx = -dz * side; dz = old * side; }
+        const f = dx*Math.sin(yaw)+dz*Math.cos(yaw), r = dx*Math.cos(yaw)-dz*Math.sin(yaw);
+        const threshold = Math.hypot(f,r)*.38, keys = [];
+        if (f > threshold) keys.push('w'); else if (f < -threshold) keys.push('s');
+        if (r > threshold) keys.push('d'); else if (r < -threshold) keys.push('a');
+        await steer(keys); await sleep(400);
+      }
+      if (!hubTravel) hubTravel = { passed: false, error: 'Hub board approach timed out or scene changed', scene: state?.scene };
+    } catch (e) { hubTravel = { passed: false, error: String(e) }; }
+    finally { await steer([]); }
+  }
+  state = rescueState;
+  const result = { hubTravel, fieldTableOpened, fieldTableClosed, collected: state.collected, crafted: state.crafted, workshopReached, interacted,
     castlePowered: state.castlePowered, gatePassed: state.gatePassed, bossHits: state.bossHits,
     bossDefeated: state.bossDefeated, rescueCompleted: state.rescueCompleted, hubUnlocked: state.hubUnlocked,
     rescue, stopReason: rescue ? 'rescue complete' : stopReason,
@@ -332,7 +394,8 @@ async function main() {
     'relay-exposed', 'boss-hit', 'boss-defeated', 'king-rescued', 'hub-unlocked'];
   result.milestones = [...milestoneNames];
   result.missingMilestones = required.filter(name => !milestoneNames.has(name));
-  result.passed = rescue && result.missingMilestones.length === 0;
+  result.passed = rescue && result.missingMilestones.length === 0
+    && (process.env.HUB_TRAVEL !== '1' || hubTravel?.passed === true);
   if (!result.passed) process.exitCode = 2;
   fs.writeFileSync(path.join(output, 'rainbow-route-result.json'), JSON.stringify(result, null, 2));
   fs.writeFileSync(path.join(output, 'rainbow-boss-movement.json'), JSON.stringify(bossMovement, null, 2));
