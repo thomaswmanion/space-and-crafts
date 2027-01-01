@@ -24,6 +24,7 @@ namespace SpaceAndCrafts.Gameplay
         private CursorLockMode oldLock;
         private bool oldVisible;
         private int selected;
+        private int departure = -1;
         private Material surface;
 
         public bool IsOpen => open;
@@ -167,11 +168,11 @@ namespace SpaceAndCrafts.Gameplay
                     SpaceAndCrafts.UI.GameplayFeedback.Toast("Waystone awakened · " + Name(index));
                     return;
                 }
-                owner.Open();
+                owner.Open(index);
             }
         }
 
-        private void Open()
+        private void Open(int from)
         {
             if (open || Time.timeScale <= 0f) return;
             var atlas = FindAnyObjectByType<RainbowExpanseAtlas>();
@@ -192,9 +193,13 @@ namespace SpaceAndCrafts.Gameplay
             if (abilities != null) abilities.enabled = false;
             if (pauseWasEnabled) pause.enabled = false;
             Time.timeScale = 0; Cursor.lockState = CursorLockMode.None; Cursor.visible = true;
-            open = true; selected = 0;
-            for (int i = 0; i < Count; i++)
-                if (stones[i] != null && PlayerProgressSave.HasRainbowWaystone(Id(i))) { selected = i; break; }
+            open = true; departure = from; selected = from;
+            // Start on a different awakened destination when one exists.
+            for (int n = 1; n < Count; n++)
+            {
+                int candidate = (from + n) % Count;
+                if (Available(candidate)) { selected = candidate; break; }
+            }
         }
 
         private void Close()
@@ -301,14 +306,20 @@ namespace SpaceAndCrafts.Gameplay
             GUI.DrawTexture(new Rect(x, y, 400, height), Texture2D.whiteTexture);
             GUI.color = oldColor;
             GUI.Label(new Rect(x+20,y+12,360,28), "RAINBOW WAYSTONES");
-            GUI.Label(new Rect(x+20,y+38,360,24), "Return to a stone you have awakened.");
+            GUI.Label(new Rect(x+20,y+38,360,24), "From " + (departure >= 0 ? Name(departure) : "Waystone"));
             for (int i = 0; i < Count; i++)
             {
                 bool active = stones[i] != null && PlayerProgressSave.HasRainbowWaystone(Id(i));
+                string detail = !active ? " · Undiscovered" : i == departure ? " · Here" :
+                    departure >= 0 && stones[departure] != null
+                        ? " · " + Mathf.RoundToInt(Vector3.Distance(
+                            new Vector3(stones[departure].transform.position.x, 0, stones[departure].transform.position.z),
+                            new Vector3(stones[i].transform.position.x, 0, stones[i].transform.position.z))) + " m"
+                        : "";
                 GUI.enabled = active;
                 GUI.color = active && selected == i ? new Color(1f,.79f,.35f) : oldColor;
                 if (GUI.Button(new Rect(x+20,y+66+i*39,360,34),
-                    (selected == i ? "› " : "") + Name(i) + (active ? "" : " · Undiscovered")))
+                    (selected == i ? "› " : "") + Name(i) + detail))
                     Travel(i);
             }
             GUI.enabled = true;

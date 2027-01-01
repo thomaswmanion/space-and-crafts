@@ -1,3 +1,7 @@
+**Iteration 3172:** The waystone menu shows departure, current location and distance. Browser keyboard play traveled 200 m between awakened stones. Scores unchanged. Overall **571/12 = 47.58 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3172-WaystoneTravel.md).
+
+- [ ] Verify longer waystone routes and physical controller navigation. Measure activity density and first-playthrough duration.
+
 **Iteration 3170:** Six regional wildlife habitats add water-responsive discoveries and saved atlas records. Browser play recorded one Ribbon Glider and opened the atlas. Isolated checks passed all six habitats and disk claims. World design **87/100**. Overall **571/12 = 47.58 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3170-CraftWildlife.md).
 
 - [ ] Verify natural discovery in the other five habitats and review wildlife animation and readability with a human player. Measure activity density and first-playthrough duration.

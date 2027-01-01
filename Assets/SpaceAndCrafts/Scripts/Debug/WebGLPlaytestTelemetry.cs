@@ -23,6 +23,12 @@ namespace SpaceAndCrafts.Debugging
             public Vector3 position;
             public Vector3 steeringPosition;
         }
+        [Serializable] private class WaystoneTarget
+        {
+            public int index;
+            public Vector3 position, steeringPosition;
+            public bool awakened;
+        }
         [Serializable] private class WildlifeTarget
         {
             public int index;
@@ -104,6 +110,8 @@ namespace SpaceAndCrafts.Debugging
             public Vector3 counterweightTarget, counterweightLeftControl, counterweightRightControl, counterweightFinish;
             public int counterweightLeft = -1;
             public bool counterweightRight, counterweightBalanced, counterweightComplete;
+            public List<WaystoneTarget> waystones = new();
+            public bool waystoneMenuOpen;
             public List<WildlifeTarget> wildlife = new();
             public int wildlifeProgress;
             public Vector3 materialLabTarget, materialLabViewport;
@@ -280,6 +288,19 @@ namespace SpaceAndCrafts.Debugging
                 var launchControl = sailLab.transform.Find("Launch cart");
                 if (angleControl != null) data.sailLabAngleControl = angleControl.position;
                 if (launchControl != null) data.sailLabLaunchControl = launchControl.position;
+            }
+            var stones = FindAnyObjectByType<RainbowWaystones>();
+            if (stones != null)
+            {
+                data.waystoneMenuOpen = stones.IsOpen;
+                for (int i = 0; i < RainbowWaystones.Count; i++)
+                    if (stones.TryGetStonePosition(i, out var point))
+                    {
+                        var target = new WaystoneTarget { index = i, position = point, steeringPosition = point, awakened = stones.IsAwakened(i) };
+                        if (motor != null && RainbowTrailNavigator.TryGetSteeringPoint(motor.transform.position, point, out var steering))
+                            target.steeringPosition = steering;
+                        data.waystones.Add(target);
+                    }
             }
             var wildlife = FindAnyObjectByType<RainbowCraftWildlife>();
             if (wildlife != null)
