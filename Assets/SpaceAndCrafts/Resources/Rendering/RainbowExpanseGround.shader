@@ -3,6 +3,8 @@ Shader "SpaceAndCrafts/RainbowExpanseGround"
     Properties
     {
         _TerrainSurface ("Terrain surface", Float) = 0
+        _TrailMask ("Trail wear", 2D) = "black" {}
+        [HideInInspector] _TrailBounds ("Trail bounds", Vector) = (0,0,0,0)
     }
     SubShader
     {
@@ -19,7 +21,9 @@ Shader "SpaceAndCrafts/RainbowExpanseGround"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             CBUFFER_START(UnityPerMaterial)
                 float _TerrainSurface;
+                float4 _TrailBounds;
             CBUFFER_END
+            TEXTURE2D(_TrailMask); SAMPLER(sampler_TrailMask);
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; half4 color : COLOR; };
             struct Varyings { float4 positionCS : SV_POSITION; float3 normalWS : TEXCOORD0; float3 positionWS : TEXCOORD1; half4 color : COLOR; half fog : TEXCOORD2; };
             Varyings Vert(Attributes v)
@@ -61,6 +65,16 @@ Shader "SpaceAndCrafts/RainbowExpanseGround"
                 {
                     float2 p = i.positionWS.xz;
                     float footprint = length(fwidth(p));
+                    // Worn soil follows the navigable trail curves. Break the
+                    // edge with world-space pigment so it reads as walked land.
+                    float2 trailUV = (p - _TrailBounds.xy) * _TrailBounds.zw;
+                    float inside = step(0.0,trailUV.x)*step(0.0,trailUV.y)
+                        * step(trailUV.x,1.0)*step(trailUV.y,1.0);
+                    float trail = SAMPLE_TEXTURE2D(_TrailMask,sampler_TrailMask,trailUV).r * inside;
+                    float edgeNoise = Noise(p*.72 + float2(11,23));
+                    float worn = smoothstep(.18,.74,trail + (edgeNoise-.5)*.38*trail);
+                    half3 soil = half3(.53,.38,.23) * (0.90 + .20*edgeNoise);
+                    pigment = lerp(pigment, soil, worn*.82);
                     float middle = Noise(p*.19 + float2(21,8));
                     float middleFade = 1.0-smoothstep(1.5,5.0,footprint);
                     float fleck = Noise(p*2.7 + float2(4,19));

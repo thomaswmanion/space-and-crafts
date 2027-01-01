@@ -146,6 +146,7 @@ namespace SpaceAndCrafts.Crafting
             RainbowExpanseTerrain.Create(transform);
             RainbowHubLandConnection.Create(transform);
             RainbowExpanseLandmarks.Create(transform);
+            StarloomSailFields.Create(transform);
             RainbowWindMarkers.Create(transform);
             RainbowVistaStations.Create(transform);
             RainbowRegionalTrailMarkers.Create(transform);

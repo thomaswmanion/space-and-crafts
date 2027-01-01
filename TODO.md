@@ -1,3 +1,7 @@
+**Iteration 3180:** Regional trails now shade the terrain as worn soil. Starloom Summit has six woven sail frames with solid posts. WebGL regional walks and a sail-bank approach passed. Visual direction **45/100**. Overall **572/12 = 47.67 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3180-RainbowLand.md).
+
+- [ ] Resolve overlapping nearby world labels seen at Spool Meadow. Profile terrain shading on reference hardware and review the sail banks from a clear frontal view. Measure route density and first-playthrough duration.
+
 **Iteration 3178:** Splat’s landing brace eases into contact, braking suppresses overlapping acceleration pitch, and facial materials use steadier highlights. WebGL motion captures and a limited face orbit passed. Scores unchanged. Overall **571/12 = 47.58 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3178-SplatMotion.md).
 
 - [ ] Review Splat’s face and continuous animation on a physical controller and reference hardware. The orbit capture covers a limited angle.

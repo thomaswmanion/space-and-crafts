@@ -12,6 +12,7 @@ namespace SpaceAndCrafts.Gameplay
         private const int Cells = 20;
         private const float Chunk = 100f;
         private Material _material;
+        private Texture2D _trailMask;
         private Camera _worldCamera;
         private float _oldFar, _oldFogStart, _oldFogEnd;
         private bool _atmosphereApplied;
@@ -114,12 +115,54 @@ namespace SpaceAndCrafts.Gameplay
             _material = new Material(shader);
             _material.name = "Rainbow outer meadow";
             _material.SetFloat("_TerrainSurface", 1f);
+            BuildTrailMask();
             for (int ix = 0; ix < 11; ix++)
                 for (int iz = 0; iz < 9; iz++)
                     BuildChunk(MinX + ix * Chunk, MinZ + iz * Chunk, ix, iz);
             BuildConnector();
             BuildHorizonSlopes();
             BuildEastHorizonSlopes();
+        }
+
+        // Rasterize the same curves used by the trail markers into a world-space
+        // mask. The shader adds irregular edges and pigment detail at viewing distance.
+        private void BuildTrailMask()
+        {
+            const int size = 1024;
+            const float reach = 5.5f;
+            float dx = (MaxX - MinX) / size, dz = (MaxZ - MinZ) / size;
+            var pixels = new Color32[size * size];
+            for (int link = 0; link < RainbowExpanseWayfinding.TrailCount; link++)
+            {
+                Vector2 a = RainbowExpanseWayfinding.TrailPoint(link, 0f);
+                for (int step = 1; step <= 48; step++)
+                {
+                    Vector2 b = RainbowExpanseWayfinding.TrailPoint(link, step / 48f);
+                    Vector2 d = b - a;
+                    int x0 = Mathf.Clamp(Mathf.FloorToInt((Mathf.Min(a.x,b.x)-reach-MinX)/dx), 0, size-1);
+                    int x1 = Mathf.Clamp(Mathf.CeilToInt((Mathf.Max(a.x,b.x)+reach-MinX)/dx), 0, size-1);
+                    int z0 = Mathf.Clamp(Mathf.FloorToInt((Mathf.Min(a.y,b.y)-reach-MinZ)/dz), 0, size-1);
+                    int z1 = Mathf.Clamp(Mathf.CeilToInt((Mathf.Max(a.y,b.y)+reach-MinZ)/dz), 0, size-1);
+                    float inv = 1f / Mathf.Max(d.sqrMagnitude, .0001f);
+                    for (int z = z0; z <= z1; z++)
+                    for (int x = x0; x <= x1; x++)
+                    {
+                        Vector2 p = new Vector2(MinX + (x+.5f)*dx, MinZ + (z+.5f)*dz);
+                        float t = Mathf.Clamp01(Vector2.Dot(p-a, d)*inv);
+                        float dist = (p-a-d*t).magnitude;
+                        byte value = (byte)Mathf.RoundToInt(255f * (1f-Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(1.8f,reach,dist))));
+                        int index = z*size+x;
+                        if (value > pixels[index].r) pixels[index] = new Color32(value,0,0,255);
+                    }
+                    a = b;
+                }
+            }
+            _trailMask = new Texture2D(size,size,TextureFormat.RGBA32,false,true)
+                { name = "Rainbow trail wear", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            _trailMask.SetPixels32(pixels);
+            _trailMask.Apply(false,true);
+            _material.SetTexture("_TrailMask", _trailMask);
+            _material.SetVector("_TrailBounds", new Vector4(MinX,MinZ,1f/(MaxX-MinX),1f/(MaxZ-MinZ)));
         }
 
         private void BuildEastHorizonSlopes()
@@ -332,6 +375,7 @@ namespace SpaceAndCrafts.Gameplay
                 RenderSettings.fogStartDistance = _oldFogStart;
                 RenderSettings.fogEndDistance = _oldFogEnd;
             }
+            if (_trailMask != null) Destroy(_trailMask);
             foreach (var mesh in _meshes) if (mesh != null) Destroy(mesh);
             if (_material != null) Destroy(_material);
         }
