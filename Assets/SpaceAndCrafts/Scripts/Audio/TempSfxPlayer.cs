@@ -36,6 +36,8 @@ namespace SpaceAndCrafts.Audio
         public int OuchCuePlayCountForDiagnostics { get; private set; }
         public bool HasMovementCueClipsForDiagnostics => _jump != null && _land != null && _foot != null;
         public bool AudioSourceReadyForDiagnostics => _source != null;
+        public bool HasRattleCuesForDiagnostics => _rattleWarning != null
+            && _rattleRelayOpen != null && _rattleRelayHit != null;
 
         private AudioSource _source;
         private readonly List<AudioSource> _pitchedVoiceSources = new();
@@ -67,6 +69,8 @@ namespace SpaceAndCrafts.Audio
         private AudioClip _expose;
         private AudioClip _relayHit;
         private AudioClip _rattleWarning;
+        private AudioClip _rattleRelayOpen;
+        private AudioClip _rattleRelayHit;
         private AudioClip _uiHover;
         private AudioClip _uiClick;
         private AudioClip _uiBack;
@@ -457,8 +461,55 @@ namespace SpaceAndCrafts.Audio
             if (Instance == null) return;
             GameEvents.RaiseUrgentPlayerCaptionRequested("Rattle winds up to slam", 1.1f);
             if (Instance._rattleWarning == null)
-                Instance._rattleWarning = Instance.TrackGenerated(MakeTone("SFX_RattleWarning", 330f, .24f, .24f, 165f));
+                Instance._rattleWarning = Instance.TrackGenerated(MakeRattleCue(0));
             Instance.Play(Instance._rattleWarning, .58f);
+        }
+
+        public static void PlayRattleRelayOpen()
+        {
+            if (Instance == null) return;
+            GameEvents.RaiseUrgentPlayerCaptionRequested("Rattle relay opens", 1.1f);
+            if (Instance._rattleRelayOpen == null)
+                Instance._rattleRelayOpen = Instance.TrackGenerated(MakeRattleCue(1));
+            Instance.Play(Instance._rattleRelayOpen, .52f);
+        }
+
+        public static void PlayRattleRelayHit()
+        {
+            if (Instance == null) return;
+            GameEvents.RaisePlayerCaptionRequested("Rattle relay struck", 1.2f);
+            Instance.RelayHitCuePlayCountForDiagnostics++;
+            if (Instance._rattleRelayHit == null)
+                Instance._rattleRelayHit = Instance.TrackGenerated(MakeRattleCue(2));
+            Instance.Play(Instance._rattleRelayHit, .66f);
+        }
+
+        // Inharmonic metal modes and a swept mechanical body distinguish the
+        // warning, relay opening and confirmed strike without layering sources.
+        private static AudioClip MakeRattleCue(int kind)
+        {
+            const int rate = 22050;
+            float duration = kind == 0 ? .55f : kind == 1 ? .42f : .48f;
+            var samples = new float[(int)(rate * duration)];
+            double phase = 0;
+            for (int i = 0; i < samples.Length; i++)
+            {
+                float t = (float)i / rate;
+                float u = t / duration;
+                float frequency = kind == 0 ? Mathf.Lerp(165f, 92f, u)
+                    : kind == 1 ? Mathf.Lerp(330f, 660f, u) : Mathf.Lerp(210f, 115f, u);
+                phase += 2.0 * System.Math.PI * frequency / rate;
+                double body = System.Math.Sin(phase) * .48
+                    + System.Math.Sin(phase * 2.71) * .22
+                    + System.Math.Sin(phase * 4.13) * .12;
+                float envelope = Mathf.Min(1f, t * 90f) * Mathf.Exp(-u * (kind == 0 ? 1.5f : 3f))
+                    * Mathf.Clamp01((1f - u) * 12f);
+                float ratchet = kind == 0 ? .65f + .35f * Mathf.Cos(u * Mathf.PI * 18f) : 1f;
+                samples[i] = (float)body * envelope * ratchet;
+            }
+            var clip = AudioClip.Create("SFX_Rattle_" + kind, samples.Length, 1, rate, false);
+            clip.SetData(samples, 0);
+            return clip;
         }
 
         public static void PlayExpose()

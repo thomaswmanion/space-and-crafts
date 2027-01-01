@@ -128,10 +128,21 @@ namespace SpaceAndCrafts.Audio
             if (camera != null)
             {
                 Vector3 direction = (point - camera.transform.position).normalized;
-                source.panStereo = Mathf.Clamp(Vector3.Dot(camera.transform.right, direction), -.8f, .8f);
+                float pan = Mathf.Clamp(Vector3.Dot(camera.transform.right, direction), -.8f, .8f);
+                // Nearest-mast selection can change across a regional boundary.
+                // Ease the stereo image so the canvas does not jump between ears.
+                source.panStereo = Mathf.Lerp(source.panStereo, pan, 1f - Mathf.Exp(-3f * dt));
             }
             if (source.volume > .001f && !source.isPlaying) source.Play();
             else if (source.volume <= .001f && target <= .001f && source.isPlaying) source.Stop();
+        }
+
+        private void OnDisable()
+        {
+            if (windSource != null) { windSource.Stop(); windSource.volume = 0f; }
+            if (pulleySource != null) { pulleySource.Stop(); pulleySource.volume = 0f; }
+            activity = 0f;
+            lastTravel = 0f;
         }
 
         private void OnDestroy()

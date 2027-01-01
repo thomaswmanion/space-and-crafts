@@ -444,6 +444,14 @@ namespace SpaceAndCrafts.EditorTools
             if (EditorApplication.isPlayingOrWillChangePlaymode)
                 SessionState.SetBool("SpaceAndCrafts.RainbowFieldPairs", true);
         }
+        [MenuItem("Space & Crafts/Run Arrival Audio (Isolated Save)")]
+        public static void RunArrivalAudio()
+        {
+            StartIsolatedArrival(runSmoke: false, runLandBatchProbe: true);
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                SessionState.SetBool("SpaceAndCrafts.ArrivalAudio", true);
+        }
+
         [MenuItem("Space & Crafts/Run Craft Enemy Timing (Isolated Save)")]
         public static void RunCraftEnemyTiming()
         {

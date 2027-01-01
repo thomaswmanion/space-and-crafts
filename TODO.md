@@ -1,3 +1,7 @@
+**Iteration 3152:** Rattle has distinct mechanical sound cues and cloth ambience pans smoothly. Isolated audio routing and clean WebGL smoke passed. Audio **31/100**. Overall **566/12 = 47.17 (47 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3152-RainbowAudio.md).
+
+- [ ] Listen to the full Rattle encounter and regional ambience on reference hardware.
+
 **Iteration 3150:** Rattle’s relay signals closure and rejects duplicate contacts. Phase pulses fade. Staged three-hit rescue, unlock, save and reload passed. Boss **35/100**. Overall **565/12 = 47.08 (47 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3150-RattleFinale.md).
 
 - [ ] Review natural Rattle approach, combat feel and relay colors in WebGL.

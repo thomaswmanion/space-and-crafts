@@ -430,6 +430,14 @@ namespace SpaceAndCrafts.Debugging
                 Finish(passed, report ?? "Field pair probe did not finish.");
                 yield break;
             }
+            if (UnityEditor.SessionState.GetBool("SpaceAndCrafts.ArrivalAudio", false))
+            {
+                UnityEditor.SessionState.EraseBool("SpaceAndCrafts.ArrivalAudio");
+                bool passed = false; string report = null;
+                yield return ArrivalAudioAcceptanceProbe.Run((ok, msg) => { passed = ok; report = msg; });
+                Finish(passed, report ?? "Audio probe did not finish.");
+                yield break;
+            }
             if (UnityEditor.SessionState.GetBool("SpaceAndCrafts.CraftEnemyTiming", false))
             {
                 UnityEditor.SessionState.EraseBool("SpaceAndCrafts.CraftEnemyTiming");

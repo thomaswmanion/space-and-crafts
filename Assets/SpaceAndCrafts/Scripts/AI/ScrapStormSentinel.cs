@@ -393,7 +393,7 @@ namespace SpaceAndCrafts.AI
                 _craftBossAnimator.TriggerHitFlash(Color.white, 0.22f);
             }
             TriggerVisual("Hit");
-            TempSfxPlayer.PlayRelayHit();
+            TempSfxPlayer.PlayRattleRelayHit();
             GameplayFeedback.Toast($"Relay hit! Rattle's craft clamp loosens ({_hits}/{hitsToDefeat}).");
             PoseClawsLoosening();
             if (weakPoint != null)
@@ -599,7 +599,7 @@ namespace SpaceAndCrafts.AI
                 {
                     // Final phase: crisp spark-hop beat before the follow-up double slam so the
                     // two-beat Mario-style combo reads unmistakably before the relay opens.
-                    TempSfxPlayer.PlayWarn(null);
+                    TempSfxPlayer.PlayRattleWarning();
                     TempCraftSparkBurst.Spawn(transform.position + Vector3.up * 1.4f, 10, 0.35f);
                     yield return new WaitForSeconds(_phase >= 3 ? 0.8f : 0.7f);
                     if (!_defeated)
@@ -618,7 +618,7 @@ namespace SpaceAndCrafts.AI
                         // Telegraph the punish window with the existing claw pivots
                         // so the player can read the opening before a projectile lands.
                         PoseClawsLoosening();
-                        TempSfxPlayer.PlayExpose();
+                        TempSfxPlayer.PlayRattleRelayOpen();
                         GameEvents.RaisePlayerCaptionRequested("Jump, then stomp onto the glowing relay from above!", 1.5f);
                         GameEvents.RaiseCombatThreatCue(new CombatThreatCue(
                             CombatThreatSource.Rattle,
