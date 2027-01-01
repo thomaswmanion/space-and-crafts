@@ -1,3 +1,7 @@
+**Iteration 3166:** Nearby Material Bend Lab labels now avoid sampled HUD regions. Browser checks passed. Overall **570/12 = 47.50 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3166-ScreenSafeLabels.md).
+
+- [ ] Review other world signs and portrait layouts. Measure activity density across connected land.
+
 **Iteration 3164:** Lab collision and label contrast improved. Browser contact and all three water tests passed. Overall **570/12 = 47.50 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3164-LabCollision.md).
 
 - [ ] Keep world labels clear of HUD overlays at close range. Measure activity density across connected land.

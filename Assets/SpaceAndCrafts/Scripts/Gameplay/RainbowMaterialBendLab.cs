@@ -106,7 +106,8 @@ namespace SpaceAndCrafts.Gameplay
             caption.fontSize = 42; caption.characterSize = .045f;
             caption.anchor = TextAnchor.MiddleCenter; caption.alignment = TextAlignment.Center;
             caption.color = new Color(1f,.85f,.42f);
-            label.gameObject.AddComponent<TrialLabelFacing>();
+            label.gameObject.AddComponent<ScreenSafeWorldLabel>();
+
             var backing = Piece(label, PrimitiveType.Cube, new Vector3(0f,0f,.06f),
                 new Vector3(3.8f,.92f,.025f), new Color(.07f,.10f,.17f));
             backing.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;

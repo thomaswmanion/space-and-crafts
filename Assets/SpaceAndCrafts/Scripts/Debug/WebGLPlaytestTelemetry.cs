@@ -100,6 +100,8 @@ namespace SpaceAndCrafts.Debugging
             public Vector3 materialLabTarget, materialLabViewport;
             public int materialLabSelected = -1, materialLabMeasured = -1;
             public bool materialLabRunning, materialLabComplete;
+            public bool materialLabLabelVisible;
+            public Vector4 materialLabLabelBounds;
             public bool cameraGuideActive;
             public float cameraPitch;
             public int waterShots;
@@ -279,6 +281,34 @@ namespace SpaceAndCrafts.Debugging
                 data.materialLabMeasured = materialLab.MeasuredCount;
                 data.materialLabRunning = materialLab.IsRunning;
                 data.materialLabComplete = materialLab.Completed;
+                var label = materialLab.transform.Find("Lab guide");
+                var labelRenderer = label != null ? label.GetComponent<Renderer>() : null;
+                if (camera != null && labelRenderer != null && labelRenderer.enabled)
+                {
+                    var bounds = labelRenderer.bounds;
+                    // Include the backing panel as well as the text.
+                    for (int child = 0; child < label.childCount; child++)
+                    {
+                        var panel = label.GetChild(child).GetComponent<Renderer>();
+                        if (panel != null && panel.enabled) bounds.Encapsulate(panel.bounds);
+                    }
+                    var min = bounds.min;
+                    var max = bounds.max;
+                    float left = 1f, bottom = 1f, right = 0f, top = 0f;
+                    bool inFront = true;
+                    for (int corner = 0; corner < 8; corner++)
+                    {
+                        var point = camera.WorldToViewportPoint(new Vector3(
+                            (corner & 1) == 0 ? min.x : max.x,
+                            (corner & 2) == 0 ? min.y : max.y,
+                            (corner & 4) == 0 ? min.z : max.z));
+                        inFront &= point.z > 0f;
+                        left = Mathf.Min(left, point.x); right = Mathf.Max(right, point.x);
+                        bottom = Mathf.Min(bottom, point.y); top = Mathf.Max(top, point.y);
+                    }
+                    data.materialLabLabelBounds = new Vector4(left, bottom, right, top);
+                    data.materialLabLabelVisible = inFront;
+                }
             }
             var counterweight = FindAnyObjectByType<RainbowCounterweightCrossing>();
             if (counterweight != null)

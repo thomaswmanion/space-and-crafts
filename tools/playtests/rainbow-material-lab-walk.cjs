@@ -175,6 +175,33 @@ async function main() {
     throw Error('Lab aim did not converge: '+JSON.stringify(trace.slice(-6)));
   };
 
+  const checkLabLabel=async phase=>{
+    const samples=[];
+    const hudRects=[[.02,.79,.36,.98],[.78,.81,.99,.99],
+      [.02,.01,.30,.22],[.67,.19,.96,.29],[.31,.08,.69,.20]];
+    for(let i=0;i<4;i++){
+      const s=await snapshot(),b=s.materialLabLabelBounds;
+      if(s.materialLabLabelVisible && b && [b.x,b.y,b.z,b.w].every(Number.isFinite)){
+        if(b.z<=0 || b.x>=1 || b.w<=0 || b.y>=1){
+          if(i<3)await sleep(250);
+          continue;
+        }
+        const tolerance=.015;
+        if(b.x < -tolerance || b.y < -tolerance || b.z > 1+tolerance || b.w > 1+tolerance)
+          throw Error('Lab billboard outside viewport: '+JSON.stringify(b));
+        for(const [l,d,r,u] of hudRects){
+          const overlapX=Math.min(b.z,r)-Math.max(b.x,l);
+          const overlapY=Math.min(b.w,u)-Math.max(b.y,d);
+          if(overlapX>tolerance && overlapY>tolerance)
+            throw Error('Lab billboard overlaps HUD: '+JSON.stringify({bounds:b,hud:[l,d,r,u]}));
+        }
+        samples.push(b);
+      }
+      if(i<3)await sleep(250);
+    }
+    if(!samples.length)throw Error('No visible lab billboard near bench: '+phase);
+    mark('label-bounds',{phase,samples});
+  };
   let result={complete:false};
   try{
     state=await snapshot();
@@ -223,6 +250,7 @@ async function main() {
       for(const p of route.reverse())await walk(p,8,120000,null,{coast:true});
     }
     await walk(end,2.3,120000);
+    await checkLabLabel('approach');
     // Push toward the physical bench using the same movement keys as a player.
     // This checks horizontal exclusion only. It cannot judge label legibility.
     {
@@ -268,6 +296,7 @@ async function main() {
     }
     state=await snapshot();
     if(!state.materialLabComplete)throw Error('Lab completion failed');
+    await checkLabLabel('complete');
     result={complete:true}; await shot('MaterialLabComplete');
 
   }catch(e){result={complete:false,error:String(e),state:await snapshot()};errors.push(String(e));await shot('MaterialLabFailure');}
