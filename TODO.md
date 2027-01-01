@@ -1,3 +1,7 @@
+**Iteration 3182:** Nearby world signs now share collision-aware screen layout. Quest signs have stronger contrast and backing. The focused waystone remains readable in the Spool Meadow browser capture. Scores unchanged. Overall **572/12 = 47.67 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3182-WorldLabels.md).
+
+- [ ] Review world signs across more camera angles and controller play. Profile label layout in crowded regions. Measure route density and first-playthrough duration.
+
 **Iteration 3180:** Regional trails now shade the terrain as worn soil. Starloom Summit has six woven sail frames with solid posts. WebGL regional walks and a sail-bank approach passed. Visual direction **45/100**. Overall **572/12 = 47.67 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3180-RainbowLand.md).
 
 - [ ] Resolve overlapping nearby world labels seen at Spool Meadow. Profile terrain shading on reference hardware and review the sail banks from a clear frontal view. Measure route density and first-playthrough duration.

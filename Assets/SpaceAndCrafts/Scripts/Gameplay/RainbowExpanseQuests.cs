@@ -216,8 +216,21 @@ namespace SpaceAndCrafts.Gameplay
                 text.localPosition = Vector3.up * 2.3f;
                 label = text.gameObject.AddComponent<TextMesh>();
                 label.text = title + "\n" + (index + 1) + " · " + KindText(kind);
-                label.fontSize = 48; label.characterSize = .025f;
+                label.fontSize = 48; label.characterSize = .035f;
                 label.anchor = TextAnchor.MiddleCenter; label.alignment = TextAlignment.Center;
+                var backing = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                backing.name = "Instruction backing";
+                backing.transform.SetParent(text, false);
+                backing.transform.localPosition = new Vector3(0f, 0f, .06f);
+                backing.transform.localScale = new Vector3(4.4f, .85f, .025f);
+                backing.GetComponent<Collider>().enabled = false;
+                var backingRenderer = backing.GetComponent<Renderer>();
+                if (template != null) backingRenderer.sharedMaterial = template;
+                var backingColor = new MaterialPropertyBlock();
+                backingColor.SetColor("_BaseColor", new Color(.07f,.10f,.17f));
+                backingColor.SetColor("_Color", new Color(.07f,.10f,.17f));
+                backingRenderer.SetPropertyBlock(backingColor);
+                text.gameObject.AddComponent<ScreenSafeWorldLabel>();
                 if (kind == Action.Phase) BuildPhaseGate(template);
             }
 
@@ -271,7 +284,8 @@ namespace SpaceAndCrafts.Gameplay
                     ? new Color(.22f,.85f,.65f) : new Color(.38f,.43f,.56f);
                 block.SetColor("_BaseColor", color); block.SetColor("_Color", color);
                 marker.SetPropertyBlock(block);
-                if (label != null) label.color = color;
+                if (label != null) label.color = value == 1 ? new Color(1f,.82f,.35f)
+                    : value == 2 ? new Color(.48f,1f,.77f) : new Color(1f,.92f,.72f);
             }
             private GameObject fitted;
             private bool entered, crossed;
@@ -346,8 +360,7 @@ namespace SpaceAndCrafts.Gameplay
             {
                 if (state == 1) CheckBridge();
                 if (vane != null && state == 1) vane.Rotate(0, 65f * Time.deltaTime, 0, Space.Self);
-                var cam = Camera.main;
-                if (label != null && cam != null) label.transform.rotation = Quaternion.LookRotation(label.transform.position - cam.transform.position);
+
             }
         }
     }
