@@ -87,6 +87,22 @@ namespace SpaceAndCrafts.Player
         public float InvisibilityCooldownRemaining => Mathf.Max(0f, _invisibilityReadyAt - Time.time);
         public float PhaseSecondsRemaining => Mathf.Max(0f, _phasedUntil - Time.time);
         public bool HasPhaseTargetInReachForHud { get; private set; }
+        private string _abilityFeedback = string.Empty;
+        private float _abilityFeedbackUntil, _nextAbilityFeedbackAt;
+        public bool IsInvisibilityReady => !IsInvisible && InvisibilityCooldownRemaining <= 0f;
+        public string AbilityFeedbackForHud => Time.unscaledTime < _abilityFeedbackUntil
+            ? _abilityFeedback : string.Empty;
+        public string PhaseHintForHud => IsPhased ? "SLIP ACTIVE"
+            : HasPhaseTargetInReachForHud ? "READY" : "FIND GATE";
+
+        private void SetAbilityFeedback(string message)
+        {
+            // Repeated presses should not flood the toast stack or flicker the HUD.
+            if (_abilityFeedback == message && Time.unscaledTime < _nextAbilityFeedbackAt) return;
+            _abilityFeedback = message;
+            _abilityFeedbackUntil = Time.unscaledTime + 1.8f;
+            _nextAbilityFeedbackAt = Time.unscaledTime + .5f;
+        }
         public int WaterShotsForDiagnostics { get; private set; }
         public int WaterHitsForDiagnostics { get; private set; }
         public int PhaseActivationsForDiagnostics { get; private set; }
@@ -172,6 +188,8 @@ namespace SpaceAndCrafts.Player
         private void OnDisable()
         {
             GameEvents.PlayerRespawned -= OnPlayerRespawned;
+            _abilityFeedback = string.Empty;
+            _abilityFeedbackUntil = _nextAbilityFeedbackAt = 0f;
             _waterTapExpiresAt = -1f;
             _invisibleUntil = 0f;
             _phasedUntil = 0f;
@@ -581,17 +599,18 @@ namespace SpaceAndCrafts.Player
             {
                 // The ability is edge-triggered. A second press during the cloak
                 // should explain why it did not restart instead of appearing flaky.
-                GameplayFeedback.Toast($"Shimmer active: {Mathf.CeilToInt(InvisibilitySecondsRemaining)}s left.");
+                SetAbilityFeedback("Shimmer is already active.");
                 return;
             }
             if (Time.time < _invisibilityReadyAt)
             {
-                GameplayFeedback.Toast($"Shimmer ready in {Mathf.CeilToInt(_invisibilityReadyAt - Time.time)}");
+                SetAbilityFeedback("Shimmer recharging · ready soon");
                 return;
             }
 
             _invisibleUntil = Time.time + invisibilityDuration;
             _invisibilityReadyAt = Time.time + invisibilityCooldown;
+            SetAbilityFeedback("Shimmer on · scouts lose your trail");
             ApplyHiddenState(true);
             EmitShimmerBurst();
             SplatContactFeedback.Ensure(gameObject).AbilityPulse(_motor, false);
@@ -604,7 +623,7 @@ namespace SpaceAndCrafts.Player
         {
             if (_characterController == null)
             {
-                GameplayFeedback.Toast("Splat needs a CharacterController to phase safely.");
+                SetAbilityFeedback("Slip is unavailable.");
                 return;
             }
 
@@ -612,11 +631,12 @@ namespace SpaceAndCrafts.Player
 
             if (best == null || !best.TryPhaseThrough(_characterController, phaseDuration))
             {
-                GameplayFeedback.Toast("Get close to a paper-craft barrier to phase through it.");
+                SetAbilityFeedback("Move close to a paper gate to slip through.");
                 return;
             }
 
             _phasedUntil = Mathf.Max(_phasedUntil, Time.time + phaseDuration);
+            SetAbilityFeedback("Slip on · keep moving through the gate");
             PhaseActivationsForDiagnostics++;
             ApplyHiddenState(true);
             EmitShimmerBurst();

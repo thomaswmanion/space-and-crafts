@@ -23,6 +23,7 @@ namespace SpaceAndCrafts.UI
         private Text _targetAcquiredLabel;
         private RectTransform _panelRect;
         private Text _waterText;
+        private Text _titleText;
         private Text _shimmerText;
         private Text _phaseText;
         private string _lastBindingGroup;
@@ -160,6 +161,7 @@ namespace SpaceAndCrafts.UI
             title.rectTransform.offsetMin = Vector2.zero;
             title.rectTransform.offsetMax = Vector2.zero;
             RuntimeUiFactory.SetBestFit(title, 13, 16);
+            _titleText = title;
 
             _waterText = CreateRow(panel, "WaterGun", 0.53f, 0.76f, RuntimeUiFactory.SkyCyan);
             _shimmerText = CreateRow(panel, "Shimmer", 0.28f, 0.51f, new Color(0.79f, 0.64f, 1f, 1f));
@@ -307,6 +309,19 @@ namespace SpaceAndCrafts.UI
 
         private void RefreshStatus()
         {
+            if (_titleText != null)
+            {
+                var feedback = abilities != null ? abilities.AbilityFeedbackForHud : string.Empty;
+                var title = string.IsNullOrWhiteSpace(feedback) ? "FIELD KIT" : feedback;
+                if (_titleText.text != title)
+                {
+                    _titleText.text = title;
+                    RuntimeUiFactory.SetBestFit(_titleText, string.IsNullOrWhiteSpace(feedback) ? 13 : 10,
+                        string.IsNullOrWhiteSpace(feedback) ? 16 : 14);
+                }
+                _titleText.color = string.IsNullOrWhiteSpace(feedback)
+                    ? RuntimeUiFactory.WarmGold : new Color(1f, .85f, .55f);
+            }
             if (_waterText != null && abilities != null)
             {
                 var waterWarning = abilities.IsInvisible;
@@ -324,6 +339,9 @@ namespace SpaceAndCrafts.UI
                 {
                     _lastShimmerStatus = shimmerStatus;
                     _shimmerText.text = $"[{GetHint("Invisibility", _lastBindingGroup, "SHIFT", "LB")}]  SHIMMER  ·  {_lastShimmerStatus}";
+                    _shimmerText.color = abilities.IsInvisible ? new Color(.85f, .72f, 1f)
+                        : abilities.InvisibilityCooldownRemaining > .05f ? new Color(1f, .78f, .48f)
+                        : new Color(.79f, .64f, 1f);
                 }
             }
 
@@ -332,6 +350,8 @@ namespace SpaceAndCrafts.UI
             if (string.Equals(phaseStatus, _lastPhaseStatus, System.StringComparison.Ordinal)) return;
             _lastPhaseStatus = phaseStatus;
             _phaseText.text = $"[{GetHint("Phase", _lastBindingGroup, "F", "LT")}]  PHASE  ·  {_lastPhaseStatus}";
+            _phaseText.color = abilities != null && (abilities.IsPhased || abilities.HasPhaseTargetInReachForHud)
+                ? new Color(.66f, 1f, .84f) : RuntimeUiFactory.WarmGold;
         }
 
         private string GetShimmerStatus()
@@ -339,7 +359,7 @@ namespace SpaceAndCrafts.UI
             if (abilities == null) return "READY";
             if (abilities.IsInvisible) return $"CLOAK {abilities.InvisibilitySecondsRemaining:0.0}s";
             var cooldown = abilities.InvisibilityCooldownRemaining;
-            return cooldown > 0.05f ? $"{Mathf.CeilToInt(cooldown)}s" : "READY";
+            return cooldown > 0.05f ? $"RECHARGE {Mathf.CeilToInt(cooldown)}s" : "READY";
         }
 
         private string GetWaterText(string bindingGroup, bool endsCloak)
@@ -352,7 +372,7 @@ namespace SpaceAndCrafts.UI
         {
             if (abilities == null) return "PAPER GATE";
             if (abilities.IsPhased) return $"SLIP {abilities.PhaseSecondsRemaining:0.0}s";
-            return abilities.HasPhaseTargetInReachForHud ? "NEAR GATE" : "FIND GATE";
+            return abilities.PhaseHintForHud;
         }
 
         private string GetHint(string actionName, string bindingGroup, string keyboardFallback, string gamepadFallback)

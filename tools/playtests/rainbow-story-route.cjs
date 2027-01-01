@@ -73,9 +73,9 @@ async function main() {
     await send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 });
     await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 });
   };
-  const codes = { w: 87, a: 65, s: 83, d: 68, e: 69, b: 66, x: 88, Escape: 27, ' ': 32 };
+  const codes = { w: 87, a: 65, s: 83, d: 68, e: 69, b: 66, x: 88, f: 70, Shift: 16, Escape: 27, ' ': 32 };
   const key = async (k, down) => {
-    const code = k === ' ' ? 'Space' : k === 'Escape' ? 'Escape' : 'Key' + k.toUpperCase();
+    const code = k === ' ' ? 'Space' : k === 'Shift' ? 'ShiftLeft' : k === 'Escape' ? 'Escape' : 'Key' + k.toUpperCase();
     await send('Input.dispatchKeyEvent', { type: down ? 'keyDown' : 'keyUp', key: k, code,
       windowsVirtualKeyCode: codes[k], nativeVirtualKeyCode: codes[k] });
   };
@@ -135,7 +135,32 @@ async function main() {
   let workshopReached = false, interacted = false, lastAction = 0, lastJump = 0;
   let lastProgress = Date.now(), progressKey = '', rescue = false, stopReason = 'timeout', poundUntil = 0;
   let relayCapture = false, relayPosition = null, rescueSequenceCaptured = false;
-  let meadowAudio = null, creekAudio = null;
+  let meadowAudio = null, creekAudio = null, abilityReview = null;
+  if (process.env.ABILITY_REVIEW === '1') {
+    const snapshot = () => evaljs('window.spaceAndCraftsPlaytest');
+    const press = async k => { await key(k, true); await sleep(180); await key(k, false); await sleep(350); };
+    await press('Shift');
+    const activated = await snapshot();
+    await press('Shift');
+    const repeated = await snapshot();
+    await press('f');
+    const blocked = await snapshot();
+    let expired = blocked;
+    const deadline = Date.now() + 8000;
+    while (expired?.abilityInvisible && Date.now() < deadline) {
+      await sleep(250); expired = await snapshot();
+    }
+    await press('Shift');
+    const recharge = await snapshot();
+    abilityReview = {
+      activated: activated?.abilityInvisible === true && activated.abilityCooldown > 0,
+      repeated: repeated?.abilityInvisible === true && /active/i.test(repeated.abilityFeedback || ''),
+      blocked: blocked?.abilityPhaseActive === false && /paper|gate|barrier/i.test(blocked.abilityFeedback || ''),
+      recharge: recharge?.abilityInvisible === false && /recharge|ready|cooldown/i.test(recharge.abilityFeedback || ''),
+      feedback: [repeated?.abilityFeedback, blocked?.abilityFeedback, recharge?.abilityFeedback]
+    };
+    abilityReview.passed = abilityReview.activated && abilityReview.repeated && abilityReview.blocked && abilityReview.recharge;
+  }
   const bossMovement = [];
   let lastMovementSample = -1;
   const creekWaypoints = [{x: 10, z: 25.5}, {x: 5, z: 27}, {x: 0, z: 27.5}, {x: 0, z: 30.5}, {x: 0, z: 34}, {x: 0, z: 37.8}];
@@ -421,7 +446,7 @@ async function main() {
     passed: !!meadowAudio && !!creekAudio && meadowAudio.blend < .2
       && creekAudio.blend > .65 && creekAudio.creek > meadowAudio.creek + .005
   } : null;
-  const result = { creekAudioCheck, hubTravel, fieldTableOpened, fieldTableClosed, collected: state.collected, crafted: state.crafted, workshopReached, interacted,
+  const result = { abilityReview, creekAudioCheck, hubTravel, fieldTableOpened, fieldTableClosed, collected: state.collected, crafted: state.crafted, workshopReached, interacted,
     castlePowered: state.castlePowered, gatePassed: state.gatePassed, bossHits: state.bossHits,
     bossDefeated: state.bossDefeated, rescueCompleted: state.rescueCompleted, hubUnlocked: state.hubUnlocked,
     rescue, stopReason: rescue ? 'rescue complete' : stopReason,
@@ -431,6 +456,7 @@ async function main() {
   result.milestones = [...milestoneNames];
   result.missingMilestones = required.filter(name => !milestoneNames.has(name));
   result.passed = rescue && result.missingMilestones.length === 0
+    && (process.env.ABILITY_REVIEW !== '1' || abilityReview?.passed === true)
     && (process.env.CREEK_AUDIO !== '1' || creekAudioCheck?.passed === true)
     && (process.env.HUB_TRAVEL !== '1' || hubTravel?.passed === true);
   if (!result.passed) process.exitCode = 2;

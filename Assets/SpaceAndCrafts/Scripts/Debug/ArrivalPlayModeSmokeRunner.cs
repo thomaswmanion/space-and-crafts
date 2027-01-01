@@ -818,6 +818,39 @@ namespace SpaceAndCrafts.DebugTools
 
             var bounds = solids[0].bounds;
             for (var i = 1; i < solids.Length; i++) bounds.Encapsulate(solids[i].bounds);
+            // Exercise rejected actions at the normal arrival spawn, before
+            // staging the player beside the gate.
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.F));
+            yield return null;
+            yield return null;
+            bool invalidFeedback = !ability.IsPhased
+                && ability.AbilityFeedbackForHud.Contains("paper gate");
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+            yield return null;
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.LeftShift));
+            yield return null;
+            yield return null;
+            bool cloakFeedback = ability.IsInvisible && !ability.IsInvisibilityReady
+                && ability.AbilityFeedbackForHud.Contains("Shimmer on");
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+            yield return null;
+            float cloakWait = 0f;
+            while (ability.IsInvisible && cloakWait < 6f)
+            {
+                cloakWait += Time.deltaTime;
+                yield return null;
+            }
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.LeftShift));
+            yield return null;
+            yield return null;
+            bool cooldownFeedback = !ability.IsInvisible && !ability.IsInvisibilityReady
+                && ability.AbilityFeedbackForHud.Contains("recharging");
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+            yield return null;
+            if (invalidFeedback && cloakFeedback && cooldownFeedback)
+                Ok("Production phase rejection, shimmer activation and cooldown provide HUD feedback");
+            else
+                Fail($"Ability feedback failed (invalid={invalidFeedback}, cloak={cloakFeedback}, cooldown={cooldownFeedback})");
             var normal = bounds.size.x <= bounds.size.z ? Vector3.right : Vector3.forward;
             var halfThickness = bounds.size.x <= bounds.size.z ? bounds.extents.x : bounds.extents.z;
             var scale = player.transform.lossyScale;
@@ -911,6 +944,8 @@ namespace SpaceAndCrafts.DebugTools
             yield return null;
             var phaseActive = ability.PhaseActivationsForDiagnostics > activationBefore
                 && ability.IsPhased && gate.IsPhasedForDiagnostics;
+            bool phaseFeedback = ability.PhaseHintForHud == "SLIP ACTIVE"
+                && ability.AbilityFeedbackForHud.Contains("Slip on");
             var ignored = solids.Any(collider => Physics.GetIgnoreCollision(player, collider));
             var crossed = false;
             var crossingElapsed = 0f;
@@ -951,11 +986,11 @@ namespace SpaceAndCrafts.DebugTools
                 && solids.All(collider => collider == null || !Physics.GetIgnoreCollision(player, collider));
             var fFromKeyboard = activeControl.Contains("Keyboard") && activeControl.EndsWith("/f");
             Debug.Log($"[ArrivalSmoke][PhaseGate] side={chosenSide}, clearance={offset:F2}m, requiredClear={clearDistance:F2}m, finalSignedDistance={Vector3.Dot(Vector3.ProjectOnPlane(motor.transform.position - bounds.center, Vector3.up), direction):F2}m, pinwheelGap={pinwheelGap:F2}m, settled={settled}, control={activeControl}, activationDelta={ability.PhaseActivationsForDiagnostics - activationBefore}, phase={phaseActive}, ignored={ignored}, crossed={crossed}, grounded={grounded}, landing={landingWait:F2}s, expiredEarly={expiredEarly}, restored={restored}, restoreWait={restoreWait:F2}s, crossing={crossingElapsed:F2}s.");
-            if (settled >= 3 && fFromKeyboard && phaseActive && ignored
+            if (settled >= 3 && fFromKeyboard && phaseActive && phaseFeedback && ignored
                 && crossed && grounded && !expiredEarly && restored)
                 Ok("Production keyboard F phases Splat through the Secret Nook gate, lands on supported ground, and restores collision");
             else
-                Fail($"Phase gate acceptance failed (settled={settled}, control={activeControl}, phase={phaseActive}, ignored={ignored}, crossed={crossed}, grounded={grounded}, expiredEarly={expiredEarly}, restored={restored})");
+                Fail($"Phase gate acceptance failed (settled={settled}, control={activeControl}, phase={phaseActive}, feedback={phaseFeedback}, ignored={ignored}, crossed={crossed}, grounded={grounded}, expiredEarly={expiredEarly}, restored={restored})");
 
             gate.CancelPhaseThrough(player);
             Teleport(motor, originalPosition);

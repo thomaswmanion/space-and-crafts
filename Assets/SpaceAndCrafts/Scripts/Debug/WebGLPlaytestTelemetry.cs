@@ -70,6 +70,9 @@ namespace SpaceAndCrafts.Debugging
             public string hubBoardTravelReason;
             public bool hasArrivalAmbience;
             public float arrivalWindGain, arrivalCreekGain, arrivalCreekBlend;
+            public bool abilityInvisible, abilityPhaseActive, abilityPhaseTarget, abilityCloakReady;
+            public float abilityCooldown;
+            public string abilityFeedback;
             public bool grounded;
             public float verticalVelocity;
             public Vector3 requestedMove;
@@ -284,6 +287,16 @@ namespace SpaceAndCrafts.Debugging
                 crafted = session != null ? Copy(session.CompletedInventionIds) : Array.Empty<string>()
             };
             ReadSplatSurfaces(motor, data);
+            var abilities = motor != null ? motor.GetComponent<SplatAbilityController>() : null;
+            if (abilities != null)
+            {
+                data.abilityInvisible = abilities.IsInvisible;
+                data.abilityPhaseActive = abilities.IsPhased;
+                data.abilityPhaseTarget = abilities.HasPhaseTargetInReachForHud;
+                data.abilityCloakReady = abilities.IsInvisibilityReady;
+                data.abilityCooldown = abilities.InvisibilityCooldownRemaining;
+                data.abilityFeedback = abilities.AbilityFeedbackForHud;
+            }
             var ambience = FindAnyObjectByType<SpaceAndCrafts.Audio.ArrivalFjordAmbience>();
             if (ambience != null)
             {
@@ -437,7 +450,6 @@ namespace SpaceAndCrafts.Debugging
             var rig = FindAnyObjectByType<PlatformingCameraRig>();
             data.cameraGuideActive = rig != null && rig.GuideActiveForDiagnostics;
             data.cameraPitch = rig != null ? rig.PitchForDiagnostics : 0f;
-            var abilities = motor != null ? motor.GetComponent<SplatAbilityController>() : null;
             if (abilities != null)
             {
                 data.waterShots = abilities.WaterShotsForDiagnostics;
