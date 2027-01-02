@@ -111,6 +111,7 @@ namespace SpaceAndCrafts.Player
         private float _idleSettledTime;
         private float _landingPoseAt = -1f;
         private float _landingPoseStrength;
+        private Vector3 _landingTravel;
         private float CurrentLandingPoseWeight
         {
             get
@@ -857,11 +858,20 @@ namespace SpaceAndCrafts.Player
             // Fast compression, slower recovery. Rotate joints to preserve sole seating.
             var pulse = CurrentLandingPoseWeight;
             if (pulse <= 0f) return;
-            _odysseyBody.localRotation *= Quaternion.Euler(12f * pulse, 0f, 0f);
+            // Carry the direction of the impact through the compression. This
+            // snapshot avoids flipping the landing lean when input changes mid-roll.
+            float landForward = _landingTravel.z;
+            float landSide = _landingTravel.x;
+            _odysseyBody.localRotation *= Quaternion.Euler(
+                (12f + 5f * landForward) * pulse, 0f, -6f * landSide * pulse);
+            if (_idleHead != null)
+                _idleHead.localRotation *= Quaternion.Euler(-4f * pulse, 3f * landSide * pulse, 0f);
             if (_idleLeftArm != null)
-                _idleLeftArm.localRotation *= Quaternion.Euler(-8f * pulse, 0f, 7f * pulse);
+                _idleLeftArm.localRotation *= Quaternion.Euler(
+                    (-8f + 4f * landForward) * pulse, 0f, (7f + 4f * landSide) * pulse);
             if (_idleRightArm != null)
-                _idleRightArm.localRotation *= Quaternion.Euler(-8f * pulse, 0f, -7f * pulse);
+                _idleRightArm.localRotation *= Quaternion.Euler(
+                    (-8f + 4f * landForward) * pulse, 0f, (-7f + 4f * landSide) * pulse);
         }
 
         private void ApplyOrdinaryAscentPose()
@@ -1227,6 +1237,10 @@ namespace SpaceAndCrafts.Player
         private void HandleLanded()
         {
             _landingPoseAt = Time.time;
+            _landingTravel = motor != null
+                ? Vector3.ClampMagnitude(motor.transform.InverseTransformDirection(
+                    motor.LastLandingPlanarVelocity) / Mathf.Max(0.01f, fullRunSpeed), 1f)
+                : Vector3.zero;
             _landingPoseStrength = Mathf.Lerp(0.35f, 1f, Mathf.InverseLerp(2f, 16f,
                 motor != null ? motor.LastLandingImpactSpeed : _lastDescentSpeed));
             if (Time.time < _hitReactionUntil)

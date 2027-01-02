@@ -83,6 +83,7 @@ namespace SpaceAndCrafts.Player
             ? settings.GroundMask.value
             : DefaultWalkableGroundMask;
         public float LastLandingImpactSpeed { get; private set; }
+        public Vector3 LastLandingPlanarVelocity { get; private set; }
         public float LastLandingTime { get; private set; } = -1f;
         public float LastLandingApproachFeetY { get; private set; } = float.NaN;
         public float LastLandingPreviousAirborneFeetY { get; private set; } = float.NaN;
@@ -140,6 +141,7 @@ namespace SpaceAndCrafts.Player
             _craftedLaunchProvenUntil = 0f;
             _unsteeredPlanarLaunchCarryUntil = 0f;
             LastLandingImpactSpeed = 0f;
+            LastLandingPlanarVelocity = Vector3.zero;
             LastLandingTime = -1f;
             LastLandingFromCraftedLaunch = false;
             LastAppliedPlanarVelocity = Vector3.zero;
@@ -453,6 +455,7 @@ namespace SpaceAndCrafts.Player
                     // Preserve downward speed before the ground-stick force
                     // replaces it; the landing animation uses the real impact.
                     LastLandingImpactSpeed = Mathf.Max(0f, -_velocity.y);
+                    LastLandingPlanarVelocity = new Vector3(_velocity.x, 0f, _velocity.z);
                     LastLandingTime = Time.time;
                     // Briefly restore steering authority after a hard landing.
                     // This never locks input or alters crafted airborne momentum.
@@ -628,7 +631,11 @@ namespace SpaceAndCrafts.Player
             }
             else
             {
-                _jumpBufferTimer -= dt;
+                // Grounding is resolved before timers. A descending press
+                // that reached this landing frame still gets its final chance
+                // to jump before the buffer expires.
+                if (!(IsGrounded && _descendingJumpQueued && _jumpBufferTimer > 0f))
+                    _jumpBufferTimer -= dt;
                 if (_jumpBufferTimer <= 0f) _descendingJumpQueued = false;
             }
         }

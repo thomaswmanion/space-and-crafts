@@ -78,6 +78,9 @@ namespace SpaceAndCrafts.Debugging
             public Vector3 bridgeDeckStart, bridgeDeckEnd;
             public Vector3[] bridgeReturnCenterline = Array.Empty<Vector3>();
             public float verticalVelocity;
+            public int landingSequence;
+            public float landingImpactSpeed, landingPoseWeight;
+            public float landingFeedback;
             public Vector3 requestedMove;
             public Vector3 appliedMove;
             public string obstruction;
@@ -326,6 +329,15 @@ namespace SpaceAndCrafts.Debugging
                 collected = session != null ? Copy(session.AcquiredCollectibleIds) : Array.Empty<string>(),
                 crafted = session != null ? Copy(session.CompletedInventionIds) : Array.Empty<string>()
             };
+            if (motor != null)
+            {
+                data.landingSequence = motor.LastLandingSequenceId;
+                data.landingImpactSpeed = motor.LastLandingImpactSpeed;
+                var pose = SplatMeshyAnimatorDriver.FindForPlayer(motor.transform);
+                data.landingPoseWeight = pose != null ? pose.LandingPoseStrengthForDiagnostics : 0f;
+                var shadow = motor.GetComponent<PlayerLandingShadow>();
+                data.landingFeedback = shadow != null ? shadow.LandingFeedbackIntensity : 0f;
+            }
             ReadSplatSurfaces(motor, data);
             data.craftedLaunch = motor != null && motor.WasRecentlyLaunchedByCraftedInvention;
             // Report the nearest deployed bridge for physical-input recovery tests.

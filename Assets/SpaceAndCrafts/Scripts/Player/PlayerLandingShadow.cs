@@ -25,6 +25,19 @@ namespace SpaceAndCrafts.Player
         private Collider _groundSurface;
         private readonly RaycastHit[] _groundHits = new RaycastHit[16];
 
+        private GameObject _impactObject;
+        private MeshRenderer _impactRenderer;
+        private Mesh _impactMesh;
+        private Material _impactMaterial;
+        private int _impactSequence = -1;
+        private float _impactStrength;
+        private float _impactStart = -1f;
+        private Quaternion _impactRotation;
+
+        public float LandingFeedbackIntensity => !LandingFeedbackActive ? 0f
+            : _impactStrength * (1f - Mathf.Clamp01((Time.time - _impactStart) / .34f));
+        public bool LandingFeedbackActive => _impactRenderer != null && _impactRenderer.enabled;
+
         public bool IsVisibleForDiagnostics => _renderer != null && _renderer.enabled;
         public Vector3 GroundPointForDiagnostics => _shadowTransform != null
             ? _shadowTransform.position
@@ -40,6 +53,7 @@ namespace SpaceAndCrafts.Player
         {
             _motor = GetComponent<SplatMotor>();
             CreateShadow();
+            CreateImpact();
         }
 
         private void LateUpdate()
@@ -49,6 +63,8 @@ namespace SpaceAndCrafts.Player
             {
                 return;
             }
+
+            UpdateImpact();
 
             var origin = transform.position + Vector3.up * 0.2f;
             var hitCount = Physics.RaycastNonAlloc(origin, Vector3.down, _groundHits,
@@ -102,8 +118,103 @@ namespace SpaceAndCrafts.Player
             _material.color = new Color(ShadowTint.r, ShadowTint.g, ShadowTint.b, opacity);
         }
 
+        private void UpdateImpact()
+        {
+            if (_impactRenderer == null || _motor == null) return;
+            int sequence = _motor.LastLandingSequenceId;
+            if (sequence != _impactSequence)
+            {
+                _impactSequence = sequence;
+                float strength = Mathf.InverseLerp(3f, 13f, _motor.LastLandingImpactSpeed);
+                _impactStrength = 0f;
+                _impactRenderer.enabled = false;
+                if (sequence > 0 && strength > 0f)
+                {
+                    var point = _motor.LastLandingPosition;
+                    var count = Physics.RaycastNonAlloc(point + Vector3.up * .5f, Vector3.down,
+                        _groundHits, 2f, _motor.GroundSupportMask, QueryTriggerInteraction.Ignore);
+                    float closest = float.PositiveInfinity;
+                    RaycastHit surface = default;
+                    for (int i = 0; i < count; i++)
+                    {
+                        var hit = _groundHits[i];
+                        if (hit.collider == null || hit.collider.GetComponentInParent<SplatMotor>() != null
+                            || hit.normal.y < .45f || hit.distance >= closest) continue;
+                        closest = hit.distance;
+                        surface = hit;
+                    }
+                    if (!float.IsPositiveInfinity(closest))
+                    {
+                        _impactStrength = strength;
+                        _impactStart = Time.time;
+                        _impactObject.transform.position = surface.point + surface.normal * .035f;
+                        Vector3 heading = Vector3.ProjectOnPlane(_motor.LastLandingPlanarVelocity, surface.normal);
+                        if (heading.sqrMagnitude < .1f) heading = Vector3.ProjectOnPlane(transform.forward, surface.normal);
+                        _impactRotation = Quaternion.LookRotation(heading.normalized, surface.normal);
+                    }
+                }
+            }
+            if (_impactStrength <= 0f) return;
+            float age = Mathf.Clamp01((Time.time - _impactStart) / .34f);
+            if (age >= 1f)
+            {
+                _impactStrength = 0f;
+                _impactRenderer.enabled = false;
+                return;
+            }
+            float spread = 1f - Mathf.Pow(1f - age, 2f);
+            float radius = Mathf.Lerp(.38f, .85f + .65f * _impactStrength, spread);
+            _impactObject.transform.rotation = _impactRotation;
+            _impactObject.transform.localScale = new Vector3(radius, 1f, radius * (1f + .22f * _impactStrength));
+            _impactMaterial.color = new Color(1f, .79f, .44f, .38f * _impactStrength * (1f - age));
+            _impactRenderer.enabled = true;
+        }
+
+        private void CreateImpact()
+        {
+            var shader = Shader.Find("Sprites/Default");
+            if (shader == null) return;
+            _impactObject = new GameObject("Splat Landing Ripple");
+            _impactMesh = new Mesh { name = "Splat Landing Ripple" };
+            var vertices = new Vector3[(Segments + 1) * 2];
+            var triangles = new int[Segments * 6];
+            for (int i = 0; i <= Segments; i++)
+            {
+                float a = i * Mathf.PI * 2f / Segments;
+                var dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                // Small gaps give the ripple the appearance of a stitched ring.
+                vertices[i * 2] = dir * .91f;
+                vertices[i * 2 + 1] = dir;
+                if (i == Segments || i % 8 == 7) continue;
+                int v = i * 2, t = i * 6;
+                triangles[t] = v; triangles[t + 1] = v + 2; triangles[t + 2] = v + 1;
+                triangles[t + 3] = v + 1; triangles[t + 4] = v + 2; triangles[t + 5] = v + 3;
+            }
+            _impactMesh.vertices = vertices;
+            _impactMesh.triangles = triangles;
+            _impactMesh.RecalculateBounds();
+            _impactObject.AddComponent<MeshFilter>().sharedMesh = _impactMesh;
+            _impactRenderer = _impactObject.AddComponent<MeshRenderer>();
+            _impactRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            _impactRenderer.receiveShadows = false;
+            _impactRenderer.lightProbeUsage = LightProbeUsage.Off;
+            _impactRenderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+            _impactMaterial = new Material(shader) { name = "Splat Landing Ripple (Runtime)" };
+            _impactRenderer.sharedMaterial = _impactMaterial;
+            _impactRenderer.enabled = false;
+        }
+
+        private void OnDisable()
+        {
+            if (_impactRenderer != null) _impactRenderer.enabled = false;
+            _impactStrength = 0f;
+        }
+
         private void OnDestroy()
         {
+            if (_impactObject != null) Destroy(_impactObject);
+            if (_impactMesh != null) Destroy(_impactMesh);
+            if (_impactMaterial != null) Destroy(_impactMaterial);
             if (_mesh != null)
             {
                 Destroy(_mesh);

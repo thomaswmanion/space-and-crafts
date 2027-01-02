@@ -1,3 +1,7 @@
+**Iteration 3238:** Splat carries landing direction into the body, head and arms. Descending jump buffers get a final chance on the landing frame. A stitched ground ripple scales with impact. WebGL passed standing and moving landings with pose and feedback samples. Overall **579/12 = 48.25 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3238-LandingMovement.md).
+
+- [ ] Review landing readability, buffered jumps and controller feel in player-led play.
+
 **Iteration 3236:** Iron Sockets let players build reusable magnetic field circuits. Nearby reels guide portable pucks into sockets, and water releases them. Unity passed docking, release, redocking and saved reconstruction. WebGL built successfully; the browser route stalled before placement at mixer interaction focus. Overall **579/12 = 48.25 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3236-IronSockets.md).
 
 - [ ] Verify Iron Socket selection and Continue in WebGL once the mixer route can reliably acquire assembly focus. Review field circuit readability with a player and controller.

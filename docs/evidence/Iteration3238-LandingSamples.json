@@ -1,0 +1,222 @@
+{
+  "result": {
+    "passed": true,
+    "jumps": [
+      {
+        "airborne": true,
+        "landed": true,
+        "impact": 16.746715545654297,
+        "peakPose": 0.5575767159461975,
+        "peakFeedback": 0.6029404997825623,
+        "travel": 0
+      },
+      {
+        "airborne": true,
+        "landed": true,
+        "impact": 16.773393630981445,
+        "peakPose": 0.14068728685379028,
+        "peakFeedback": 0.42941105365753174,
+        "travel": 6.153750061988831
+      }
+    ]
+  },
+  "samples": [
+    {
+      "label": "idle",
+      "position": {
+        "x": 0,
+        "y": 0.2949999272823334,
+        "z": -1.079999566078186
+      },
+      "grounded": true,
+      "verticalVelocity": -5.5,
+      "sequence": 1,
+      "impact": 0.18675999343395233,
+      "pose": 0,
+      "feedback": 0
+    },
+    {
+      "label": "standing",
+      "position": {
+        "x": 0,
+        "y": 2.957348346710205,
+        "z": -1.079999566078186
+      },
+      "grounded": false,
+      "verticalVelocity": 2.2802605628967285,
+      "sequence": 1,
+      "impact": 0.18675999343395233,
+      "pose": 0,
+      "feedback": 0
+    },
+    {
+      "label": "standing",
+      "position": {
+        "x": 0,
+        "y": 2.957348346710205,
+        "z": -1.079999566078186
+      },
+      "grounded": false,
+      "verticalVelocity": 2.2802605628967285,
+      "sequence": 1,
+      "impact": 0.18675999343395233,
+      "pose": 0,
+      "feedback": 0
+    },
+    {
+      "label": "standing",
+      "position": {
+        "x": 0,
+        "y": 2.957348346710205,
+        "z": -1.079999566078186
+      },
+      "grounded": false,
+      "verticalVelocity": 2.2802605628967285,
+      "sequence": 1,
+      "impact": 0.18675999343395233,
+      "pose": 0,
+      "feedback": 0
+    },
+    {
+      "label": "standing",
+      "position": {
+        "x": 0,
+        "y": 1.9316537380218506,
+        "z": -1.079999566078186
+      },
+      "grounded": false,
+      "verticalVelocity": -9.75655746459961,
+      "sequence": 1,
+      "impact": 0.18675999343395233,
+      "pose": 0,
+      "feedback": 0
+    },
+    {
+      "label": "standing",
+      "position": {
+        "x": 0,
+        "y": 1.9316537380218506,
+        "z": -1.079999566078186
+      },
+      "grounded": false,
+      "verticalVelocity": -9.75655746459961,
+      "sequence": 1,
+      "impact": 0.18675999343395233,
+      "pose": 0,
+      "feedback": 0
+    },
+    {
+      "label": "standing",
+      "position": {
+        "x": 0,
+        "y": 0.294999897480011,
+        "z": -1.079999566078186
+      },
+      "grounded": true,
+      "verticalVelocity": -5.5,
+      "sequence": 2,
+      "impact": 16.746715545654297,
+      "pose": 0.5575767159461975,
+      "feedback": 0.6029404997825623
+    },
+    {
+      "label": "moving",
+      "position": {
+        "x": 0,
+        "y": 1.7631911039352417,
+        "z": -0.8275123238563538
+      },
+      "grounded": false,
+      "verticalVelocity": 10.762660026550293,
+      "sequence": 2,
+      "impact": 16.746715545654297,
+      "pose": 0,
+      "feedback": 0
+    },
+    {
+      "label": "moving",
+      "position": {
+        "x": 0,
+        "y": 2.931612014770508,
+        "z": 0.9245505928993225
+      },
+      "grounded": false,
+      "verticalVelocity": -1.4323976039886475,
+      "sequence": 2,
+      "impact": 16.746715545654297,
+      "pose": 0,
+      "feedback": 0
+    },
+    {
+      "label": "moving",
+      "position": {
+        "x": 0,
+        "y": 2.931612014770508,
+        "z": 0.9245505928993225
+      },
+      "grounded": false,
+      "verticalVelocity": -1.4323976039886475,
+      "sequence": 2,
+      "impact": 16.746715545654297,
+      "pose": 0,
+      "feedback": 0
+    },
+    {
+      "label": "moving",
+      "position": {
+        "x": 0,
+        "y": 1.2495977878570557,
+        "z": 2.974550485610962
+      },
+      "grounded": false,
+      "verticalVelocity": -12.931474685668945,
+      "sequence": 2,
+      "impact": 16.746715545654297,
+      "pose": 0,
+      "feedback": 0
+    },
+    {
+      "label": "moving",
+      "position": {
+        "x": 0,
+        "y": 1.2495977878570557,
+        "z": 2.974550485610962
+      },
+      "grounded": false,
+      "verticalVelocity": -12.931474685668945,
+      "sequence": 2,
+      "impact": 16.746715545654297,
+      "pose": 0,
+      "feedback": 0
+    },
+    {
+      "label": "moving",
+      "position": {
+        "x": 0,
+        "y": 1.2495977878570557,
+        "z": 2.974550485610962
+      },
+      "grounded": false,
+      "verticalVelocity": -12.931474685668945,
+      "sequence": 2,
+      "impact": 16.746715545654297,
+      "pose": 0,
+      "feedback": 0
+    },
+    {
+      "label": "moving",
+      "position": {
+        "x": 0,
+        "y": 0.29499995708465576,
+        "z": 5.0737504959106445
+      },
+      "grounded": true,
+      "verticalVelocity": -5.5,
+      "sequence": 3,
+      "impact": 16.773393630981445,
+      "pose": 0.14068728685379028,
+      "feedback": 0.42941105365753174
+    }
+  ],
+  "errors": []
+}
