@@ -155,6 +155,7 @@ namespace SpaceAndCrafts.Crafting
             RainbowExpanseQuests.Create(transform);
             RainbowSpoolGreenwayLand.Create(transform);
             RainbowGreenwayWindSurvey.Create(transform);
+            RainbowGreenwayRestStop.Create(transform);
             RainbowQuestGroundGuides.Create(transform);
             RainbowExpanseQuestPayoffs.Create(transform);
             RainbowExpanseDiscoveryQuest.Create(transform);
