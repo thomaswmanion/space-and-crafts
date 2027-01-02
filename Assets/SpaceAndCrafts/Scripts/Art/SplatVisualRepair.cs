@@ -1893,13 +1893,9 @@ namespace SpaceAndCrafts.Art
 
         private static void StabilizeOdysseyBodyShadows(Transform visual)
         {
-            // The authored shell is small on screen. Directional shadow-map
-            // self sampling can stipple its curved face at gameplay distance.
-            // The shell also tiles a high-frequency plush normal map four times.
-            // At orbit distances its compressed texels can sparkle as the view
-            // moves. Use the skinned mesh's interpolated normals for this shell,
-            // retaining the authored colors and diffuse shape lighting. Leave
-            // shadow casting and the eyes, cap and limbs untouched.
+            // Cloth surfaces occupy few pixels at gameplay distance. Remove high-frequency
+            // normal sampling and shadow-map self sampling while retaining authored
+            // colors, diffuse lighting and shadow casting. Eyes remain glossy.
             var owner = visual.GetComponentInParent<SplatVisualRepair>();
             if (owner == null) return;
 
@@ -1914,10 +1910,12 @@ namespace SpaceAndCrafts.Art
                 for (var i = 0; i < materials.Length; i++)
                 {
                     var source = materials[i];
-                    if (source == null || !source.name.StartsWith("Mat_Splat_Body", System.StringComparison.OrdinalIgnoreCase)
-                        || source.name.EndsWith("_StableShell", System.StringComparison.Ordinal)
-                        || !source.HasProperty("_ReceiveShadows"))
-                        continue;
+                    if (source == null || source.name.EndsWith("_StableShell", System.StringComparison.Ordinal)
+                        || !source.HasProperty("_ReceiveShadows")) continue;
+                    bool cloth = source.name.StartsWith("Mat_Splat_Body", System.StringComparison.OrdinalIgnoreCase)
+                        || source.name.StartsWith("Mat_Splat_Cap", System.StringComparison.OrdinalIgnoreCase)
+                        || source.name.StartsWith("Mat_Splat_Limbs", System.StringComparison.OrdinalIgnoreCase);
+                    if (!cloth) continue;
 
                     var shell = new Material(source) { name = source.name + "_StableShell" };
                     shell.SetFloat("_ReceiveShadows", 0f);

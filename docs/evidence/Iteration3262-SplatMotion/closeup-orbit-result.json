@@ -1,0 +1,575 @@
+{
+  "maxYawDelta": 82.7199935913086,
+  "close": [
+    {
+      "kind": "Front",
+      "sample": {
+        "phase": "FrontSample0",
+        "position": {
+          "x": -0.4471871852874756,
+          "y": 0.2949999272823334,
+          "z": -1.2003555297851562
+        },
+        "cameraYaw": 71.16387939453125,
+        "viewport": {
+          "x": 0.498242050409317,
+          "y": 0.4809384346008301,
+          "z": 5.257932662963867
+        },
+        "facingDot": 0.9976403852148367,
+        "renderedClearSamples": 3,
+        "finalBlocker": "",
+        "visual": "ART_MeshySplatVisual",
+        "skinned": 1,
+        "grounded": true
+      }
+    },
+    {
+      "kind": "Side",
+      "sample": {
+        "phase": "SideSample0",
+        "position": {
+          "x": -2.8524985313415527,
+          "y": 0.2949999272823334,
+          "z": -1.564988613128662
+        },
+        "cameraYaw": 71.16385650634766,
+        "viewport": {
+          "x": 0.4797298014163971,
+          "y": 0.4427173137664795,
+          "z": 5.491744518280029
+        },
+        "facingDot": 0.14143621626937902,
+        "renderedClearSamples": 3,
+        "finalBlocker": "",
+        "visual": "ART_MeshySplatVisual",
+        "skinned": 1,
+        "grounded": true
+      }
+    }
+  ],
+  "samples": [
+    {
+      "phase": "Idle",
+      "position": {
+        "x": 0,
+        "y": 0.2949999272823334,
+        "z": -1.079999566078186
+      },
+      "cameraYaw": 356.2051086425781,
+      "viewport": {
+        "x": 0.5,
+        "y": 0.4821178913116455,
+        "z": 5.463375568389893
+      },
+      "facingDot": 0.9978073679218084,
+      "renderedClearSamples": 3,
+      "finalBlocker": "",
+      "visual": "ART_MeshySplatVisual",
+      "skinned": 1,
+      "grounded": true
+    },
+    {
+      "phase": "OrbitStart",
+      "position": {
+        "x": 0,
+        "y": 0.2949999272823334,
+        "z": -1.079999566078186
+      },
+      "cameraYaw": 348.44195556640625,
+      "viewport": {
+        "x": 0.5,
+        "y": 0.48426753282546997,
+        "z": 5.462463855743408
+      },
+      "facingDot": 0.9797222383385052,
+      "renderedClearSamples": 3,
+      "finalBlocker": "",
+      "visual": "ART_MeshySplatVisual",
+      "skinned": 1,
+      "grounded": true
+    },
+    {
+      "phase": "OrbitSample1",
+      "position": {
+        "x": 0,
+        "y": 0.2949999272823334,
+        "z": -1.079999566078186
+      },
+      "cameraYaw": 355.3719482421875,
+      "viewport": {
+        "x": 0.5,
+        "y": 0.48633432388305664,
+        "z": 5.462623119354248
+      },
+      "facingDot": 0.9967395134442386,
+      "renderedClearSamples": 3,
+      "finalBlocker": "",
+      "visual": "ART_MeshySplatVisual",
+      "skinned": 1,
+      "grounded": true
+    },
+    {
+      "phase": "OrbitSample2",
+      "position": {
+        "x": 0,
+        "y": 0.2949999272823334,
+        "z": -1.079999566078186
+      },
+      "cameraYaw": 2.1919634342193604,
+      "viewport": {
+        "x": 0.5,
+        "y": 0.48985180258750916,
+        "z": 5.462841987609863
+      },
+      "facingDot": 0.9992682907421779,
+      "renderedClearSamples": 3,
+      "finalBlocker": "",
+      "visual": "ART_MeshySplatVisual",
+      "skinned": 1,
+      "grounded": true
+    },
+    {
+      "phase": "OrbitSample3",
+      "position": {
+        "x": 0,
+        "y": 0.2949999272823334,
+        "z": -1.079999566078186
+      },
+      "cameraYaw": 9.121959686279297,
+      "viewport": {
+        "x": 0.5,
+        "y": 0.49038374423980713,
+        "z": 5.462867736816406
+      },
+      "facingDot": 0.9873531179426724,
+      "renderedClearSamples": 3,
+      "finalBlocker": "",
+      "visual": "ART_MeshySplatVisual",
+      "skinned": 1,
+      "grounded": true
+    },
+    {
+      "phase": "OrbitSample4",
+      "position": {
+        "x": 0,
+        "y": 0.2949999272823334,
+        "z": -1.079999566078186
+      },
+      "cameraYaw": 16.05196189880371,
+      "viewport": {
+        "x": 0.5,
+        "y": 0.4906340539455414,
+        "z": 5.4628801345825195
+      },
+      "facingDot": 0.9610113178045095,
+      "renderedClearSamples": 3,
+      "finalBlocker": "",
+      "visual": "ART_MeshySplatVisual",
+      "skinned": 1,
+      "grounded": true
+    },
+    {
+      "phase": "OrbitSample5",
+      "position": {
+        "x": 0,
+        "y": 0.2949999272823334,
+        "z": -1.079999566078186
+      },
+      "cameraYaw": 22.871965408325195,
+      "viewport": {
+        "x": 0.4999999701976776,
+        "y": 0.4908025562763214,
+        "z": 5.462888240814209
+      },
+      "facingDot": 0.9213757174538739,
+      "renderedClearSamples": 3,
+      "finalBlocker": "",
+      "visual": "ART_MeshySplatVisual",
+      "skinned": 1,
+      "grounded": true
+    },
+    {
+      "phase": "OrbitSample6",
+      "position": {
+        "x": 0,
+        "y": 0.2949999272823334,
+        "z": -1.079999566078186
+      },
+      "cameraYaw": 29.801963806152344,
+      "viewport": {
+        "x": 0.4999999403953552,
+        "y": 0.490827351808548,
+        "z": 5.462888717651367
+      },
+      "facingDot": 0.8677484236917115,
+      "renderedClearSamples": 3,
+      "finalBlocker": "",
+      "visual": "ART_MeshySplatVisual",
+      "skinned": 1,
+      "grounded": true
+    },
+    {
+      "phase": "OrbitSample7",
+      "position": {
+        "x": 0,
+        "y": 0.2949999272823334,
+        "z": -1.079999566078186
+      },
+      "cameraYaw": 36.73196792602539,
+      "viewport": {
+        "x": 0.49999991059303284,
+        "y": 0.4908391535282135,
+        "z": 5.462891101837158
+      },
+      "facingDot": 0.8014420709798675,
+      "renderedClearSamples": 3,
+      "finalBlocker": "",
+      "visual": "ART_MeshySplatVisual",
+      "skinned": 1,
+      "grounded": true
+    },
+    {
+      "phase": "OrbitSample8",
+      "position": {
+        "x": 0,
+        "y": 0.2949999272823334,
+        "z": -1.079999566078186
+      },
+      "cameraYaw": 43.551971435546875,
+      "viewport": {
+        "x": 0.4999999701976776,
+        "y": 0.490847110748291,
+        "z": 5.462891101837158
+      },
+      "facingDot": 0.7247497191735468,
+      "renderedClearSamples": 3,
+      "finalBlocker": "",
+      "visual": "ART_MeshySplatVisual",
+      "skinned": 1,
+      "grounded": true
+    },
+    {
+      "phase": "OrbitSample9",
+      "position": {
+        "x": 0,
+        "y": 0.2949999272823334,
+        "z": -1.079999566078186
+      },
+      "cameraYaw": 50.48196029663086,
+      "viewport": {
+        "x": 0.5,
+        "y": 0.4908484220504761,
+        "z": 5.462890625
+      },
+      "facingDot": 0.6363211006078746,
+      "renderedClearSamples": 3,
+      "finalBlocker": "",
+      "visual": "ART_MeshySplatVisual",
+      "skinned": 1,
+      "grounded": true
+    },
+    {
+      "phase": "OrbitSample10",
+      "position": {
+        "x": 0,
+        "y": 0.2949999272823334,
+        "z": -1.079999566078186
+      },
+      "cameraYaw": 57.41195297241211,
+      "viewport": {
+        "x": 0.5000000596046448,
+        "y": 0.49084892868995667,
+        "z": 5.462889671325684
+      },
+      "facingDot": 0.5385948718462881,
+      "renderedClearSamples": 3,
+      "finalBlocker": "",
+      "visual": "ART_MeshySplatVisual",
+      "skinned": 1,
+      "grounded": true
+    },
+    {
+      "phase": "OrbitSample11",
+      "position": {
+        "x": 0,
+        "y": 0.2949999272823334,
+        "z": -1.079999566078186
+      },
+      "cameraYaw": 64.23197174072266,
+      "viewport": {
+        "x": 0.4999999701976776,
+        "y": 0.4908493459224701,
+        "z": 5.462891101837158
+      },
+      "facingDot": 0.4347287261986388,
+      "renderedClearSamples": 3,
+      "finalBlocker": "",
+      "visual": "ART_MeshySplatVisual",
+      "skinned": 1,
+      "grounded": true
+    },
+    {
+      "phase": "OrbitSample12",
+      "position": {
+        "x": 0,
+        "y": 0.2949999272823334,
+        "z": -1.079999566078186
+      },
+      "cameraYaw": 71.16194915771484,
+      "viewport": {
+        "x": 0.5000000596046448,
+        "y": 0.4908493459224701,
+        "z": 5.462891101837158
+      },
+      "facingDot": 0.32289402157981356,
+      "renderedClearSamples": 3,
+      "finalBlocker": "",
+      "visual": "ART_MeshySplatVisual",
+      "skinned": 1,
+      "grounded": true
+    },
+    {
+      "phase": "FrontSample0",
+      "position": {
+        "x": -0.4471871852874756,
+        "y": 0.2949999272823334,
+        "z": -1.2003555297851562
+      },
+      "cameraYaw": 71.16387939453125,
+      "viewport": {
+        "x": 0.498242050409317,
+        "y": 0.4809384346008301,
+        "z": 5.257932662963867
+      },
+      "facingDot": 0.9976403852148367,
+      "renderedClearSamples": 3,
+      "finalBlocker": "",
+      "visual": "ART_MeshySplatVisual",
+      "skinned": 1,
+      "grounded": true
+    },
+    {
+      "phase": "Front",
+      "position": {
+        "x": -0.4471871852874756,
+        "y": 0.2949999272823334,
+        "z": -1.2003555297851562
+      },
+      "cameraYaw": 71.16387939453125,
+      "viewport": {
+        "x": 0.498242050409317,
+        "y": 0.4809384346008301,
+        "z": 5.257932662963867
+      },
+      "facingDot": 0.9976403852148367,
+      "renderedClearSamples": 3,
+      "finalBlocker": "",
+      "visual": "ART_MeshySplatVisual",
+      "skinned": 1,
+      "grounded": true
+    },
+    {
+      "phase": "SideSample0",
+      "position": {
+        "x": -2.8524985313415527,
+        "y": 0.2949999272823334,
+        "z": -1.564988613128662
+      },
+      "cameraYaw": 71.16385650634766,
+      "viewport": {
+        "x": 0.4797298014163971,
+        "y": 0.4427173137664795,
+        "z": 5.491744518280029
+      },
+      "facingDot": 0.14143621626937902,
+      "renderedClearSamples": 3,
+      "finalBlocker": "",
+      "visual": "ART_MeshySplatVisual",
+      "skinned": 1,
+      "grounded": true
+    },
+    {
+      "phase": "Side",
+      "position": {
+        "x": -2.8524985313415527,
+        "y": 0.2949999272823334,
+        "z": -1.564988613128662
+      },
+      "cameraYaw": 71.16385650634766,
+      "viewport": {
+        "x": 0.4797298014163971,
+        "y": 0.4427173137664795,
+        "z": 5.491744518280029
+      },
+      "facingDot": 0.14143621626937902,
+      "renderedClearSamples": 3,
+      "finalBlocker": "",
+      "visual": "ART_MeshySplatVisual",
+      "skinned": 1,
+      "grounded": true
+    },
+    {
+      "phase": "Moving0",
+      "position": {
+        "x": -3.324986696243286,
+        "y": 0.29499998688697815,
+        "z": 0.870771586894989
+      },
+      "cameraYaw": 71.19758605957031,
+      "viewport": {
+        "x": 0.5018294453620911,
+        "y": 0.4374518096446991,
+        "z": 5.581351280212402
+      },
+      "facingDot": -0.8988173068768404,
+      "renderedClearSamples": 3,
+      "finalBlocker": "",
+      "visual": "ART_MeshySplatVisual",
+      "skinned": 1,
+      "grounded": true
+    },
+    {
+      "phase": "Moving1",
+      "position": {
+        "x": 0.46333587169647217,
+        "y": 0.2949999272823334,
+        "z": 1.8903602361679077
+      },
+      "cameraYaw": 71.44868469238281,
+      "viewport": {
+        "x": 0.4963046610355377,
+        "y": 0.44169148802757263,
+        "z": 5.3817291259765625
+      },
+      "facingDot": -0.9977465043464288,
+      "renderedClearSamples": 3,
+      "finalBlocker": "",
+      "visual": "ART_MeshySplatVisual",
+      "skinned": 1,
+      "grounded": true
+    },
+    {
+      "phase": "Moving2",
+      "position": {
+        "x": 4.469488620758057,
+        "y": 0.3367777168750763,
+        "z": 2.968144178390503
+      },
+      "cameraYaw": 71.46238708496094,
+      "viewport": {
+        "x": 0.49541473388671875,
+        "y": 0.44036394357681274,
+        "z": 5.290467739105225
+      },
+      "facingDot": -0.9976580935463141,
+      "renderedClearSamples": 3,
+      "finalBlocker": "",
+      "visual": "ART_MeshySplatVisual",
+      "skinned": 1,
+      "grounded": true
+    },
+    {
+      "phase": "Moving3",
+      "position": {
+        "x": 6.469446659088135,
+        "y": 0.4862322509288788,
+        "z": 3.498089075088501
+      },
+      "cameraYaw": 71.458740234375,
+      "viewport": {
+        "x": 0.495673805475235,
+        "y": 0.44258975982666016,
+        "z": 5.275936603546143
+      },
+      "facingDot": -0.9976833829293139,
+      "renderedClearSamples": 3,
+      "finalBlocker": "",
+      "visual": "ART_MeshySplatVisual",
+      "skinned": 1,
+      "grounded": true
+    },
+    {
+      "phase": "Moving4",
+      "position": {
+        "x": 10.449803352355957,
+        "y": 0.479391872882843,
+        "z": 4.5566816329956055
+      },
+      "cameraYaw": 71.46281433105469,
+      "viewport": {
+        "x": 0.49569907784461975,
+        "y": 0.43453675508499146,
+        "z": 5.2882819175720215
+      },
+      "facingDot": -0.9976908271083359,
+      "renderedClearSamples": 3,
+      "finalBlocker": "",
+      "visual": "ART_MeshySplatVisual",
+      "skinned": 1,
+      "grounded": true
+    },
+    {
+      "phase": "Moving5",
+      "position": {
+        "x": 12.469582557678223,
+        "y": 0.45238548517227173,
+        "z": 5.09648323059082
+      },
+      "cameraYaw": 71.46321868896484,
+      "viewport": {
+        "x": 0.4952230155467987,
+        "y": 0.4363153278827667,
+        "z": 5.2701897621154785
+      },
+      "facingDot": -0.9976360538445236,
+      "renderedClearSamples": 3,
+      "finalBlocker": "",
+      "visual": "ART_MeshySplatVisual",
+      "skinned": 1,
+      "grounded": true
+    },
+    {
+      "phase": "Moving6",
+      "position": {
+        "x": 16.47728729248047,
+        "y": 0.8445404767990112,
+        "z": 6.204413414001465
+      },
+      "cameraYaw": 71.44469451904297,
+      "viewport": {
+        "x": 0.4936158359050751,
+        "y": 0.4548264145851135,
+        "z": 5.239820957183838
+      },
+      "facingDot": -0.9974195592250762,
+      "renderedClearSamples": 3,
+      "finalBlocker": "",
+      "visual": "ART_MeshySplatVisual",
+      "skinned": 1,
+      "grounded": true
+    },
+    {
+      "phase": "Moving7",
+      "position": {
+        "x": 19.884681701660156,
+        "y": 2.88354229927063,
+        "z": 7.444894790649414
+      },
+      "cameraYaw": 71.38832092285156,
+      "viewport": {
+        "x": 0.48662832379341125,
+        "y": 0.4602503776550293,
+        "z": 5.134602069854736
+      },
+      "facingDot": -0.9963800068669647,
+      "renderedClearSamples": 3,
+      "finalBlocker": "",
+      "visual": "ART_MeshySplatVisual",
+      "skinned": 1,
+      "grounded": true
+    }
+  ],
+  "errors": [],
+  "limits": "Active renderers, shader support, camera framing and collider-based sight samples only. Review PNGs for actual pixel appearance and animation quality."
+}

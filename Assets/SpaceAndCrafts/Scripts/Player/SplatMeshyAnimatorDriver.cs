@@ -819,7 +819,11 @@ namespace SpaceAndCrafts.Player
                 : 0f;
             _previousFacingYaw = facing;
             _hasFacingYaw = true;
-            var turnWeight = groundedTravel ? Mathf.Clamp01(_smoothedLocalTravel.magnitude / 2f) : 0f;
+            // A quick stationary pivot also leads with the head and shoulders.
+            // Gate it to locomotion so authored actions retain their poses.
+            var travelTurnWeight = Mathf.Clamp01(_smoothedLocalTravel.magnitude / 2f);
+            var turnWeight = groundedTravel && locomotion && Time.time >= _hitReactionUntil
+                ? Mathf.Max(travelTurnWeight, 0.35f) : 0f;
             var turnTarget = Mathf.Clamp(turnRate / 220f, -1f, 1f) * turnWeight;
             _turnYaw = Mathf.Lerp(_turnYaw, 8f * turnTarget, 1f - Mathf.Exp(-12f * dt));
             _turnBank = Mathf.Lerp(_turnBank, -6f * turnTarget, 1f - Mathf.Exp(-12f * dt));
@@ -836,8 +840,9 @@ namespace SpaceAndCrafts.Player
             // Counterbalance a grounded turn with the arms while leaving the
             // authored run cycle in charge of the straight-ahead stride.
             // The overlay is restored before the next animation evaluation.
-            var balanceTarget = groundedTravel && Time.time >= _hitReactionUntil
-                ? Mathf.Clamp01(_smoothedLocalTravel.magnitude / Mathf.Max(0.01f, fullRunSpeed)) : 0f;
+            var balanceTarget = groundedTravel && locomotion && Time.time >= _hitReactionUntil
+                ? Mathf.Max(Mathf.Clamp01(_smoothedLocalTravel.magnitude / Mathf.Max(0.01f, fullRunSpeed)),
+                    Mathf.Abs(turnTarget) * 0.6f) : 0f;
             _turnBalanceWeight = Mathf.MoveTowards(_turnBalanceWeight, balanceTarget, 8f * dt);
             if (Time.time >= _hitReactionUntil && _turnBalanceWeight > 0.001f)
             {
