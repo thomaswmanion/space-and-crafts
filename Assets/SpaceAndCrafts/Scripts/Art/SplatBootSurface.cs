@@ -24,15 +24,18 @@ namespace SpaceAndCrafts.Art
             var bones = renderer.bones;
             if (materials.Length != source.subMeshCount || bones == null || bones.Length == 0)
                 return null;
-            int limb = -1, left = -1, right = -1;
+            int limb = -1, left = -1, right = -1, leftToe = -1, rightToe = -1;
             for (int i = 0; i < materials.Length; i++)
-                if (materials[i] != null && materials[i].name == "Mat_Splat_Limbs") limb = i;
+                if (materials[i] != null && (materials[i].name == "Mat_Splat_Limbs"
+                    || materials[i].name == "Mat_Splat_Limbs (Instance)")) limb = i;
             for (int i = 0; i < bones.Length; i++)
             {
                 if (bones[i] == null) continue;
                 var name = bones[i].name;
                 if (name == "LeftFoot") left = i;
                 if (name == "RightFoot") right = i;
+                if (name == "LeftToeBase") leftToe = i;
+                if (name == "RightToeBase") rightToe = i;
             }
             if (limb < 0 || left < 0 || right < 0 || source.GetTopology(limb) != MeshTopology.Triangles)
                 return null;
@@ -41,7 +44,10 @@ namespace SpaceAndCrafts.Art
             if (weights.Length != source.vertexCount || triangles.Length % 3 != 0) return null;
             float Foot(BoneWeight w)
             {
-                float Weight(int index, float value) => index == left || index == right ? value : 0f;
+                // Toe bones bend independently during push-off. Their influence belongs
+                // to the boot too, otherwise the toe can switch back to limb purple.
+                float Weight(int index, float value) => index == left || index == right
+                    || index == leftToe || index == rightToe ? value : 0f;
                 return Weight(w.boneIndex0, w.weight0) + Weight(w.boneIndex1, w.weight1)
                     + Weight(w.boneIndex2, w.weight2) + Weight(w.boneIndex3, w.weight3);
             }

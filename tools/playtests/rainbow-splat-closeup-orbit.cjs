@@ -1,0 +1,228 @@
+const http = require('node:http'), fs = require('node:fs'), path = require('node:path');
+const os = require('node:os'), cp = require('node:child_process');
+// Usage: node tools/playtests/rainbow-splat-closeup-orbit.cjs --build <WebGL directory> --output <evidence directory>
+// Set CHROME_PATH to override Chrome discovery. Requires Node 22+.
+const args = process.argv.slice(2);
+if (args.includes('--help')) {
+  console.log('Usage: node tools/playtests/rainbow-splat-closeup-orbit.cjs --build <WebGL directory> --output <evidence directory>');
+  process.exit(0);
+}
+const options = {};
+for (let i = 0; i < args.length; i += 2) {
+  if (!['--build', '--output'].includes(args[i]) || !args[i + 1] || args[i + 1].startsWith('--'))
+    throw Error('Expected --build <directory> and --output <directory>. Use --help for usage.');
+  options[args[i]] = args[i + 1];
+}
+if (!options['--build'] || !options['--output'])
+  throw Error('Both --build and --output are required. Use --help for usage.');
+const root = path.resolve(options['--build']);
+const output = path.resolve(options['--output']);
+if (!fs.existsSync(path.join(root, 'index.html'))) throw Error('Build directory must contain index.html: ' + root);
+const chromePath = [
+  process.env.CHROME_PATH,
+  'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/usr/bin/google-chrome', '/usr/bin/chromium'
+].find(p => p && fs.existsSync(p));
+if (!chromePath) throw Error('Chrome not found. Set CHROME_PATH to its executable.');
+fs.mkdirSync(output, { recursive: true });
+const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'spacecrafts-smoke-'));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let chrome, ws, server, seq = 0;
+const pending = new Map(), errors = [];
+async function main() {
+  server = http.createServer((req, res) => {
+    const url = new URL(req.url, 'http://localhost');
+    const file = path.resolve(root, '.' + (url.pathname === '/' ? '/index.html' : url.pathname));
+    if (!file.startsWith(root + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile())
+      return res.writeHead(404).end();
+    const n = file.replace(/\.gz$/, '');
+    res.setHeader('Content-Type', n.endsWith('.wasm') ? 'application/wasm' :
+      n.endsWith('.js') ? 'application/javascript' : n.endsWith('.html') ? 'text/html' :
+      n.endsWith('.css') ? 'text/css' : n.endsWith('.png') ? 'image/png' : 'application/octet-stream');
+    if (file.endsWith('.gz')) res.setHeader('Content-Encoding', 'gzip');
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+    res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
+    fs.createReadStream(file).pipe(res);
+  });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const url = 'http://127.0.0.1:' + server.address().port + '/?playtest=1';
+  chrome = cp.spawn(chromePath, [
+    '--headless=new', '--disable-background-networking', '--no-first-run', '--no-default-browser-check',
+    ...(process.env.SAC_SOFTWARE_RENDER === '1' ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+      : ['--enable-gpu', '--ignore-gpu-blocklist']), '--remote-debugging-port=0',
+    '--user-data-dir=' + profile, '--window-size=1100,720', 'about:blank'
+  ], { windowsHide: true, stdio: 'ignore', detached: process.platform !== 'win32' });
+  chrome.on('error', e => console.error('Chrome launch failed:', e.message));
+  for (let i = 0; i < 100 && !fs.existsSync(path.join(profile, 'DevToolsActivePort')); i++) await sleep(200);
+  const port = fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0];
+  const pages = await (await fetch('http://127.0.0.1:' + port + '/json/list')).json();
+  ws = new WebSocket(pages.find(p => p.type === 'page').webSocketDebuggerUrl);
+  await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data);
+    if (m.id) {
+      const p = pending.get(m.id);
+      if (p) { pending.delete(m.id); clearTimeout(p[2]); m.error ? p[1](m.error) : p[0](m.result); }
+    } else if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.text);
+  };
+  ws.onclose = () => {
+    for (const [, p] of pending) { clearTimeout(p[2]); p[1](Error('DevTools connection closed')); }
+    pending.clear();
+  };
+  const send = (method, params = {}) => new Promise((r, j) => {
+    const id = ++seq;
+    const timer = setTimeout(() => { pending.delete(id); j(Error('DevTools timed out: ' + method)); }, 30000);
+    pending.set(id, [r, j, timer]);
+    try { ws.send(JSON.stringify({ id, method, params })); }
+    catch (e) { clearTimeout(timer); pending.delete(id); j(e); }
+  });
+  const evaljs = async expression => (await send('Runtime.evaluate', { expression, returnByValue: true })).result.value;
+  const click = async (x, y) => {
+    await send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 });
+    await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 });
+  };
+  const canvasClick = async (x, y) => {
+    const r = await evaljs("(()=>{let r=document.querySelector('#unity-canvas').getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}})()");
+    await click(Math.round(r.x + x*r.w), Math.round(r.y + y*r.h));
+  };
+  const codes = { w: 87, a: 65, s: 83, d: 68, e: 69, b: 66, m: 77, Escape: 27, ' ': 32,
+    PageDown: 34, ArrowUp: 38, Enter: 13 };
+  const key = async (k, down) => {
+    const code = k === ' ' ? 'Space' : k.length > 1 ? k : 'Key' + k.toUpperCase();
+    await send('Input.dispatchKeyEvent', { type: down ? 'keyDown' : 'keyUp', key: k, code,
+      windowsVirtualKeyCode: codes[k], nativeVirtualKeyCode: codes[k] });
+  };
+  const held = new Set();
+  const steer = async keys => {
+    for (const k of [...held]) if (!keys.includes(k)) { await key(k, false); held.delete(k); }
+    for (const k of keys) if (!held.has(k)) { await key(k, true); held.add(k); }
+  };
+  const shot = async name => {
+    const data = await send('Page.captureScreenshot', { format: 'png' });
+    fs.writeFileSync(path.join(output, 'rainbow-' + name + '.png'), Buffer.from(data.data, 'base64'));
+  };
+  await send('Runtime.enable'); await send('Page.enable'); await send('Page.navigate', { url });
+  let ready = false;
+  for (let i = 0; i < 150; i++) {
+    await sleep(2000);
+    if (await evaljs("document.querySelector('#unity-loading-bar')?.style.display === 'none'")) { ready = true; break; }
+  }
+  if (!ready) throw Error('Unity boot timed out');
+  await sleep(3000);
+  if (process.env.SAC_UI_REVIEW === '1') await shot('HomeBoot');
+  await canvasClick(.5, .885); await sleep(4000);
+  if (process.env.SAC_UI_REVIEW === '1') await shot('HomeClicked');
+  for (let i = 0; i < 4; i++) { await canvasClick(.79, .77); await sleep(1800); }
+  let state;
+  for (let i = 0; i < 45; i++) {
+    state = await evaljs('window.spaceAndCraftsPlaytest');
+    if (state?.scene === 'RainbowWorld_Arrival' && state.hasPlayer) break;
+    await sleep(2000);
+  }
+  if (state?.scene !== 'RainbowWorld_Arrival' || !state.hasPlayer) throw Error('No Arrival telemetry: ' + JSON.stringify(state));
+  const snapshot = () => evaljs('window.spaceAndCraftsPlaytest');
+  const samples = [];
+  const wrapAngle = n => ((n + 540) % 360) - 180;
+  const rect = await evaljs("(()=>{let r=document.querySelector('#unity-canvas').getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}})()");
+  if (!rect || !(rect.w > 0 && rect.h > 0)) throw Error('Invalid canvas bounds');
+  const capture = async (phase, requireFrame = false) => {
+    const s = await snapshot(), v = s?.cameraView?.playerViewport;
+    const p = s?.position, c = s?.cameraView?.cameraPosition, f = s?.splatFacing;
+    if (s?.scene !== 'RainbowWorld_Arrival' || !s.hasPlayer ||
+        !v || !p || !c || !f || ![v.x,v.y,v.z,p.x,p.y,p.z,c.x,c.y,c.z,f.x,f.z,s.cameraYaw].every(Number.isFinite))
+      throw Error('Missing active player or camera telemetry at ' + phase);
+    if (s.splatVisualName !== 'ART_MeshySplatVisual' || !(s.splatSkinnedCount > 0)
+        || !s.splatSurfaces?.length || s.splatSurfaces.some(m => !m.shaderSupported))
+      throw Error('Inactive or unsupported Splat visual at ' + phase);
+    if (v.z <= 0 || v.x < 0 || v.x > 1 || v.y < 0 || v.y > 1)
+      throw Error('Player outside viewport at ' + phase);
+    const dx = c.x-p.x, dz = c.z-p.z, mag = Math.hypot(dx,dz) * Math.hypot(f.x,f.z);
+    if (mag < .001) throw Error('Cannot determine viewing angle at ' + phase);
+    const facingDot = (dx*f.x + dz*f.z) / mag;
+    const sample = {phase, position:p, cameraYaw:s.cameraYaw, viewport:v, facingDot,
+      renderedClearSamples:s.cameraView.renderedClearSamples, finalBlocker:s.cameraView.finalBlocker,
+      visual:s.splatVisualName, skinned:s.splatSkinnedCount, grounded:s.grounded};
+    samples.push(sample);
+    if (requireFrame) {
+      // Crop the real rendered viewport for inspection without modifying the camera.
+      const width = Math.min(rect.w, rect.h * .40), height = Math.min(rect.h, rect.h * .58);
+      const centerX = rect.x + v.x * rect.w, centerY = rect.y + (1-v.y) * rect.h;
+      const x = Math.max(rect.x, Math.min(rect.x+rect.w-width, centerX-width/2));
+      const y = Math.max(rect.y, Math.min(rect.y+rect.h-height, centerY-height/2));
+      const data = await send('Page.captureScreenshot', {format:'png', captureBeyondViewport:false,
+        clip:{x,y,width,height,scale:2}});
+      fs.writeFileSync(path.join(output, phase + '.png'), Buffer.from(data.data,'base64'));
+    }
+    return sample;
+  };
+  try {
+    await sleep(1000);
+    const initial = await capture('Idle', true);
+    const y = Math.round(rect.y + rect.h*.5);
+    const moveMouse = async x => send('Input.dispatchMouseEvent',{type:'mouseMoved',x,y});
+    // Keep CDP coordinates inside the canvas. Headless browsers may discard
+    // moves outside the viewport when pointer lock is unavailable.
+    const left = Math.round(rect.x + rect.w*.08);
+    const right = Math.round(rect.x + rect.w*.92);
+    await moveMouse(left);
+    await sleep(700);
+    const orbitStart = await capture('OrbitStart');
+    const orbit = [];
+    for (let i=1; i<=12; i++) {
+      await moveMouse(Math.round(left + (right-left)*i/12));
+      await sleep(320);
+      orbit.push(await capture('OrbitSample'+i));
+    }
+    const maxYawDelta = Math.max(...orbit.map(s => Math.abs(wrapAngle(s.cameraYaw-orbitStart.cameraYaw))));
+    if (maxYawDelta < 45) throw Error('Bounded mouse input did not produce a meaningful camera sweep: '+maxYawDelta);
+    // Turn Splat with ordinary movement while holding the camera. This also
+    // yields front and profile views without assuming pointer-lock support.
+    const close = [];
+    for (const [key, label] of [['s','Front'],['a','Side']]) {
+      await steer([key]);
+      let best = null;
+      for (let i=0; i<8; i++) {
+        await sleep(260);
+        const sample = await capture(label+'Sample'+i);
+        if (!best || (label === 'Front' ? sample.facingDot > best.facingDot
+          : Math.abs(sample.facingDot) < Math.abs(best.facingDot))) {
+          best = sample;
+          await capture(label,true);
+        }
+        if (label === 'Front' ? sample.facingDot > .70 : Math.abs(sample.facingDot) < .35) break;
+      }
+      await steer([]);
+      close.push({kind:label,sample:best});
+      await sleep(400);
+    }
+    if (close[0].sample.facingDot < .55 || Math.abs(close[1].sample.facingDot) > .50)
+      throw Error('Could not obtain front and side views: '+JSON.stringify(close));
+    const start = (await snapshot()).position;
+    await steer(['w']);
+    let moved = false;
+    for (let i=0; i<8; i++) {
+      await sleep(300);
+      const s = await capture('Moving'+i,true);
+      if (Math.hypot(s.position.x-start.x,s.position.z-start.z) > .5) moved = true;
+    }
+    await steer([]);
+    if (!moved) throw Error('Movement input did not move Splat');
+    fs.writeFileSync(path.join(output,'closeup-orbit-result.json'),JSON.stringify({
+      maxYawDelta, close, samples, errors,
+      limits:'Active renderers, shader support, camera framing and collider-based sight samples only. Review PNGs for actual pixel appearance and animation quality.'
+    },null,2));
+  } finally { try { await steer([]); } catch(e) { console.error(String(e)); } }
+}
+main().catch(e => { console.error(String(e)); process.exitCode = 1; }).finally(async () => {
+  if (ws) ws.close();
+  if (chrome?.pid) {
+    if (process.platform === 'win32') cp.spawnSync('taskkill',['/PID',String(chrome.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'});
+    else { try { process.kill(-chrome.pid,'SIGTERM'); } catch {} }
+  }
+  if (server) server.close();
+  await sleep(1000);
+  if (path.dirname(profile) === os.tmpdir() && path.basename(profile).startsWith('spacecrafts-smoke-'))
+    fs.rmSync(profile,{recursive:true,force:true,maxRetries:5,retryDelay:500});
+});

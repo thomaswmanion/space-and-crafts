@@ -1895,8 +1895,11 @@ namespace SpaceAndCrafts.Art
         {
             // The authored shell is small on screen. Directional shadow-map
             // self sampling can stipple its curved face at gameplay distance.
-            // Keep the shell's authored texture and lighting response, while
-            // leaving its shadow casting and the other materials untouched.
+            // The shell also tiles a high-frequency plush normal map four times.
+            // At orbit distances its compressed texels can sparkle as the view
+            // moves. Use the skinned mesh's interpolated normals for this shell,
+            // retaining the authored colors and diffuse shape lighting. Leave
+            // shadow casting and the eyes, cap and limbs untouched.
             var owner = visual.GetComponentInParent<SplatVisualRepair>();
             if (owner == null) return;
 
@@ -1919,6 +1922,13 @@ namespace SpaceAndCrafts.Art
                     var shell = new Material(source) { name = source.name + "_StableShell" };
                     shell.SetFloat("_ReceiveShadows", 0f);
                     shell.EnableKeyword("_RECEIVE_SHADOWS_OFF");
+                    if (shell.HasProperty("_BumpScale"))
+                    {
+                        shell.SetFloat("_BumpScale", 0f);
+                        shell.DisableKeyword("_NORMALMAP");
+                    }
+                    if (shell.HasProperty("_Smoothness"))
+                        shell.SetFloat("_Smoothness", Mathf.Min(shell.GetFloat("_Smoothness"), 0.12f));
                     materials[i] = shell;
                     owner._ownedSurfaceMaterials.Add(shell);
                     changed = true;
