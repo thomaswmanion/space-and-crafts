@@ -89,9 +89,9 @@ namespace SpaceAndCrafts.Gameplay
             LastLaunchTimeForDiagnostics = Time.time;
             LaunchCountForDiagnostics++;
             motor.ApplyCraftedLaunch(LaunchDirection * 12f + Vector3.up * 6f, .85f);
-            Launched?.Invoke(this);
             if (_burst != null) _burst.SetActive(true);
             GameplayFeedback.Toast("Pressure Jet! Water pushes Splat forward.");
+            Launched?.Invoke(this);
             return true;
         }
 

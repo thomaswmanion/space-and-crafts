@@ -1,3 +1,5 @@
+**Iteration 3244:** Starloom Springs now uses a portable Pressure Jet to awaken its fountain after the three valves flow. The isolated Unity probe passed launch and saved reward; WebGL built and startup smoke passed. Natural placement, scene reload and visual review remain open. Scores unchanged. [Evidence](docs/evidence/Iteration3244-Starloom.md).
+
 **Iteration 3242:** Rattle braces for follow-up slams and Scoutship guidance points to the hub board. WebGL input completed three hits, the King rescue and all nine road selections. Destination travel and human pose review remain open. Scores unchanged. [Evidence](docs/evidence/Iteration3242-CastleFinale.md).
 
 **Iteration 3240:** Splat’s shell uses stable interpolated normals and a lower smoothness cap. Toe weights stay in the boot surface during push-off. Unity compiled and WebGL built; bounded browser input captured front, side and moving views. Human shimmer and controller review remain open. Scores unchanged. [Evidence](docs/evidence/Iteration3240-SplatSurface.md).

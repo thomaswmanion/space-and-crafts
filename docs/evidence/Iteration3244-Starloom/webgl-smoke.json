@@ -1,0 +1,6 @@
+{
+  "browserSmoke": "passed",
+  "cameraSweepDegrees": 82.7199935913086,
+  "runtimeExceptions": [],
+  "scope": "Startup, player framing, mouse orbit and movement. Starloom was not visited."
+}

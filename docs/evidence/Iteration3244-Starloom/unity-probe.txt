@@ -1,0 +1,1 @@
+[StarloomProbe] PASS: Three valves, aimed portable jet, duplicate rejection and saved reward passed. Placement input and scene reload not exercised.

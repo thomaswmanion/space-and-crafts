@@ -458,7 +458,8 @@ namespace SpaceAndCrafts.Gameplay
                         return stage >= 3 ? "Complete · 3/3" : (stage + 1) + "/3 · " + quests.RouteInstruction(i);
                     }
                     if (discovery != null && TrialIndex(i) < 0)
-                        return discovery.Progress >= 3 ? "Complete · 3/3" : "Water valves · " + discovery.Progress + "/3";
+                        return discovery.IsComplete ? "Complete · 3/3" : discovery.IsReady
+                        ? "Aim and fire a portable Pressure Jet" : "Water valves · " + discovery.Progress + "/3";
                     return trials.Completed(TrialIndex(i)) ? "Trial complete"
                         : TrialIndex(i) == 0 ? "Use Windcloth Lift to reach the landing" : "Walk across the Spring Span deck";
                 case Section.Wildlife: return wildlife.Status(i);

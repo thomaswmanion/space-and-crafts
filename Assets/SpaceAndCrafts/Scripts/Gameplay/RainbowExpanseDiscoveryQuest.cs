@@ -19,13 +19,17 @@ namespace SpaceAndCrafts.Gameplay
         private readonly Transform[] handles = new Transform[3];
         private Transform crown;
         private Material surface;
+        private StarloomSpringPresentation presentation;
+        public bool IsComplete { get; private set; }
+        public bool IsReady => Progress == 3 && !IsComplete;
+        public Vector3 ReceiverPosition => Ground(new Vector2(Sites[0].x + 5f, Sites[0].y)) + Vector3.up * 1.1f;
         public int Progress { get; private set; }
         public Vector3 Target
         {
             get
             {
                 for (int i = 0; i < 3; i++) if (!wet[i]) return Ground(Sites[i]);
-                return Ground(Sites[0]);
+                return ReceiverPosition;
             }
         }
 
@@ -45,6 +49,7 @@ namespace SpaceAndCrafts.Gameplay
             var template = RuntimeSurfaceMaterials.OpaqueTemplate;
             if (template != null) surface = new Material(template);
             bool restored = SecretWonderRegistry.Ensure().RestoreSavedClaim(RewardId);
+            IsComplete = restored;
             int mask = restored ? 7 : PlayerProgressSave.ShouldRestoreSessionProgress
                 ? PlayerProgressSave.GetFieldQuestStage(RewardId) : 0;
             for (int i = 0; i < 3; i++)
@@ -91,7 +96,13 @@ namespace SpaceAndCrafts.Gameplay
                 Piece(crown, PrimitiveType.Sphere, new Vector3(Mathf.Cos(a)*.65f,0,Mathf.Sin(a)*.65f),
                     new Vector3(.38f,.74f,.38f), Color.HSVToRGB(i/6f,.6f,.9f));
             }
-            crown.gameObject.SetActive(Progress == 3);
+            crown.gameObject.SetActive(IsComplete);
+            var positions = new Vector3[Sites.Length];
+            for (int i = 0; i < Sites.Length; i++) positions[i] = Ground(Sites[i]);
+            presentation = StarloomSpringPresentation.Create(transform, ReceiverPosition - Vector3.up * 1.1f, positions);
+            for (int i = 0; i < Sites.Length; i++) presentation.SetValve(i, wet[i]);
+            presentation.SetReady(Progress == 3);
+            presentation.SetComplete(IsComplete);
         }
 
         private void Piece(Transform parent, PrimitiveType type, Vector3 p, Vector3 scale, Color color)
@@ -115,12 +126,11 @@ namespace SpaceAndCrafts.Gameplay
             for (int i = 0; i < wet.Length; i++) if (wet[i]) mask |= 1 << i;
             PlayerProgressSave.RecordFieldQuestStage(RewardId, mask);
             streams[index].gameObject.SetActive(true);
+            if (presentation != null) presentation.SetValve(index, true);
             if (Progress == 3)
             {
-                crown.gameObject.SetActive(true);
-                ProgressSaveBridge.Ensure();
-                SecretWonderRegistry.Ensure().TryClaim(RewardId);
-                GameplayFeedback.Toast("Starloom Springs restored! The fountain is flowering.");
+                if (presentation != null) presentation.SetReady(true);
+                GameplayFeedback.Toast("Channels flowing! Place a Pressure Jet west of the receiver, aim it east, then spray its wheel.", 6f);
             }
             else
             {
@@ -143,6 +153,32 @@ namespace SpaceAndCrafts.Gameplay
                     GameplayFeedback.Toast($"Spring flowing! Next valve {bearing}, about {Mathf.RoundToInt(distance)} m. {Progress}/3 restored.", 4f);
                 }
             }
+            return true;
+        }
+
+        private void OnEnable() => RainbowPressureJet.Launched += OnJetLaunched;
+        private void OnDisable() => RainbowPressureJet.Launched -= OnJetLaunched;
+
+        private void OnJetLaunched(RainbowPressureJet jet) => TryActivateJet(jet);
+
+        // A placed jet must point at the receiver from nearby. The jet's launch
+        // event is emitted only after the player sprays its wheel.
+        public bool TryActivateJet(RainbowPressureJet jet)
+        {
+            if (IsComplete || Progress != 3 || jet == null || !jet.IsPortable) return false;
+            Vector3 origin = jet.TargetPosition;
+            Vector3 delta = ReceiverPosition - origin;
+            float distance = delta.magnitude;
+            if (distance < 2.5f || distance > 12f) return false;
+            float along = Vector3.Dot(delta, jet.LaunchDirection);
+            if (along <= 0f || Vector3.Distance(origin + jet.LaunchDirection * along, ReceiverPosition) > 1.5f)
+                return false;
+            IsComplete = true;
+            if (crown != null) crown.gameObject.SetActive(true);
+            if (presentation != null) presentation.SetComplete(true);
+            ProgressSaveBridge.Ensure();
+            SecretWonderRegistry.Ensure().TryClaim(RewardId);
+            GameplayFeedback.Toast("Starloom Springs restored! Your jet awakened the fountain.");
             return true;
         }
 
