@@ -153,6 +153,8 @@ namespace SpaceAndCrafts.Crafting
             RainbowRibbonSculpture.Create(transform);
             RainbowJunctionSigns.Create(transform);
             RainbowExpanseQuests.Create(transform);
+            RainbowSpoolGreenwayLand.Create(transform);
+            RainbowGreenwayWindSurvey.Create(transform);
             RainbowQuestGroundGuides.Create(transform);
             RainbowExpanseQuestPayoffs.Create(transform);
             RainbowExpanseDiscoveryQuest.Create(transform);

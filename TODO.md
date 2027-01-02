@@ -1,3 +1,5 @@
+**Iteration 3258:** A branching greenway links Ribbon Landing and Spool Meadow. The Wind Survey combines water sampling, a fitted pinwheel and a return report. Unity passed a continuous interstation walk and saved claim with staged endpoints. WebGL built and startup smoke passed. Scores unchanged. [Evidence](docs/evidence/Iteration3258-Greenway.md).
+
 **Iteration 3256:** Paperwind Sailworks now accepts water, bridge crossing and visit in any order. Its animated sail mill reflects station progress, and completed bridges reconstruct. Unity passed staged bridge, visit and aimed water with saved claim. WebGL built and startup smoke passed. Scores unchanged. [Evidence](docs/evidence/Iteration3256-Paperwind.md).
 
 **Iteration 3254:** Spool Meadow has an animated hand loom that restores its thread bands from station progress. Completed pinwheels now return on reload. Two isolated Unity scene reloads passed partial and completed states and the disk claim. WebGL built and startup smoke passed. Scores unchanged. [Evidence](docs/evidence/Iteration3254-SpoolLoom.md).
