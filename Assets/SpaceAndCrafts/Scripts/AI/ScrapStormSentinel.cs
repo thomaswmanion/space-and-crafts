@@ -606,7 +606,26 @@ namespace SpaceAndCrafts.AI
                     // two-beat Mario-style combo reads unmistakably before the relay opens.
                     TempSfxPlayer.PlayRattleWarning();
                     TempCraftSparkBurst.Spawn(transform.position + Vector3.up * 1.4f, 10, 0.35f);
-                    yield return new WaitForSeconds(_phase >= 3 ? 0.8f : 0.7f);
+                    // Show the second strike loading during the existing pause.
+                    // The broad follow-up leans outward; the compact one tucks in.
+                    // Keep this on the visual body so the combat root stays fixed.
+                    var reloadDuration = _phase >= 3 ? 0.8f : 0.7f;
+                    var reloadElapsed = 0f;
+                    while (reloadElapsed < reloadDuration && !_defeated)
+                    {
+                        reloadElapsed += Time.deltaTime;
+                        var reload = Mathf.Clamp01(reloadElapsed / reloadDuration);
+                        var brace = Mathf.Sin(reload * Mathf.PI);
+                        body.localPosition = _bodyBase + Vector3.down * (0.14f * brace);
+                        body.localRotation = _bodyBaseRotation * Quaternion.Euler(
+                            (_phase >= 3 ? 8f : -12f) * brace, 0f,
+                            (_phase >= 3 ? -4f : 4f) * brace);
+                        PoseClawsWindUp(0.42f * brace);
+                        yield return null;
+                    }
+                    body.localPosition = _bodyBase;
+                    body.localRotation = _bodyBaseRotation;
+                    ResetClawPose();
                     if (!_defeated)
                     {
                         yield return SlamCycle(followup: true);

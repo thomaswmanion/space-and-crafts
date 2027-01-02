@@ -608,12 +608,12 @@ namespace SpaceAndCrafts.Gameplay
             var board = FindAnyObjectByType<RainbowHubRouteBoard>();
             var player = GameObject.FindGameObjectWithTag("Player");
             if (board == null || player == null)
-                return "Scoutship unlocked! Browse the star roads at the hub's route board.";
+                return "Scoutship unlocked! The hub route board reveals nine rainbow roads.";
 
             var destination = board.transform.position;
             var offset = Vector3.ProjectOnPlane(destination - player.transform.position, Vector3.up);
             if (offset.magnitude < 7f)
-                return "Scoutship unlocked! Interact with the hub board to choose a star road.";
+                return "Scoutship unlocked! Interact with the hub board to choose one of nine rainbow roads.";
             var next = destination;
             if (RainbowTrailNavigator.TryGetSteeringPoint(player.transform.position, destination, out var point))
                 next = point;
@@ -623,7 +623,7 @@ namespace SpaceAndCrafts.Gameplay
             var direction = Vector3.ProjectOnPlane(next - player.transform.position, Vector3.up);
             int sector = Mathf.RoundToInt(Vector3.SignedAngle(forward, direction, Vector3.up) / 45f) & 7;
             string[] bearings = { "ahead", "ahead-right", "right", "back-right", "behind", "back-left", "left", "ahead-left" };
-            return $"Scoutship unlocked! Follow the trail {bearings[sector]} to the hub board · {Mathf.RoundToInt(offset.magnitude)} m.";
+            return $"Scoutship unlocked! Hub board {bearings[sector]} · {Mathf.RoundToInt(offset.magnitude)} m. Choose a rainbow road there.";
         }
 
         private IEnumerator RelayReleaseTrail(Vector3 start, Vector3 end)

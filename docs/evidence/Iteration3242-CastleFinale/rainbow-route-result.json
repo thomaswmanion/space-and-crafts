@@ -1,0 +1,312 @@
+{
+  "abilityReview": null,
+  "creekAudioCheck": null,
+  "hubTravel": {
+    "passed": true,
+    "roads": [
+      {
+        "index": 2,
+        "canTravel": false,
+        "reason": "Beeping Caves: its rainbow road is open, but this kingdom is still being crafted."
+      },
+      {
+        "index": 3,
+        "canTravel": false,
+        "reason": "Leaf Lands: its rainbow road is open, but this kingdom is still being crafted."
+      },
+      {
+        "index": 4,
+        "canTravel": false,
+        "reason": "Bubble Bazaar: its rainbow road is open, but this kingdom is still being crafted."
+      },
+      {
+        "index": 5,
+        "canTravel": false,
+        "reason": "Clockwork Crater: its rainbow road is open, but this kingdom is still being crafted."
+      },
+      {
+        "index": 6,
+        "canTravel": false,
+        "reason": "Mountain Lands: its rainbow road is open, but this kingdom is still being crafted."
+      },
+      {
+        "index": 7,
+        "canTravel": false,
+        "reason": "Echo Atelier: its rainbow road is open, but this kingdom is still being crafted."
+      },
+      {
+        "index": 8,
+        "canTravel": false,
+        "reason": "Tide Tinker Yard: its rainbow road is open, but this kingdom is still being crafted."
+      },
+      {
+        "index": 9,
+        "canTravel": false,
+        "reason": "Nebula Nursery: its rainbow road is open, but this kingdom is still being crafted."
+      },
+      {
+        "index": 10,
+        "canTravel": false,
+        "reason": "Scrap Cathedral: its rainbow road is open, but this kingdom is still being crafted."
+      }
+    ],
+    "previewChecked": true,
+    "scene": "RainbowWorld_Arrival",
+    "departure": {
+      "x": 0,
+      "y": 1.5449999570846558,
+      "z": 41.79998779296875
+    }
+  },
+  "fieldTableOpened": true,
+  "fieldTableClosed": true,
+  "collected": [
+    "component_spring",
+    "material_rainbow_goo",
+    "component_metal_dish",
+    "component_power_crystal"
+  ],
+  "crafted": [
+    "boing_o_matic",
+    "craft_pinwheel_boost"
+  ],
+  "workshopReached": true,
+  "interacted": true,
+  "castlePowered": true,
+  "gatePassed": true,
+  "bossHits": 3,
+  "bossDefeated": true,
+  "rescueCompleted": true,
+  "hubUnlocked": true,
+  "rescue": true,
+  "stopReason": "rescue complete",
+  "elapsedSeconds": 247,
+  "trail": [
+    {
+      "event": "target",
+      "id": "component_spring",
+      "position": {
+        "x": 0,
+        "y": 0.2949999272823334,
+        "z": -1.079999566078186
+      },
+      "distance": 11.92898771757303
+    },
+    {
+      "event": "target",
+      "id": "component_metal_dish",
+      "position": {
+        "x": 1.1137324571609497,
+        "y": 0.29499998688697815,
+        "z": 9.854569435119629
+      },
+      "distance": 3.580795499946688
+    },
+    {
+      "event": "target",
+      "id": "component_power_crystal",
+      "position": {
+        "x": -1.409875750541687,
+        "y": 0.46219995617866516,
+        "z": 11.48447322845459
+      },
+      "distance": 5.32178679430113
+    },
+    {
+      "event": "target",
+      "id": "workshop",
+      "position": {
+        "x": 1.1995739936828613,
+        "y": 0.487304151058197,
+        "z": 14.748984336853027
+      },
+      "distance": 6.837065630158767
+    },
+    {
+      "event": "milestone",
+      "name": "boing-crafted",
+      "seconds": 46
+    },
+    {
+      "event": "target",
+      "id": "pinwheel_station",
+      "position": {
+        "x": -1.393543004989624,
+        "y": 0.29499995708465576,
+        "z": 21.662948608398438
+      },
+      "distance": 14.447338697123035
+    },
+    {
+      "event": "milestone",
+      "name": "pinwheel-crafted",
+      "seconds": 65
+    },
+    {
+      "event": "target",
+      "id": "arrival_signal_pinwheel",
+      "position": {
+        "x": 7.434628963470459,
+        "y": 0.4973795413970947,
+        "z": 10.525508880615234
+      },
+      "distance": 7.474929122373737
+    },
+    {
+      "event": "milestone",
+      "name": "castle-powered",
+      "seconds": 80
+    },
+    {
+      "event": "target",
+      "id": "creek_waypoint_0",
+      "position": {
+        "x": 9.336102485656738,
+        "y": 0.5690267086029053,
+        "z": 15.208974838256836
+      },
+      "distance": 10.31241769854102
+    },
+    {
+      "event": "milestone",
+      "name": "creek-waypoint-0",
+      "seconds": 93
+    },
+    {
+      "event": "target",
+      "id": "creek_waypoint_1",
+      "position": {
+        "x": 10.517477035522461,
+        "y": 0.9320518970489502,
+        "z": 25.02061653137207
+      },
+      "distance": 5.861784007739901
+    },
+    {
+      "event": "milestone",
+      "name": "creek-waypoint-1",
+      "seconds": 100
+    },
+    {
+      "event": "target",
+      "id": "creek_waypoint_2",
+      "position": {
+        "x": 5.489877223968506,
+        "y": 0.5788217782974243,
+        "z": 27.188047409057617
+      },
+      "distance": 5.4987331589415955
+    },
+    {
+      "event": "milestone",
+      "name": "creek-waypoint-2",
+      "seconds": 107
+    },
+    {
+      "event": "target",
+      "id": "creek_waypoint_3",
+      "position": {
+        "x": 0.3566746711730957,
+        "y": 0.31999993324279785,
+        "z": 27.69957160949707
+      },
+      "distance": 2.8230508304653785
+    },
+    {
+      "event": "milestone",
+      "name": "creek-waypoint-3",
+      "seconds": 113
+    },
+    {
+      "event": "target",
+      "id": "creek_waypoint_4",
+      "position": {
+        "x": -0.38006845116615295,
+        "y": 0.5935152769088745,
+        "z": 30.722450256347656
+      },
+      "distance": 3.2995127442832195
+    },
+    {
+      "event": "milestone",
+      "name": "creek-waypoint-4",
+      "seconds": 118
+    },
+    {
+      "event": "target",
+      "id": "creek_waypoint_5",
+      "position": {
+        "x": 0.0472584068775177,
+        "y": 1.0172404050827026,
+        "z": 33.54740524291992
+      },
+      "distance": 4.252857336540405
+    },
+    {
+      "event": "milestone",
+      "name": "creek-waypoint-5",
+      "seconds": 122
+    },
+    {
+      "event": "target",
+      "id": "castle_gate",
+      "position": {
+        "x": -0.39929065108299255,
+        "y": 1.7489274740219116,
+        "z": 37.15929412841797
+      },
+      "distance": 9.848799419036736
+    },
+    {
+      "event": "milestone",
+      "name": "castle-entered",
+      "seconds": 135
+    },
+    {
+      "event": "milestone",
+      "name": "relay-exposed",
+      "seconds": 138
+    },
+    {
+      "event": "milestone",
+      "name": "boss-hit",
+      "seconds": 149,
+      "hits": 1
+    },
+    {
+      "event": "milestone",
+      "name": "boss-defeated",
+      "seconds": 207
+    },
+    {
+      "event": "milestone",
+      "name": "king-rescued",
+      "seconds": 218
+    },
+    {
+      "event": "milestone",
+      "name": "hub-unlocked",
+      "seconds": 218
+    }
+  ],
+  "errors": [],
+  "milestones": [
+    "boing-crafted",
+    "pinwheel-crafted",
+    "castle-powered",
+    "creek-waypoint-0",
+    "creek-waypoint-1",
+    "creek-waypoint-2",
+    "creek-waypoint-3",
+    "creek-waypoint-4",
+    "creek-waypoint-5",
+    "castle-entered",
+    "relay-exposed",
+    "boss-hit",
+    "boss-defeated",
+    "king-rescued",
+    "hub-unlocked"
+  ],
+  "missingMilestones": [],
+  "passed": true
+}

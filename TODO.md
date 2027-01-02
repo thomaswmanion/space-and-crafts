@@ -1,3 +1,5 @@
+**Iteration 3242:** Rattle braces for follow-up slams and Scoutship guidance points to the hub board. WebGL input completed three hits, the King rescue and all nine road selections. Destination travel and human pose review remain open. Scores unchanged. [Evidence](docs/evidence/Iteration3242-CastleFinale.md).
+
 **Iteration 3240:** Splat’s shell uses stable interpolated normals and a lower smoothness cap. Toe weights stay in the boot surface during push-off. Unity compiled and WebGL built; bounded browser input captured front, side and moving views. Human shimmer and controller review remain open. Scores unchanged. [Evidence](docs/evidence/Iteration3240-SplatSurface.md).
 
 **Iteration 3238:** Splat carries landing direction into the body, head and arms. Descending jump buffers get a final chance on the landing frame. A stitched ground ripple scales with impact. WebGL passed standing and moving landings with pose and feedback samples. Overall **579/12 = 48.25 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3238-LandingMovement.md).
