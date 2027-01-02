@@ -91,6 +91,11 @@ namespace SpaceAndCrafts.Debugging
             public bool fieldTableOpen;
             public List<Target> fieldNodes = new();
             public string[] ownedFieldIds;
+            public int starloomProgress = -1, starloomJetLaunchCount;
+            public bool starloomReady, starloomComplete, starloomJetUnlocked, starloomJetPlaced;
+            public Vector3 starloomTarget, starloomSteering, starloomReceiver, starloomViewport;
+            public Vector3 starloomJetPosition, starloomJetForward, starloomJetViewport;
+            public Vector3[] starloomTargets = Array.Empty<Vector3>();
             public bool isPlacing;
             public bool previewValid;
             public string selectedId;
@@ -149,6 +154,8 @@ namespace SpaceAndCrafts.Debugging
             public Vector3[] materialMixerSockets = Array.Empty<Vector3>();
             public Vector3[] materialMixerSocketViewports = Array.Empty<Vector3>();
             public Vector3 materialMixerAssembly, materialMixerAssemblyViewport;
+            public Vector3 materialMixerChoose, materialMixerChooseViewport;
+            public bool materialMixerChooseFocus;
             public bool materialMixerAssemblyFocus, craftedLaunch;
             public Vector3 surveyDialPosition, surveyCachePosition, surveyBeaconTarget, surveyBeaconPosition, surveyBeaconViewport;
             public bool surveyDialComplete, surveyCacheCollected, surveyBeaconPlaced, surveyBeaconLit;
@@ -597,6 +604,11 @@ namespace SpaceAndCrafts.Debugging
                 var controls = mixer.GetComponentsInChildren<RainbowMaterialMixerAssemblyControl>();
                 foreach (var control in controls)
                 {
+                    if (control.DisplayPrompt == "Choose field design")
+                    {
+                        data.materialMixerChoose = control.transform.position;
+                        if (camera != null) data.materialMixerChooseViewport = camera.WorldToViewportPoint(control.transform.position);
+                    }
                     if (!control.DisplayPrompt.StartsWith("Assemble ")) continue;
                     data.materialMixerAssembly = control.transform.position;
                     if (camera != null) data.materialMixerAssemblyViewport = camera.WorldToViewportPoint(control.transform.position);
@@ -605,6 +617,7 @@ namespace SpaceAndCrafts.Debugging
                 }
                 var mixerFocus = motor != null ? motor.GetComponent<SplatInteractor>()?.CurrentFocus : null;
                 data.materialMixerAssemblyFocus = mixerFocus is RainbowMaterialMixerAssemblyControl && mixerFocus.DisplayPrompt.StartsWith("Assemble ");
+                data.materialMixerChooseFocus = mixerFocus is RainbowMaterialMixerAssemblyControl && mixerFocus.DisplayPrompt == "Choose field design";
                 if (mixerFocus is RainbowMaterialMixerSocket)
                     data.materialMixerFocus = Vector3.Distance(mixerFocus.transform.position, data.materialMixerSockets[0])
                         < Vector3.Distance(mixerFocus.transform.position, data.materialMixerSockets[1]) ? 0 : 1;
@@ -704,6 +717,42 @@ namespace SpaceAndCrafts.Debugging
                 data.selectedId = kit.SelectedId;
                 data.previewPosition = kit.PreviewPosition;
                 data.placementCount = kit.PlacementCount;
+            }
+            var starloom = FindAnyObjectByType<RainbowExpanseDiscoveryQuest>();
+            if (starloom != null)
+            {
+                data.starloomProgress = starloom.Progress;
+                data.starloomReady = starloom.IsReady;
+                data.starloomComplete = starloom.IsComplete;
+                data.starloomTarget = starloom.Target;
+                data.starloomReceiver = starloom.ReceiverPosition;
+                data.starloomViewport = camera != null ? camera.WorldToViewportPoint(
+                    starloom.Target + (starloom.IsReady ? Vector3.zero : Vector3.up * .9f)) : Vector3.zero;
+                data.starloomSteering = starloom.Target;
+                if (motor != null && RainbowTrailNavigator.TryGetSteeringPoint(motor.transform.position,
+                        starloom.Target, out var starloomSteering))
+                    data.starloomSteering = starloomSteering;
+                data.starloomTargets = new Vector3[3];
+                for (int i = 0; i < 3; i++) data.starloomTargets[i] = starloom.ValvePosition(i);
+                data.starloomJetUnlocked = session != null && session.HasInvention(RainbowFieldPairInventions.JetId);
+                float nearestJet = float.PositiveInfinity;
+                if (kit != null)
+                {
+                    for (int i = 0; i < kit.PlacementCount; i++)
+                    {
+                        var go = kit.PlacementObjectAt(i);
+                        var jet = go != null ? go.GetComponentInChildren<RainbowPressureJet>() : null;
+                        if (jet == null || !jet.IsPortable) continue;
+                        float distance = (jet.TargetPosition - starloom.ReceiverPosition).sqrMagnitude;
+                        if (distance >= nearestJet) continue;
+                        nearestJet = distance;
+                        data.starloomJetPlaced = true;
+                        data.starloomJetPosition = jet.TargetPosition;
+                        data.starloomJetForward = jet.LaunchDirection;
+                        data.starloomJetLaunchCount = jet.LaunchCountForDiagnostics;
+                        data.starloomJetViewport = camera != null ? camera.WorldToViewportPoint(jet.TargetPosition) : Vector3.zero;
+                    }
+                }
             }
             var ownedFieldIds = new List<string>();
             var inventory = FindAnyObjectByType<InventoryComponent>();

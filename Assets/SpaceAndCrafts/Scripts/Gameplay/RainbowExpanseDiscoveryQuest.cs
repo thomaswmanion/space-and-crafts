@@ -20,10 +20,13 @@ namespace SpaceAndCrafts.Gameplay
         private Transform crown;
         private Material surface;
         private StarloomSpringPresentation presentation;
+        private float nextAimHintAt;
         public bool IsComplete { get; private set; }
         public bool IsReady => Progress == 3 && !IsComplete;
         public Vector3 ReceiverPosition => Ground(new Vector2(Sites[0].x + 5f, Sites[0].y)) + Vector3.up * 1.1f;
         public int Progress { get; private set; }
+        public Vector3 ValvePosition(int index) => index >= 0 && index < Sites.Length
+            ? Ground(Sites[index]) + Vector3.up * .9f : Vector3.zero;
         public Vector3 Target
         {
             get
@@ -130,7 +133,7 @@ namespace SpaceAndCrafts.Gameplay
             if (Progress == 3)
             {
                 if (presentation != null) presentation.SetReady(true);
-                GameplayFeedback.Toast("Channels flowing! Place a Pressure Jet west of the receiver, aim it east, then spray its wheel.", 6f);
+                GameplayFeedback.Toast("Channels flowing! Craft a Pressure Jet with Resin + Coil. Place it west of the receiver, aim east and spray its wheel.", 7f);
             }
             else
             {
@@ -159,7 +162,15 @@ namespace SpaceAndCrafts.Gameplay
         private void OnEnable() => RainbowPressureJet.Launched += OnJetLaunched;
         private void OnDisable() => RainbowPressureJet.Launched -= OnJetLaunched;
 
-        private void OnJetLaunched(RainbowPressureJet jet) => TryActivateJet(jet);
+        private void OnJetLaunched(RainbowPressureJet jet)
+        {
+            if (!IsReady || jet == null || !jet.IsPortable) return;
+            // Ignore unrelated launches elsewhere in the open world.
+            if (Vector3.Distance(jet.TargetPosition, ReceiverPosition) > 18f) return;
+            if (TryActivateJet(jet) || Time.time < nextAimHintAt) return;
+            nextAimHintAt = Time.time + 4f;
+            GameplayFeedback.Toast("Receiver missed. Place the jet 3-10 m west of the ring and aim east before spraying.", 4f);
+        }
 
         // A placed jet must point at the receiver from nearby. The jet's launch
         // event is emitted only after the player sprays its wheel.

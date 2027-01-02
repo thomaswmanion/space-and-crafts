@@ -1,0 +1,1 @@
+[StarloomProbe] PASS: Valves, managed jet launch, saved reward and scene-reloaded jet and discovery passed. Production placement preview and confirmation passed; mixer crafting and keyboard input are staged.

@@ -1,3 +1,5 @@
+**Iteration 3248:** Starloom gives recipe and missed-aim guidance. Unity passed production placement confirmation, jet launch and scene reload with staged inputs. WebGL built; browser input gathered Resin and Coil but stalled at mixer aiming. The revised movement-first approach needs a retest. Scores unchanged. [Evidence](docs/evidence/Iteration3248-StarloomPlacement.md).
+
 **Iteration 3244:** Starloom Springs now uses a portable Pressure Jet to awaken its fountain after the three valves flow. The isolated Unity probe passed launch and saved reward; WebGL built and startup smoke passed. Natural placement, scene reload and visual review remain open. Scores unchanged. [Evidence](docs/evidence/Iteration3244-Starloom.md).
 
 **Iteration 3242:** Rattle braces for follow-up slams and Scoutship guidance points to the hub board. WebGL input completed three hits, the King rescue and all nine road selections. Destination travel and human pose review remain open. Scores unchanged. [Evidence](docs/evidence/Iteration3242-CastleFinale.md).

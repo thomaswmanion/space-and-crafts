@@ -5,6 +5,7 @@ using SpaceAndCrafts.Core;
 using SpaceAndCrafts.Gameplay;
 using SpaceAndCrafts.Player;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace SpaceAndCrafts.Debugging
 {
@@ -13,6 +14,7 @@ namespace SpaceAndCrafts.Debugging
     {
         private IEnumerator Start()
         {
+            DontDestroyOnLoad(gameObject);
             yield return Run((pass, detail) => Debug.Log("[StarloomProbe] " + (pass ? "PASS: " : "FAIL: ") + detail));
             Destroy(gameObject);
         }
@@ -31,11 +33,39 @@ namespace SpaceAndCrafts.Debugging
             { done(false, "Active player required."); yield break; }
             var originalPosition = motor.transform.position;
             var originalRotation = motor.transform.rotation;
-            var host = new GameObject("Starloom probe jet");
+            var camera = Camera.main;
+            if (camera == null) { done(false, "Main camera required."); yield break; }
+            var cameraRotation = camera.transform.rotation;
+            var kit = UnityEngine.Object.FindAnyObjectByType<RainbowPortableCraftKit>();
+            if (kit == null) { done(false, "Portable kit required."); yield break; }
+            PortableCraftRecord placed = null, restored = null;
+            GameObject host = null;
+            int originalCount = kit.PlacementCount;
+            bool reload = false;
+            string sceneName = SceneManager.GetActiveScene().name;
+            Vector3 savedPosition = Vector3.zero;
             try
             {
-                var jet = host.AddComponent<RainbowPressureJet>();
-                jet.BindPortableRecord(new PortableCraftRecord());
+                var target = quest.ReceiverPosition;
+                GameEvents.RaiseBuildCompleted(RainbowFieldPairInventions.JetId);
+                controller.enabled = false;
+                motor.transform.position = target + Vector3.right * 9.5f - Vector3.up * 1.1f;
+                motor.transform.rotation = Quaternion.LookRotation(Vector3.left);
+                controller.enabled = true;
+                motor.HardResetState();
+                camera.transform.rotation = Quaternion.LookRotation(Vector3.left);
+                Physics.SyncTransforms();
+                int before = kit.PlacementCount;
+                if (!kit.BeginPlacement(RainbowFieldPairInventions.JetId) || !kit.PreviewValid
+                    || !kit.ConfirmPlacement() || kit.PlacementCount != before + 1)
+                { done(false, "Production jet placement rejected: " + kit.PlacementHint); yield break; }
+                var placementSave = PlayerProgressSave.Load();
+                placed = placementSave.portableCrafts?.Find(r => r != null && r.id == RainbowFieldPairInventions.JetId);
+                if (placed == null) { done(false, "Placed jet missing from disk."); yield break; }
+                host = kit.PlacementObjectAt(kit.PlacementCount - 1);
+                var jet = host != null ? host.GetComponent<RainbowPressureJet>() : null;
+                if (jet == null || !jet.IsPortable)
+                { done(false, "Managed portable jet missing."); yield break; }
                 if (quest.TryActivateJet(jet))
                 { done(false, "Jet accepted before valves."); yield break; }
                 for (int i = 0; i < 3; i++)
@@ -43,8 +73,6 @@ namespace SpaceAndCrafts.Debugging
                     { done(false, "Valve or duplicate rejection failed at " + i); yield break; }
                 if (quest.Progress != 3 || quest.IsComplete)
                 { done(false, "Premature completion or missing valve."); yield break; }
-                var target = quest.ReceiverPosition;
-                host.transform.position = target + Vector3.right * 6f - Vector3.up * 1.1f;
                 host.transform.rotation = Quaternion.LookRotation(Vector3.right);
                 if (quest.TryActivateJet(jet))
                 { done(false, "Backward jet accepted."); yield break; }
@@ -61,10 +89,16 @@ namespace SpaceAndCrafts.Debugging
                 var saved = PlayerProgressSave.Load();
                 if (saved.claimedWonderIds == null || !saved.claimedWonderIds.Contains(RainbowExpanseDiscoveryQuest.RewardId))
                 { done(false, "Reward absent from persisted save."); yield break; }
-                done(true, "Three valves, aimed portable jet, duplicate rejection and saved reward passed. Placement input and scene reload not exercised.");
+                var savedJet = saved.portableCrafts?.Find(r => r != null && r.id == RainbowFieldPairInventions.JetId);
+                if (savedJet == null)
+                { done(false, "Portable jet absent from disk."); yield break; }
+                savedPosition = savedJet.position;
+                reload = true;
             }
             finally
             {
+                if (kit != null && kit.IsPlacing) kit.CancelPlacement();
+                if (camera != null) camera.transform.rotation = cameraRotation;
                 if (controller != null && motor != null)
                 {
                     controller.enabled = false;
@@ -73,8 +107,37 @@ namespace SpaceAndCrafts.Debugging
                     motor.HardResetState();
                     Physics.SyncTransforms();
                 }
-                UnityEngine.Object.Destroy(host);
+                if (!reload && kit != null && kit.PlacementCount > originalCount)
+                    kit.RemoveLastPlacement();
             }
+
+            // The host survives the scene change. Continue mode restores the
+            // isolated save through the normal scene initialization path.
+            if (!reload) yield break;
+            PlayerProgressSave.BeginContinueSession();
+            PlayerProgressSave.Load();
+            SceneManager.LoadScene(sceneName, LoadSceneMode.Single);
+            float deadline = Time.realtimeSinceStartup + 30f;
+            while (Time.realtimeSinceStartup < deadline)
+            {
+                yield return null;
+                if (SceneManager.GetActiveScene().name != sceneName) continue;
+                quest = UnityEngine.Object.FindAnyObjectByType<RainbowExpanseDiscoveryQuest>();
+                kit = UnityEngine.Object.FindAnyObjectByType<RainbowPortableCraftKit>();
+                if (quest == null || !quest.IsComplete || kit == null) continue;
+                for (int i = 0; i < kit.PlacementCount; i++)
+                {
+                    var obj = kit.PlacementObjectAt(i);
+                    if (kit.PlacementIdAt(i) == RainbowFieldPairInventions.JetId
+                        && obj != null && obj.GetComponent<RainbowPressureJet>() != null
+                        && Vector3.Distance(obj.transform.position, savedPosition) < .05f)
+                    {
+                        done(true, "Valves, managed jet launch, saved reward and scene-reloaded jet and discovery passed. Production placement preview and confirmation passed; mixer crafting and keyboard input are staged.");
+                        yield break;
+                    }
+                }
+            }
+            done(false, "Scene reload did not restore the Starloom reward and placed jet.");
         }
     }
 }
