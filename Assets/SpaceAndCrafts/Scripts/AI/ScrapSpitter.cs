@@ -27,7 +27,7 @@ namespace SpaceAndCrafts.AI
         private const float WindupDuration = WindupRiseDuration + MinimumFullPoseHoldDuration;
         private const float AttackThreatCueDurationSeconds = WindupDuration + 0.18f;
         private const float InterruptedWindupRetryDelay = 0.25f;
-        private const float WaterInterruptedRecoverySeconds = 0.75f;
+        private const float WaterInterruptedRecoverySeconds = 1.10f;
         private const float InterruptedWindupRecoveryDuration = 0.22f;
         private const float VisibilityCheckInterval = 0.1f;
         private const float MinTelegraphViewportX = 0.06f;
@@ -66,6 +66,8 @@ namespace SpaceAndCrafts.AI
         private float _waterStaggerStartedAt = -1f;
         private float _waterStaggerDuration;
         private float _waterShotImmuneUntil = -1f;
+        private float _committedOpeningUntil = -1f;
+        private float _committedOpeningStartedAt = -1f;
         private int _waterShotsReceived;
         private static readonly int MouthBaseColor = Shader.PropertyToID("_BaseColor");
         private static readonly int MouthColor = Shader.PropertyToID("_Color");
@@ -88,6 +90,7 @@ namespace SpaceAndCrafts.AI
             }
         }
         public float WaterShotImmunityRemainingForDiagnostics => Mathf.Max(0f, _waterShotImmuneUntil - Time.time);
+        public float NextFireDelayForDiagnostics => Mathf.Max(0f, _nextFire - Time.time);
         public int WaterShotsReceivedForDiagnostics => _waterShotsReceived;
         public float LastFireTimeForDiagnostics => _lastFireTime;
         public float IdlePhaseOffsetForDiagnostics => _idlePhaseOffset;
@@ -111,6 +114,11 @@ namespace SpaceAndCrafts.AI
             _waterStaggerUntil = Time.time + staggerDuration;
             _waterShotImmuneUntil = Time.time + Mathf.Clamp(Mathf.Max(1f, staggerDuration + 0.1f), 1f, 1.2f);
             var interruptedCharge = _windupStartedAt >= 0f && _aimLocked;
+            if (interruptedCharge)
+            {
+                _committedOpeningStartedAt = Time.time;
+                _committedOpeningUntil = _waterStaggerUntil + WaterInterruptedRecoverySeconds;
+            }
             if (_windupStartedAt >= 0f)
             {
                 _interruptedWindupWeight = WindupWeight;
@@ -250,10 +258,9 @@ namespace SpaceAndCrafts.AI
             {
                 WindupWeight = 0f;
             }
-            // Keep the recoil clearly present after the shot, then ease it to rest
-            // with zero velocity at the end. The linear envelope stopped abruptly
-            // at 0.36 s, making the whole-body return pop on the first neutral frame.
-            var recoilProgress = Mathf.Clamp01((Time.time - _lastFireTime) / 0.36f);
+            // Hold the spent pencil pose briefly so the shot's recovery reads
+            // clearly, then ease the shell and mouth back together.
+            var recoilProgress = Mathf.Clamp01((Time.time - _lastFireTime - 0.12f) / 0.48f);
             RecoilWeight = 1f - Mathf.SmoothStep(0f, 1f, recoilProgress);
 
             // Let the whole form anticipate and recoil with the shot; keep its
@@ -304,6 +311,11 @@ namespace SpaceAndCrafts.AI
                     // separate gray sphere instead of the hot source of the shot.
                     var firedColor = Color.Lerp(chargedColor, new Color(1f, 0.78f, 0.42f),
                         recoil * 0.85f);
+                    float opening = _committedOpeningUntil > Time.time
+                        ? 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(
+                            _committedOpeningStartedAt, _committedOpeningUntil, Time.time)) : 0f;
+                    firedColor = Color.Lerp(firedColor, new Color(0.48f, 0.88f, 1f),
+                        Mathf.Max(WaterHitReactionWeight, opening));
                     _mouthRenderer.GetPropertyBlock(_mouthProperties);
                     _mouthProperties.SetColor(MouthBaseColor, firedColor);
                     _mouthProperties.SetColor(MouthColor, firedColor);

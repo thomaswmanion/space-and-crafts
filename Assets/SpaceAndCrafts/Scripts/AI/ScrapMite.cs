@@ -123,6 +123,9 @@ namespace SpaceAndCrafts.AI
         private float _attackStrokeStartedAt = -1f;
         private float _attackStrokeWeight;
         private float _attackRecoveryUntil;
+        private bool _strokeConnected;
+        private bool _lastStrokeMissed;
+        private const float MissRecoveryBonusSeconds = 0.45f;
         private float _nextAttackThreatCueRefreshTime;
         private Vector3 _attackStrikeForward;
         private bool _hasAttackStrikeForward;
@@ -460,7 +463,9 @@ namespace SpaceAndCrafts.AI
                 && Time.time - _attackStrokeStartedAt >= AttackStrokeCycleSeconds)
             {
                 _attackStrokeStartedAt = -1f;
-                _attackRecoveryUntil = Time.time + AttackRepeatTellDelaySeconds;
+                _lastStrokeMissed = !_strokeConnected;
+                _attackRecoveryUntil = Time.time + AttackRepeatTellDelaySeconds
+                    + (_strokeConnected ? 0f : MissRecoveryBonusSeconds);
             }
             // Begin the tell while the Mite still has room to approach; the old
             // 2.15 m gate left less than half a second before contact at chase speed.
@@ -1338,6 +1343,9 @@ namespace SpaceAndCrafts.AI
             // The threat tell stays partially visible, but the Mite no longer
             // holds the same locked brace through every repeated attack cycle.
             var attackSettle = AttackSettleWeightForDiagnostics;
+            // A missed cut leaves the blades lowered during the extra opening.
+            if (_lastStrokeMissed && !IsWaterStaggeredForDiagnostics && Time.time < _attackRecoveryUntil)
+                attackSettle = Mathf.Max(attackSettle, Mathf.Clamp01((_attackRecoveryUntil - Time.time) / MissRecoveryBonusSeconds) * 0.45f);
             var attackBrace = Mathf.Max(_attackTelegraphBlend * (1f - attackSettle * 0.55f), attackSettle * 0.45f);
             var stationaryAttackBrace = moving ? 0f : attackBrace;
             if (moving)
@@ -1768,6 +1776,8 @@ namespace SpaceAndCrafts.AI
         private void BeginAttackStroke()
         {
             _attackStrokeStartedAt = Time.time;
+            _strokeConnected = false;
+            _lastStrokeMissed = false;
             // Commit to the blade's actual facing at the start of the cut.
             // The earlier alert direction may be stale after a circling dodge.
             _attackStrikeForward = Flat(transform.forward).normalized;
@@ -1878,6 +1888,7 @@ namespace SpaceAndCrafts.AI
 
             var push = other.transform.position - transform.position;
             push.y = 0.4f;
+            _strokeConnected = true;
             _lastKnockbackWasDuringStrike = IsAttackStrikeActive;
             respawn.ApplyKnockback(push, contactKnockbackSpeed);
             TriggerContactFlinch(-push);

@@ -1,3 +1,5 @@
+**Iteration 3264:** Scissors recover longer after missed cuts. Pencil Poppers show a longer water-interruption opening and held recoil. Initial compile passed; the corrected mixed-patrol probe and exact-source WebGL build remain unverified after an editor import stall. Scores unchanged. Overall **579/12 = 48.25 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3264-CraftCounterplay.md).
+
 **Iteration 3262:** Splat's cap and limbs now use the stable cloth shading pass. Grounded pivots lead with the body, head and arms. Unity's staged motion probe passed material and bone bounds; WebGL close-ups captured front, side and movement. Human shimmer and controller review remain open. Scores unchanged. [Evidence](docs/evidence/Iteration3262-SplatMotion.md).
 
 **Iteration 3260:** Greenway junctions now have labeled signs and a grounded rest patch. A roadside workbench opens the field crafting table. Unity passed a continuous branch-to-survey round trip, workbench open/close and saved claim. WebGL built and startup smoke passed. Scores unchanged. [Evidence](docs/evidence/Iteration3260-GreenwayWorkbench.md).
