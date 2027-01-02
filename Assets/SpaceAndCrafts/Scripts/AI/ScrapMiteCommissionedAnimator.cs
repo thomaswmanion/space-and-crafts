@@ -194,7 +194,7 @@ namespace SpaceAndCrafts.AI
                 var impactAway = _mite != null
                     ? _mite.ContactFlinchDirectionLocal : Vector3.back;
                 _body.localPosition = _bodyRestPosition + Vector3.up * bob
-                    + Vector3.forward * (attackStroke * 0.11f - anticipation * 0.04f)
+                    + Vector3.forward * (attackStroke * 0.11f - anticipation * 0.04f - water * 0.045f)
                     + Vector3.down * (anticipation * 0.018f)
                     + impactAway * (impact * 0.065f);
                 _body.localRotation = _bodyRestRotation * Quaternion.Euler(

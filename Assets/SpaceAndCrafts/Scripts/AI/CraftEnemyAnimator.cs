@@ -491,7 +491,7 @@ namespace SpaceAndCrafts.AI
                 var roll = Mathf.Sin(phase) * 6f * gait + defeat * 28f;
                 _body.localPosition = _bodyRestPos
                     + up * (bob - brace * 0.032f - defeat * 0.08f)
-                    + fwd * (-brace * 0.085f + stroke * 0.22f);
+                    + fwd * (-brace * 0.085f + stroke * 0.22f - water * 0.09f);
                 _body.localRotation = _bodyRestRot * Quaternion.Euler(pitch, 0f, roll);
                 _body.localScale = defeat > 0.01f
                     ? ScaleAlongAxis(_body, _bodyRestScale, transform.up, 1f - defeat * 0.52f, 1f + defeat * 0.35f)

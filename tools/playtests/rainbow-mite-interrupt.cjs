@@ -174,24 +174,44 @@ async function main() {
   try{
     state=await snapshot();
     if(!state.mitePosition)throw Error('No live mite');
-    await walk(s=>s.mitePosition,2.5,90000);
+    await walk(s=>s.mitePosition,3.2,90000);
     mark('approached');
     state=await snapshot();
     const initial=state.miteInterruptCount;
-    let interrupted=false;
-    const aimPoint=await aim();
-    const strikeDeadline=Date.now()+20000;
+    let interrupted=false, aimPoint=await aim(), sawStrike=false, closest=Infinity;
+    const strikeDeadline=Date.now()+35000;
     while(Date.now()<strikeDeadline){
       state=await snapshot();
       if(state.miteInterruptCount>initial){interrupted=true;break;}
-      if(!state.miteStrikeActive){await sleep(80);continue;}
+      if(!state.mitePosition)throw Error('Tracked Mite unavailable');
+      const p=state.position,q=state.mitePosition,yaw=state.cameraYaw*Math.PI/180;
+      const dx=q.x-p.x,dz=q.z-p.z,dist=Math.hypot(dx,dz);
+      closest=Math.min(closest,dist);
+      const f=dx*Math.sin(yaw)+dz*Math.cos(yaw),r=dx*Math.cos(yaw)-dz*Math.sin(yaw);
+      const keys=[];
+      // Strike begins within 1.8 m. Keep approaching until inside the
+      // sector instead of stopping outside its activation radius.
+      if(dist>1.3){
+        const threshold=Math.hypot(f,r)*.414214;
+        if(f>threshold)keys.push('w');else if(f < -threshold)keys.push('s');
+        if(r>threshold)keys.push('d');else if(r < -threshold)keys.push('a');
+      }
+      await steer(keys);
       const v=state.miteViewport;
-      const {x,y}=v && Math.hypot((v.x-.5)*1.6,v.y-.5)<.055 ? aimPoint : await aim();
-      await send('Input.dispatchMouseEvent',{type:'mousePressed',x,y,button:'left',clickCount:1});
-      await sleep(300);
-      await send('Input.dispatchMouseEvent',{type:'mouseReleased',x,y,button:'left',clickCount:1});
-      await sleep(80);
+      if(!v || v.z<=0 || Math.hypot((v.x-.5)*1.6,v.y-.5)>.06){
+        await steer([]);
+        aimPoint=await aim();
+      }
+      if(state.miteStrikeActive){
+        sawStrike=true;
+        await steer([]);
+        await send('Input.dispatchMouseEvent',{type:'mousePressed',...aimPoint,button:'left',clickCount:1});
+        await sleep(180);
+        await send('Input.dispatchMouseEvent',{type:'mouseReleased',...aimPoint,button:'left',clickCount:1});
+      }
+      await sleep(60);
     }
+    mark('strikeAttempt',{sawStrike,closest:Number(closest.toFixed(2))});
     if(!interrupted)throw Error('Loaded strike was not interrupted');
     mark('interrupted');await shot('MiteInterrupted');
     const deadline=Date.now()+15000;
