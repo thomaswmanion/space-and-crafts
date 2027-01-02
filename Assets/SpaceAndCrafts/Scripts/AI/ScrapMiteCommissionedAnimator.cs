@@ -115,6 +115,7 @@ namespace SpaceAndCrafts.AI
             var impact = _mite != null ? _mite.ContactFlinchWeightForDiagnostics : 0f;
             var defeat = _mite != null ? _mite.DefeatPoseWeight : 0f;
             var poseAuthority = 1f - defeat;
+            var water = (_mite != null ? _mite.WaterVulnerabilityWeight : 0f) * poseAuthority;
             var alert = (_mite != null ? _mite.AlertWeightForDiagnostics : 0f) * poseAuthority;
             var attackSettle = _mite != null ? _mite.AttackSettleWeightForDiagnostics : 0f;
             var anticipation = (_mite != null ? _mite.AttackTelegraphWeightForDiagnostics : 0f)
@@ -146,12 +147,12 @@ namespace SpaceAndCrafts.AI
             if (_leftArm != null)
             {
                 _leftArm.localRotation = _leftArmRest
-                    * Quaternion.Euler(0f, 0f, -idle - gait - brace - strikeLead + recoil);
+                    * Quaternion.Euler(0f, 0f, -idle - gait - brace - strikeLead + recoil + water * 8f);
             }
             if (_rightArm != null)
             {
                 _rightArm.localRotation = _rightArmRest
-                    * Quaternion.Euler(0f, 0f, idle + gait + brace - strikeLead * 0.25f - recoil);
+                    * Quaternion.Euler(0f, 0f, idle + gait + brace - strikeLead * 0.25f - recoil - water * 8f);
             }
             if (_leftLeg != null)
             {
@@ -197,7 +198,7 @@ namespace SpaceAndCrafts.AI
                     + Vector3.down * (anticipation * 0.018f)
                     + impactAway * (impact * 0.065f);
                 _body.localRotation = _bodyRestRotation * Quaternion.Euler(
-                    -anticipation * 5f + attackStroke * 11f + impact * 10f,
+                    -anticipation * 5f + attackStroke * 11f + impact * 10f - water * 7f,
                     0f,
                     Mathf.Sin(_phase * 0.8f) * (1f - moveWeight) * 5f
                     - Mathf.Sign(impactAway.x) * impact * 8f);

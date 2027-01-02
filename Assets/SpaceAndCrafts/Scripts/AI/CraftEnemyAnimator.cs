@@ -446,6 +446,7 @@ namespace SpaceAndCrafts.AI
             var brace = telegraph * (1f - settle * 0.65f);
             var stroke = _mite != null ? _mite.AttackStrokeWeightForDiagnostics : 0f;
             var flinch = _mite != null ? _mite.ContactFlinchWeightForDiagnostics : 0f;
+            var water = _mite != null ? _mite.WaterVulnerabilityWeight : 0f;
             var defeat = _mite != null ? _mite.DefeatPoseWeight : 0f;
 
             // Snip-snap scissor blades!
@@ -454,7 +455,7 @@ namespace SpaceAndCrafts.AI
             var snipWalk = Mathf.Sin(phase * 1.0f) * 6f * gait + Mathf.Sin(t * 2.2f) * 3f * (1f - gait);
             // Open the blades farther during the loaded pose so the closing
             // stroke reads from the gameplay camera. Keep idle motion small.
-            var openJaw = brace * 38f - stroke * 50f;
+            var openJaw = brace * 38f - stroke * 50f + water * 22f;
             // The upper blade leads the closing stroke; the lower blade follows
             // through. Keep both at the authored hinge when the strike settles.
             var hingeLead = Mathf.Sin(stroke * Mathf.PI) * 9f;
@@ -486,7 +487,7 @@ namespace SpaceAndCrafts.AI
                 var up = LocalAxis(_body, transform.up);
                 var fwd = LocalAxis(_body, transform.forward);
                 var bob = Mathf.Abs(Mathf.Sin(phase)) * 0.032f * gait + Mathf.Sin(t * 2.4f) * 0.012f * (1f - gait);
-                var pitch = -brace * 15f + stroke * 23f - flinch * 16f + defeat * 68f;
+                var pitch = -brace * 15f + stroke * 23f - flinch * 16f - water * 8f + defeat * 68f;
                 var roll = Mathf.Sin(phase) * 6f * gait + defeat * 28f;
                 _body.localPosition = _bodyRestPos
                     + up * (bob - brace * 0.032f - defeat * 0.08f)

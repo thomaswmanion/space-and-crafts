@@ -30,7 +30,7 @@ namespace SpaceAndCrafts.AI
         private const float StompLandingTopCrossingToleranceMeters = 0.20f;
         private const float AttackTelegraphEnterRangeMeters = 3.9f;
         private const float AttackTelegraphExitRangeMeters = 4.15f;
-        private const float AttackStrikeStartRangeMeters = 1.5f;
+        private const float AttackStrikeStartRangeMeters = 1.8f;
         private const float AttackStrikeSectorRadiusMeters = 1.8f;
         private const float AttackStrokeDurationSeconds = 0.42f;
         private const float AttackStrokeCycleSeconds = 0.92f;
@@ -128,6 +128,14 @@ namespace SpaceAndCrafts.AI
         private bool _hasAttackStrikeForward;
         private bool _isPursuingPlayerForDiagnostics;
         private float _waterStaggerUntil = -1f;
+        private float _waterStrikeRecoveryUntil = -1f;
+        public bool IsWaterStrikeRecovery => Time.time < _waterStrikeRecoveryUntil;
+        // A fully loaded brace can be interrupted before the blades close.
+        public bool IsWaterInterruptibleStrike => !_defeated && _isAttackTelegraphing
+            && _attackTelegraphBlend >= 0.92f;
+        public int WaterStrikeInterruptCountForDiagnostics { get; private set; }
+        public float WaterVulnerabilityWeight => Mathf.SmoothStep(0f, 1f,
+            Mathf.Clamp01((_waterStrikeRecoveryUntil - Time.time) / 0.3f));
         private float _waterShotImmuneUntil = -1f;
         private int _waterShotsReceived;
         private bool _lastKnockbackWasDuringStrike;
@@ -252,6 +260,20 @@ namespace SpaceAndCrafts.AI
             if (_defeated || staggerSeconds <= 0f || Time.time < _waterShotImmuneUntil) return false;
 
             var staggerDuration = Mathf.Clamp(staggerSeconds, 0.1f, 1.1f);
+            // A committed stroke must never resume after the water stagger.
+            // Give the player time to approach the opened blades for a stomp.
+            if (IsWaterInterruptibleStrike)
+            {
+                _attackStrokeStartedAt = -1f;
+                _attackStrokeWeight = 0f;
+                _attackTelegraphBlend = 0f;
+                _isAttackTelegraphing = false;
+                _hasAttackStrikeForward = false;
+                _waterStrikeRecoveryUntil = Time.time + Mathf.Max(0.9f, staggerDuration);
+                WaterStrikeInterruptCountForDiagnostics++;
+                _attackRecoveryUntil = Mathf.Max(_attackRecoveryUntil, _waterStrikeRecoveryUntil);
+                staggerDuration = Mathf.Max(staggerDuration, 0.9f);
+            }
             _waterStaggerUntil = Time.time + staggerDuration;
             _waterShotImmuneUntil = Time.time + Mathf.Clamp(Mathf.Max(1f, staggerDuration + 0.1f), 1f, 1.2f);
             var awayDirection = shotDirection.sqrMagnitude > 0.001f

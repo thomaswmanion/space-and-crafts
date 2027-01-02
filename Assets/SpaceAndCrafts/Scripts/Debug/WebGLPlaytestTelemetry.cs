@@ -149,6 +149,9 @@ namespace SpaceAndCrafts.Debugging
             public bool materialMixerAssemblyFocus, craftedLaunch;
             public Vector3 surveyDialPosition, surveyCachePosition, surveyBeaconTarget, surveyBeaconPosition, surveyBeaconViewport;
             public bool surveyDialComplete, surveyCacheCollected, surveyBeaconPlaced, surveyBeaconLit;
+            public Vector3 mitePosition, miteTargetPosition, miteViewport;
+            public bool miteStrikeActive, miteWaterInterrupted, miteDefeated;
+            public int miteInterruptCount;
             public int wallKickCount;
             public bool wallKickActive, wallKickComplete;
             public Vector3 wallKickSitePosition, wallKickEntryPosition, wallKickWallContact, wallKickRewardPosition;
@@ -235,6 +238,11 @@ namespace SpaceAndCrafts.Debugging
             root.AddComponent<WebGLPlaytestTelemetry>();
         }
 
+        private ScrapMite trackedMite;
+        private string trackedMiteScene;
+        private bool trackedMiteDefeated;
+        private Vector3 trackedMitePosition;
+        private int trackedMiteInterrupts;
         private float nextSample;
         private float nextSurfaceSample;
         private readonly List<SplatSurface> surfaceSamples = new();
@@ -480,6 +488,42 @@ namespace SpaceAndCrafts.Debugging
                         revealed = wildlife.IsRevealed(i), recorded = wildlife.IsRecorded(i)
                     });
                 }
+            }
+            if (trackedMiteScene != data.scene)
+            {
+                trackedMiteScene = data.scene;
+                trackedMite = null;
+                trackedMiteDefeated = false;
+                trackedMiteInterrupts = 0;
+            }
+            if (trackedMite == null && !trackedMiteDefeated && motor != null)
+            {
+                float best = float.PositiveInfinity;
+                foreach (var mite in FindObjectsByType<ScrapMite>())
+                {
+                    if (mite.IsDefeated) continue;
+                    float distance = (mite.transform.position - motor.transform.position).sqrMagnitude;
+                    if (distance >= best) continue;
+                    best = distance;
+                    trackedMite = mite;
+                }
+            }
+            if (trackedMite != null)
+            {
+                trackedMitePosition = trackedMite.transform.position;
+                trackedMiteInterrupts = trackedMite.WaterStrikeInterruptCountForDiagnostics;
+                trackedMiteDefeated = trackedMite.IsDefeated;
+                var body = trackedMite.GetComponent<Collider>();
+                data.miteTargetPosition = body != null ? body.bounds.center : trackedMitePosition + Vector3.up * .55f;
+                data.miteStrikeActive = trackedMite.IsWaterInterruptibleStrike;
+                data.miteWaterInterrupted = trackedMite.IsWaterStrikeRecovery;
+            }
+            if (trackedMite != null || trackedMiteDefeated)
+            {
+                data.mitePosition = trackedMitePosition;
+                data.miteInterruptCount = trackedMiteInterrupts;
+                data.miteDefeated = trackedMiteDefeated;
+                if (camera != null) data.miteViewport = camera.WorldToViewportPoint(data.miteTargetPosition);
             }
             var wallGarden = FindAnyObjectByType<RainbowWallKickGarden>();
             if (motor != null)

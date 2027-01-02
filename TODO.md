@@ -1,3 +1,7 @@
+**Iteration 3228:** Water interrupts loaded Scissors Mite attacks and opens a recovery window. Both rigs show recoil. An isolated state check passed; browser interruption and stomp remain unverified. Overall **579/12 = 48.25 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3228-ScissorCombat.md).
+
+- [ ] Verify a player-input scissor interruption and stomp. The browser runner failed to establish the target strike reliably; its closer approach is updated and awaits a run.
+
 **Iteration 3226:** Splat can kick off marked walls. The optional Wall-Kick Garden rewards a rebound into the suspended ribbon. WebGL passed the land approach and reward. Overall **579/12 = 48.25 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3226-WallKick.md).
 
 - [ ] Review wall-kick pose, input timing and garden sign readability with a physical controller.
