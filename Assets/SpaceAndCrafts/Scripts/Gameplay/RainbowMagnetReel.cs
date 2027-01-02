@@ -30,6 +30,16 @@ namespace SpaceAndCrafts.Gameplay
             else saveAt = Time.unscaledTime + 2f;
         }
 
+        private RainbowPortableIronSocket socketOwner;
+        public void SetDockOwner(RainbowPortableIronSocket owner) { if (IsPortable) socketOwner = owner; }
+        public void UndockFromRemovedSocket()
+        {
+            if (!IsPortable) return;
+            socketOwner = null;
+            Docked = false;
+            ClearSocket();
+        }
+        public bool IsPortable => portableRecord != null;
         public bool Docked { get; private set; }
         public Vector3 Socket { get; private set; }
         public bool HasSocket { get; private set; }
@@ -37,6 +47,7 @@ namespace SpaceAndCrafts.Gameplay
         private readonly RaycastHit[] groundHits = new RaycastHit[16];
         public string MovementStopForDiagnostics { get; private set; } = "none";
         public void SetSocket(Vector3 socket) { Socket = socket; HasSocket = true; }
+        public void ClearSocket() { if (IsPortable && !Docked) { HasSocket = false; Socket = default; } }
 
         public void Attract(Vector3 target, float dt)
         {
@@ -48,7 +59,9 @@ namespace SpaceAndCrafts.Gameplay
 
         public bool ReceiveWaterShot(Vector3 impactPoint, Vector3 shotDirection, float staggerSeconds)
         {
-            if (Docked) return false;
+            if (Docked)
+                return IsPortable && socketOwner != null
+                    && socketOwner.ReceiveWaterShot(impactPoint, shotDirection, staggerSeconds);
             Vector3 direction = Vector3.ProjectOnPlane(shotDirection, Vector3.up).normalized;
             MoveAlongGround(direction * .8f);
             return true;
@@ -114,8 +127,40 @@ namespace SpaceAndCrafts.Gameplay
 
         public void Dock(Vector3 target)
         {
+            if (Docked) return;
             Docked = true;
             transform.position = target;
+            if (IsPortable)
+            {
+                dirty = true;
+                FlushPosition();
+            }
+        }
+
+        // Release only when the complete path clears the socket. Partial moves
+        // are rolled back so a blocked puck cannot immediately latch again.
+        public bool Release(Vector3 direction)
+        {
+            if (!IsPortable || !Docked) return false;
+            direction = Vector3.ProjectOnPlane(direction, Vector3.up).normalized;
+            if (direction.sqrMagnitude < .5f) return false;
+            Vector3 start = transform.position;
+            bool wasDirty = dirty;
+            float previousSaveAt = saveAt;
+            MoveAlongGround(direction * 1.25f);
+            if (Vector3.ProjectOnPlane(transform.position - start, Vector3.up).magnitude < .9f)
+            {
+                transform.position = start;
+                dirty = wasDirty;
+                saveAt = previousSaveAt;
+                return false;
+            }
+            Docked = false;
+            HasSocket = false;
+            socketOwner = null;
+            dirty = true;
+            FlushPosition();
+            return true;
         }
     }
 

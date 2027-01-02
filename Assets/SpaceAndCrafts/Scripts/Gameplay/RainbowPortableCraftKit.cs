@@ -71,12 +71,12 @@ namespace SpaceAndCrafts.Gameplay
         public static bool Supports(string id) => id == "rainbow_windcloth_lift"
             || id == "rainbow_spring_span" || id == RainbowFieldPairInventions.SlingId
             || id == RainbowFieldPairInventions.JetId || id == RainbowFieldPairInventions.PrismId
-            || id == RainbowMagnetReel.Id || id == RainbowMagneticPuck.PortableId;
+            || id == RainbowMagnetReel.Id || id == RainbowMagneticPuck.PortableId || id == RainbowPortableIronSocket.Id;
 
         // The same saved invention unlock drives both the field table and placement.
         public static bool IsUnlocked(string id, LevelSession session)
             => Supports(id) && session != null && session.HasInvention(
-                id == RainbowMagneticPuck.PortableId ? RainbowMagnetReel.Id : id);
+                id == RainbowMagneticPuck.PortableId || id == RainbowPortableIronSocket.Id ? RainbowMagnetReel.Id : id);
 
         private string SceneId => gameObject.scene.name;
 
@@ -283,6 +283,7 @@ namespace SpaceAndCrafts.Gameplay
                         : SelectedId == RainbowFieldPairInventions.SlingId ? "Step on the sling to launch along the arrow."
                         : SelectedId == "rainbow_windcloth_lift" ? "Step onto the lift to rise along the arrow."
                         : SelectedId == RainbowFieldPairInventions.PrismId ? "Spray the beacon to light its spectrum."
+                        : SelectedId == RainbowPortableIronSocket.Id ? "Place a puck on the ring to power it."
                         : SelectedId == RainbowMagneticPuck.PortableId ? "Spray to push; place a reel nearby to pull."
                         : SelectedId == RainbowMagnetReel.Id ? "Place near an iron puck to pull it."
                         : "Level ground supports the invention.";
@@ -308,7 +309,8 @@ namespace SpaceAndCrafts.Gameplay
             // Reels have no solid collider, so reserve their footprint explicitly.
             foreach (var item in placed)
             {
-                if (item == null || item.GetComponent<RainbowMagnetReel>() == null) continue;
+                if (item == null || (item.GetComponent<RainbowMagnetReel>() == null
+                    && item.GetComponent<RainbowPortableIronSocket>() == null)) continue;
                 Vector3 offset = item.transform.position - p;
                 if (Mathf.Abs(offset.y) < 1.5f && Vector3.ProjectOnPlane(offset, Vector3.up).sqrMagnitude < 1.44f)
                     return false;
@@ -319,7 +321,8 @@ namespace SpaceAndCrafts.Gameplay
                 // Ordinary triggers do not obstruct placement. Field loads and
                 // reels do, so players cannot stack overlapping targets.
                 if (c.isTrigger && c.GetComponentInParent<RainbowMagneticPuck>() == null
-                    && c.GetComponentInParent<RainbowMagnetReel>() == null) continue;
+                    && c.GetComponentInParent<RainbowMagnetReel>() == null
+                    && c.GetComponentInParent<RainbowPortableIronSocket>() == null) continue;
                 return false;
             }
             return true;
@@ -448,6 +451,11 @@ namespace SpaceAndCrafts.Gameplay
                 go.AddComponent<RainbowPressureJet>().BindPortableRecord(record);
                 go.SetActive(true);
             }
+            else if (id == RainbowPortableIronSocket.Id)
+            {
+                go.AddComponent<RainbowPortableIronSocket>();
+                go.SetActive(true);
+            }
             else if (id == RainbowMagneticPuck.PortableId)
             {
                 var puck = go.AddComponent<RainbowMagneticPuck>();
@@ -549,6 +557,7 @@ namespace SpaceAndCrafts.Gameplay
                 : SelectedId == RainbowFieldPairInventions.JetId ? "Pressure Jet"
                 : SelectedId == RainbowFieldPairInventions.PrismId ? "Prism Beacon"
                 : SelectedId == RainbowFieldPairInventions.SlingId ? "Elastic Sling"
+                : SelectedId == RainbowPortableIronSocket.Id ? "Iron Socket"
                 : SelectedId == RainbowMagneticPuck.PortableId ? "Iron Puck"
                 : SelectedId == RainbowMagnetReel.Id ? "Magnet Reel" : "Windcloth Lift";
             string interact = input.GetBindingHint("Interact", input.ActiveBindingGroup);

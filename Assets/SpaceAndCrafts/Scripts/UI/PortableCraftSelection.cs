@@ -11,9 +11,9 @@ namespace SpaceAndCrafts.UI
     public sealed class PortableCraftSelection : MonoBehaviour
     {
         private static readonly string[] Ids = { "rainbow_windcloth_lift", "rainbow_spring_span",
-            RainbowFieldPairInventions.SlingId, RainbowFieldPairInventions.JetId, RainbowFieldPairInventions.PrismId, RainbowMagnetReel.Id, "rainbow_iron_puck" };
-        private static readonly string[] Names = { "Windcloth Lift", "Spring Span", "Elastic Sling", "Pressure Jet", "Prism Beacon", "Magnet Reel", "Iron Puck" };
-        private static readonly string[] Hints = { "Launch upward", "Place across a gap", "Place on land to bounce", "Place, aim and spray", "Place and spray to light", "Place near iron to pull", "Water pushes, reels pull" };
+            RainbowFieldPairInventions.SlingId, RainbowFieldPairInventions.JetId, RainbowFieldPairInventions.PrismId, RainbowMagnetReel.Id, "rainbow_iron_puck", RainbowPortableIronSocket.Id };
+        private static readonly string[] Names = { "Windcloth Lift", "Spring Span", "Elastic Sling", "Pressure Jet", "Prism Beacon", "Magnet Reel", "Iron Puck", "Iron Socket" };
+        private static readonly string[] Hints = { "Launch upward", "Place across a gap", "Place on land to bounce", "Place, aim and spray", "Place and spray to light", "Place near iron to pull", "Water pushes, reels pull", "Dock a puck to power it" };
         private GameObject card;
         private readonly Button[] choices = new Button[6];
         private Button back, remove, relocate;

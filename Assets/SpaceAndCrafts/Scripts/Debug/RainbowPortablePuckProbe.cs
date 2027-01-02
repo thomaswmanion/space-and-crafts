@@ -10,69 +10,100 @@ namespace SpaceAndCrafts.Debugging
 {
     public static class RainbowPortablePuckProbe
     {
+        private static bool Ground(Vector3 p, out Vector3 ground)
+        {
+            ground = p;
+            if (!Physics.Raycast(p + Vector3.up * 8f, Vector3.down, out var hit, 16f,
+                SplatMotor.DefaultWalkableGroundMask, QueryTriggerInteraction.Ignore) || hit.normal.y < .88f)
+                return false;
+            ground.y = hit.point.y;
+            return true;
+        }
+
         public static IEnumerator Run(SplatMotor motor, Action<bool, string> done)
         {
             if (!PersistentStoragePaths.IsEditorIsolatedSessionActive || motor == null)
             { done(false, "Isolated session or motor missing."); yield break; }
-            var session = UnityEngine.Object.FindAnyObjectByType<LevelSession>();
-            if (RainbowPortableCraftKit.IsUnlocked(RainbowMagneticPuck.PortableId, session))
-            { done(false, "Puck unexpectedly unlocked in fresh profile."); yield break; }
-            var p = motor.transform.position + motor.transform.right * 4f;
-            if (!Physics.Raycast(p + Vector3.up * 8f, Vector3.down, out var hit, 16f,
-                SplatMotor.DefaultWalkableGroundMask, QueryTriggerInteraction.Ignore))
-            { done(false, "No ground for puck."); yield break; }
-            p.y = hit.point.y + .32f;
             var kit = UnityEngine.Object.FindAnyObjectByType<RainbowPortableCraftKit>();
             if (kit == null) { done(false, "Placement kit missing."); yield break; }
-            var record = kit.StagePlacementForAcceptance(RainbowMagneticPuck.PortableId, p);
-            PortableCraftRecord reel = null;
-            PortableCraftRecord restoredRecord = null;
+            var session = UnityEngine.Object.FindAnyObjectByType<LevelSession>();
+            bool locked = !RainbowPortableCraftKit.IsUnlocked(RainbowMagneticPuck.PortableId, session)
+                && !RainbowPortableCraftKit.IsUnlocked(RainbowPortableIronSocket.Id, session);
+            Vector3 origin = motor.transform.position + motor.transform.right * 5f;
+            if (!Ground(origin, out var puckGround) || !Ground(origin + Vector3.forward * 3f, out var socketGround)
+                || !Ground(origin + Vector3.forward * 3f + Vector3.right * 1.6f, out var reelGround))
+            { done(false, "No clear ground for field circuit."); yield break; }
+            PortableCraftRecord puckRecord = null, socketRecord = null, reelRecord = null;
+            PortableCraftRecord restoredPuck = null, restoredSocket = null;
             try
             {
-                if (record == null || !PlayerProgressSave.RecordPortableCraft(record))
-                { done(false, "Could not stage and save puck."); yield break; }
+                puckRecord = kit.StagePlacementForAcceptance(RainbowMagneticPuck.PortableId, puckGround + Vector3.up * .32f);
+                if (puckRecord == null) { done(false, "Puck spawn failed."); yield break; }
                 var puck = kit.PlacementObjectAt(kit.PlacementCount - 1).GetComponent<RainbowMagneticPuck>();
-                if (puck == null) { done(false, "Kit did not spawn a puck."); yield break; }
+                socketRecord = kit.StagePlacementForAcceptance(RainbowPortableIronSocket.Id, socketGround);
+                if (socketRecord == null) { done(false, "Socket spawn failed."); yield break; }
+                var socket = kit.PlacementObjectAt(kit.PlacementCount - 1).GetComponent<RainbowPortableIronSocket>();
+                reelRecord = kit.StagePlacementForAcceptance(RainbowMagnetReel.Id, reelGround);
+                if (reelRecord == null || puck == null || socket == null)
+                { done(false, "Field components missing."); yield break; }
+                if (!PlayerProgressSave.RecordPortableCraft(puckRecord)
+                    || !PlayerProgressSave.RecordPortableCraft(socketRecord)
+                    || !PlayerProgressSave.RecordPortableCraft(reelRecord))
+                { done(false, "Could not save field circuit."); yield break; }
                 Physics.SyncTransforms();
-                bool pushed = puck.ReceiveWaterShot(p, Vector3.forward, 0f);
-                float pushDistance = Vector3.Distance(p, puck.transform.position);
-                var afterPush = puck.transform.position;
-                reel = kit.StagePlacementForAcceptance(RainbowMagnetReel.Id, p - Vector3.forward * 1.5f);
-                if (reel == null) { done(false, "Could not stage reel."); yield break; }
-                Physics.SyncTransforms();
-                // Reel motion and save debounce use scaled time. Editor hitches or
-                // a slow time scale can make a wall-clock wait end too early.
-                float scaledStart = Time.time;
-                float realStart = Time.unscaledTime;
-                while (Time.time - scaledStart < 3.5f && Time.unscaledTime - realStart < 20f)
+                float start = Time.time, real = Time.unscaledTime;
+                while (!socket.IsPowered && Time.time - start < 8f && Time.unscaledTime - real < 60f)
                     yield return null;
-                float pullDistance = Vector3.Distance(afterPush, puck.transform.position);
-                string stopReason = puck.MovementStopForDiagnostics;
-                float scaledElapsed = Time.time - scaledStart;
-                float realElapsed = Time.unscaledTime - realStart;
+                bool pulledAndDocked = socket.IsPowered && puck.Docked
+                    && Vector3.Distance(puck.transform.position, socket.DockPosition) < .05f;
+                bool released = socket.ReceiveWaterShot(socket.DockPosition, Vector3.back, 0f)
+                    && !socket.IsPowered && !puck.Docked;
+                start = Time.time; real = Time.unscaledTime;
+                while (!socket.IsPowered && Time.time - start < 8f && Time.unscaledTime - real < 60f)
+                    yield return null;
+                bool redocked = socket.IsPowered && puck.Docked;
+                // Allow any deferred position write to settle before reading disk.
+                start = Time.time; real = Time.unscaledTime;
+                while (Time.time - start < 1f && Time.unscaledTime - real < 20f) yield return null;
                 var disk = PlayerProgressSave.Load();
-                var saved = disk.portableCrafts?.Find(r => r != null && r.id == record.id);
-                bool persisted = saved != null && Vector3.Distance(saved.position, puck.transform.position) < .2f;
-                kit.ClearStagedPlacementForAcceptance(reel);
-                reel = null;
-                kit.ClearStagedPlacementForAcceptance(record);
-                restoredRecord = saved != null
-                    ? kit.StagePlacementForAcceptance(saved.id, saved.position, saved.yaw) : null;
-                var restoredObject = restoredRecord != null ? kit.PlacementObjectAt(kit.PlacementCount - 1) : null;
-                bool restored = restoredObject != null
-                    && restoredObject.GetComponent<RainbowMagneticPuck>() != null
-                    && Vector3.Distance(restoredObject.transform.position, saved.position) < .01f;
-                done(pushed && pushDistance > .3f && pullDistance > .3f && persisted && restored,
-                    $"push={pushDistance:F2}m pull={pullDistance:F2}m saved={persisted} restored={restored} " +
-                    $"scaled={scaledElapsed:F2}s real={realElapsed:F2}s timeScale={Time.timeScale:F2} stop={stopReason}; " +
-                    "staged ground and direct water handler.");
+                var savedPuck = disk.portableCrafts?.Find(r => r != null && r.id == RainbowMagneticPuck.PortableId);
+                var savedSocket = disk.portableCrafts?.Find(r => r != null && r.id == RainbowPortableIronSocket.Id);
+                bool saved = savedPuck != null && savedSocket != null
+                    && Vector3.Distance(savedPuck.position, socket.DockPosition) < .1f;
+                kit.ClearStagedPlacementForAcceptance(reelRecord); reelRecord = null;
+                string stopReason = puck.MovementStopForDiagnostics;
+                kit.ClearStagedPlacementForAcceptance(puckRecord);
+                kit.ClearStagedPlacementForAcceptance(socketRecord);
+                // Destroy and OnDisable complete at the end of the frame.
+                yield return null;
+                if (saved)
+                {
+                    restoredSocket = kit.StagePlacementForAcceptance(savedSocket.id, savedSocket.position, savedSocket.yaw);
+                    var restored = restoredSocket != null
+                        ? kit.PlacementObjectAt(kit.PlacementCount - 1).GetComponent<RainbowPortableIronSocket>() : null;
+                    restoredPuck = kit.StagePlacementForAcceptance(savedPuck.id, savedPuck.position, savedPuck.yaw);
+                    start = Time.time; real = Time.unscaledTime;
+                    while (restored != null && !restored.IsPowered && Time.time - start < 2f
+                        && Time.unscaledTime - real < 20f) yield return null;
+                    bool restoredPowered = restored != null && restored.IsPowered;
+                    done(locked && pulledAndDocked && released && redocked && restoredPowered,
+                        $"locked={locked} docked={pulledAndDocked} released={released} redocked={redocked} " +
+                        $"saved={saved} restoredPowered={restoredPowered}; stop={stopReason}.");
+                }
+                else done(false, $"locked={locked} docked={pulledAndDocked} released={released} redocked={redocked} saved={saved}; stop={stopReason}.");
             }
             finally
             {
-                kit.ClearStagedPlacementForAcceptance(reel);
-                kit.ClearStagedPlacementForAcceptance(record);
-                kit.ClearStagedPlacementForAcceptance(restoredRecord);
-                if (record != null) PlayerProgressSave.RemovePortableCraft(record);
+                kit.ClearStagedPlacementForAcceptance(reelRecord);
+                kit.ClearStagedPlacementForAcceptance(puckRecord);
+                kit.ClearStagedPlacementForAcceptance(socketRecord);
+                kit.ClearStagedPlacementForAcceptance(restoredPuck);
+                kit.ClearStagedPlacementForAcceptance(restoredSocket);
+                if (puckRecord != null) PlayerProgressSave.RemovePortableCraft(puckRecord);
+                if (socketRecord != null) PlayerProgressSave.RemovePortableCraft(socketRecord);
+                // The reel is staged in the isolated save as well.
+                var savedReel = PlayerProgressSave.Current.portableCrafts?.Find(r => r != null && r.id == RainbowMagnetReel.Id);
+                if (savedReel != null) PlayerProgressSave.RemovePortableCraft(savedReel);
             }
         }
     }
