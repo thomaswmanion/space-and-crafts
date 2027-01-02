@@ -502,7 +502,16 @@ namespace SpaceAndCrafts.AI
             }
             if (_cooledVisual == null) return;
             if (_cooledVisual.gameObject.activeSelf != visible) _cooledVisual.gameObject.SetActive(visible);
-            if (visible) _cooledVisual.localRotation = Quaternion.Euler(0, Time.time * 100f, 0);
+            if (visible)
+            {
+                // A steady crown of droplets marks the second-shot window.
+                // Slow the orbit as the fuse warms back up.
+                float remaining = Mathf.Clamp01((_cooledFuseUntil - Time.time) / 2.2f);
+                float elapsed = Time.time - _stateStartedAt;
+                _cooledVisual.localRotation = Quaternion.Euler(0, elapsed * (100f - 12.5f * elapsed), 0);
+                _cooledVisual.localPosition = Vector3.up * (1.05f + Mathf.Sin(elapsed * 7f) * .05f);
+                _cooledVisual.localScale = Vector3.one * Mathf.Lerp(.78f, 1f, remaining);
+            }
         }
 
         private void SetTell(bool visible, float radius)
