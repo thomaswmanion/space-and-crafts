@@ -1,0 +1,2 @@
+[CreeksideProbe] FAIL: Sample collection or duplicate rejection failed after a staged teleport.
+[CreeksideProbe] PASS: Staged span, motor traversal, sample collection, duplicate rejection and disk reward passed. Scene reload not exercised.

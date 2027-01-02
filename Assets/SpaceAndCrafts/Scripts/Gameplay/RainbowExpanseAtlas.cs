@@ -440,7 +440,8 @@ namespace SpaceAndCrafts.Gameplay
                         int count = (mask & 1) + ((mask >> 1) & 1) + ((mask >> 2) & 1);
                         return "Survey stations · " + count + "/3";
                     }
-                    if (IsPortableCrossing(i)) return portableCrossing.IsComplete ? "Crossing explored" : "Place a Spring Span and walk across";
+                    if (IsPortableCrossing(i)) return portableCrossing.SampleCollected ? "Sample recorded"
+                        : portableCrossing.SampleAvailable ? "Collect the far-bank material sample" : "Place a Spring Span and walk across";
                     if (IsBreezewick(i))
                     {
                         if (breezewick.Stage >= 2) return "Crossing restored";

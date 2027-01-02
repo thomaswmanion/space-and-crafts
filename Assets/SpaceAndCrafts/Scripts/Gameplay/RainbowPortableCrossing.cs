@@ -13,11 +13,16 @@ namespace SpaceAndCrafts.Gameplay
     {
         public const string Title = "Creekside Span Crossing";
         public const string RewardId = "rainbow_creekside_portable_crossing";
+        public const string SampleRewardId = "rainbow_creekside_bank_sample";
         public Vector3 Center => transform.position;
         public Vector3 Entry => transform.position + Vector3.back * 3.2f;
         public Vector3 Exit => transform.position + Vector3.forward * 3.2f;
-        public Vector3 TargetPosition => transform.position + new Vector3(-4.3f, 0f, -3.7f);
+        public Vector3 TargetPosition => SampleAvailable ? SampleTarget : transform.position + new Vector3(-4.3f, 0f, -3.7f);
         public bool IsComplete { get; private set; }
+        public bool SampleCollected { get; private set; }
+        public bool SampleAvailable => IsComplete && !SampleCollected;
+        public Vector3 SampleTarget { get; private set; }
+        private RainbowCreeksideSampleArt samplePresentation;
 
         private SplatMotor motor;
         private CharacterController controller;
@@ -115,6 +120,17 @@ namespace SpaceAndCrafts.Gameplay
                 Tint(p.GetComponent<Renderer>(), Color.HSVToRGB((i + 2) / 6f,.7f,1f));
             }
             IsComplete = SecretWonderRegistry.Ensure().RestoreSavedClaim(RewardId);
+            SampleCollected = SecretWonderRegistry.Ensure().RestoreSavedClaim(SampleRewardId);
+            SampleTarget = transform.position + new Vector3(0f, GroundY(0f, 7.5f), 7.5f);
+            samplePresentation = RainbowCreeksideSampleArt.Create(transform, Exit, SampleTarget);
+            var sample = new GameObject("Far-bank material sample");
+            sample.transform.SetParent(transform, true);
+            sample.transform.position = SampleTarget;
+            var trigger = sample.AddComponent<SphereCollider>();
+            trigger.isTrigger = true;
+            trigger.center = Vector3.up * .85f;
+            trigger.radius = .9f;
+            sample.AddComponent<CreeksideSampleInteraction>().Owner = this;
             Refresh();
         }
 
@@ -205,7 +221,24 @@ namespace SpaceAndCrafts.Gameplay
         private void Refresh()
         {
             if (pennants != null) pennants.SetActive(IsComplete);
-            if (label != null) label.text = IsComplete ? "Crossing explored!" : "Creekside crossing\nPlace a Spring Span and walk across";
+            if (label != null) label.text = SampleCollected ? "Creekside sample recorded!"
+                : IsComplete ? "Far-bank sample ahead" : "Creekside crossing\nPlace a Spring Span and walk across";
+            if (samplePresentation != null) samplePresentation.SetCollected(SampleCollected);
+        }
+
+        public bool CollectSample()
+        {
+            if (!SampleAvailable) return false;
+            if (motor == null) motor = FindAnyObjectByType<SplatMotor>();
+            if (motor == null || !motor.IsGrounded ||
+                Vector3.Distance(motor.transform.position, SampleTarget) > 3f) return false;
+            ProgressSaveBridge.Ensure();
+            var registry = SecretWonderRegistry.Ensure();
+            SampleCollected = registry.TryClaim(SampleRewardId) || registry.HasClaimed(SampleRewardId);
+            if (!SampleCollected) return false;
+            Refresh();
+            GameplayFeedback.Toast("Creekside sample: woven fibers spread weight across the span. Follow the bank back to the crossing.");
+            return true;
         }
 
         private void Update()
@@ -243,7 +276,7 @@ namespace SpaceAndCrafts.Gameplay
                 IsComplete = true;
                 SecretWonderRegistry.Ensure().TryClaim(RewardId);
                 Refresh();
-                GameplayFeedback.Toast("Creekside crossing complete!");
+                GameplayFeedback.Toast("Crossing complete! Collect the material sample on the far bank.");
             }
         }
 
@@ -252,5 +285,13 @@ namespace SpaceAndCrafts.Gameplay
             foreach (var mesh in meshes) if (mesh != null) Destroy(mesh);
             if (material != null) Destroy(material);
         }
+    }
+
+    public sealed class CreeksideSampleInteraction : Interactable
+    {
+        public RainbowPortableCrossing Owner;
+        public override bool CanInteract => base.CanInteract && Owner != null && Owner.SampleAvailable;
+        public override string DisplayPrompt => "Collect creekside material sample";
+        protected override void HandleInteract(GameObject interactor) => Owner.CollectSample();
     }
 }

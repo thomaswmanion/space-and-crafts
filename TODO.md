@@ -1,3 +1,5 @@
+**Iteration 3250:** Creekside now leads from a crossed Spring Span to a saved far-bank material observation. Unity's staged motor route passed collection and disk reward; WebGL built and startup smoke passed. Natural WebGL collection, scene reload and visual review remain open. Scores unchanged. [Evidence](docs/evidence/Iteration3250-CreeksideSample.md).
+
 **Iteration 3248:** Starloom gives recipe and missed-aim guidance. Unity passed production placement confirmation, jet launch and scene reload with staged inputs. WebGL built; browser input gathered Resin and Coil but stalled at mixer aiming. The revised movement-first approach needs a retest. Scores unchanged. [Evidence](docs/evidence/Iteration3248-StarloomPlacement.md).
 
 **Iteration 3244:** Starloom Springs now uses a portable Pressure Jet to awaken its fountain after the three valves flow. The isolated Unity probe passed launch and saved reward; WebGL built and startup smoke passed. Natural placement, scene reload and visual review remain open. Scores unchanged. [Evidence](docs/evidence/Iteration3244-Starloom.md).
