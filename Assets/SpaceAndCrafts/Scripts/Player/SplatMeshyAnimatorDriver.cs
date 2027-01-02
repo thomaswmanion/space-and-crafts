@@ -68,6 +68,7 @@ namespace SpaceAndCrafts.Player
         private float _craftedTakeoffAt = -1f;
         private SplatInputReader _waterInput;
         private float _waterAimBlend;
+        private float _wallKickPose;
         public float WaterAimBlendForDiagnostics => _waterAimBlend;
         private bool _isOdysseyRig;
         private float _restLocalY;
@@ -278,7 +279,27 @@ namespace SpaceAndCrafts.Player
             ApplyCraftedTakeoffPose();
             ApplyTravelAndLandingPose();
             ApplyWaterAimPose();
+            ApplyWallKickPose();
             SeatVisualOnGround();
+        }
+
+        private void ApplyWallKickPose()
+        {
+            if (!_isOdysseyRig || motor == null) return;
+            float target = motor.IsWallKicking ? 1f : 0f;
+            _wallKickPose = Mathf.MoveTowards(_wallKickPose, target,
+                Time.deltaTime * (target > _wallKickPose ? 18f : 7f));
+            if (_wallKickPose <= 0f) return;
+            // Tuck away from the wall and spread the arms for balance.
+            // Joint rotations leave the skinned silhouette and sole scale intact.
+            if (_odysseyBody != null)
+                _odysseyBody.localRotation *= Quaternion.Euler(-12f * _wallKickPose, 0f, 0f);
+            if (_idleHead != null)
+                _idleHead.localRotation *= Quaternion.Euler(7f * _wallKickPose, 0f, 0f);
+            if (_idleLeftArm != null)
+                _idleLeftArm.localRotation *= Quaternion.Euler(-12f * _wallKickPose, 0f, 20f * _wallKickPose);
+            if (_idleRightArm != null)
+                _idleRightArm.localRotation *= Quaternion.Euler(-12f * _wallKickPose, 0f, -20f * _wallKickPose);
         }
 
         private void ApplyWaterAimPose()
@@ -320,6 +341,7 @@ namespace SpaceAndCrafts.Player
         private void OnDisable()
         {
             _waterAimBlend = 0f;
+            _wallKickPose = 0f;
             _hasStableSoleCorrection = false;
             RestorePoseOverlay();
             _hasFacingYaw = false;

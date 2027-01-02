@@ -186,6 +186,7 @@ namespace SpaceAndCrafts.Crafting
             RainbowSignalRelay.Create(transform);
             RainbowSignalRelayTrail.Create(transform);
             RainbowPrismSurveyDial.Create(transform);
+            RainbowWallKickGarden.Create(transform);
             RainbowMagnetGarden.Create(transform);
             RainbowMagnetGardenTrail.Create(transform);
             RainbowPortableCraftKit.Create(transform);

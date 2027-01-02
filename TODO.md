@@ -1,3 +1,7 @@
+**Iteration 3226:** Splat can kick off marked walls. The optional Wall-Kick Garden rewards a rebound into the suspended ribbon. WebGL passed the land approach and reward. Overall **579/12 = 48.25 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3226-WallKick.md).
+
+- [ ] Review wall-kick pose, input timing and garden sign readability with a physical controller.
+
 **Iteration 3224:** The Prism Survey Dial reveals a grounded cache and spectrum trail. Browser play lit the dial, collected the cache and restored both after reload. Overall **579/12 = 48.25 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3224-PrismSurvey.md).
 
 - [ ] Review survey trail readability and land accessibility with a first-time player.

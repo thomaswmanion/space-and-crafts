@@ -149,6 +149,9 @@ namespace SpaceAndCrafts.Debugging
             public bool materialMixerAssemblyFocus, craftedLaunch;
             public Vector3 surveyDialPosition, surveyCachePosition, surveyBeaconTarget, surveyBeaconPosition, surveyBeaconViewport;
             public bool surveyDialComplete, surveyCacheCollected, surveyBeaconPlaced, surveyBeaconLit;
+            public int wallKickCount;
+            public bool wallKickActive, wallKickComplete;
+            public Vector3 wallKickSitePosition, wallKickEntryPosition, wallKickWallContact, wallKickRewardPosition;
             public string materialMixerDesign;
             public Vector3 materialLabTarget, materialLabViewport;
             public int materialLabSelected = -1, materialLabMeasured = -1;
@@ -477,6 +480,20 @@ namespace SpaceAndCrafts.Debugging
                         revealed = wildlife.IsRevealed(i), recorded = wildlife.IsRecorded(i)
                     });
                 }
+            }
+            var wallGarden = FindAnyObjectByType<RainbowWallKickGarden>();
+            if (motor != null)
+            {
+                data.wallKickCount = motor.WallKickCountForDiagnostics;
+                data.wallKickActive = motor.WallKickActiveForDiagnostics;
+            }
+            if (wallGarden != null)
+            {
+                data.wallKickSitePosition = wallGarden.SitePosition;
+                data.wallKickEntryPosition = wallGarden.EntryPosition;
+                data.wallKickWallContact = wallGarden.WallContactPosition;
+                data.wallKickRewardPosition = wallGarden.RewardPosition;
+                data.wallKickComplete = wallGarden.IsComplete;
             }
             var surveyDial = FindAnyObjectByType<RainbowPrismSurveyDial>();
             if (surveyDial != null)

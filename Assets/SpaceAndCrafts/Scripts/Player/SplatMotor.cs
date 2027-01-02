@@ -33,6 +33,11 @@ namespace SpaceAndCrafts.Player
         private const float BufferedJumpMinimumHold = 0.085f;
         private float _landingResponseUntil = -1f;
         private Vector3 _wallNormalThisMove;
+        private Vector3 _kickWallNormal;
+        private Collider _kickWallCollider;
+        private float _kickWallContactAt = -100f;
+        private float _nextWallKickAt;
+        private float _wallKickActiveUntil;
         private bool _resolvingMove;
         private bool _jumpCutAvailable;
         private float _ungroundedLockout;
@@ -57,6 +62,11 @@ namespace SpaceAndCrafts.Player
         private bool _aimFacingActive;
         private float _airTurnSign = 1f;
 
+        public Collider LastWallKickSurfaceForDiagnostics { get; private set; }
+        public float LastWallKickTimeForDiagnostics { get; private set; } = -100f;
+        public int WallKickCountForDiagnostics { get; private set; }
+        public bool IsWallKicking => Time.time < _wallKickActiveUntil;
+        public bool WallKickActiveForDiagnostics => IsWallKicking;
         public bool IsGrounded { get; private set; }
         public string LastObstructionForDiagnostics { get; private set; } = "";
         public Vector3 LastObstructionNormalForDiagnostics { get; private set; }
@@ -106,6 +116,12 @@ namespace SpaceAndCrafts.Player
         public void HardResetState()
         {
             _velocity = Vector3.zero;
+            _kickWallContactAt = -100f;
+            _kickWallCollider = null;
+            LastWallKickSurfaceForDiagnostics = null;
+            LastWallKickTimeForDiagnostics = -100f;
+            _nextWallKickAt = 0f;
+            _wallKickActiveUntil = 0f;
             _groundNormal = Vector3.up;
             IsSkidding = false;
             _coyoteTimer = 0f;
@@ -377,7 +393,15 @@ namespace SpaceAndCrafts.Player
             if (Mathf.Abs(hit.normal.y) > 0.35f) return;
             var normal = Vector3.ProjectOnPlane(hit.normal, Vector3.up);
             if (normal.sqrMagnitude > 0.01f)
+            {
                 _wallNormalThisMove = normal.normalized;
+                if (hit.collider != null && hit.collider.GetComponentInParent<SplatWallKickSurface>() != null)
+                {
+                    _kickWallCollider = hit.collider;
+                    _kickWallNormal = normal.normalized;
+                    _kickWallContactAt = Time.time;
+                }
+            }
         }
 
         private Vector3 ComputeFrameDisplacement(float dt)
@@ -810,6 +834,31 @@ namespace SpaceAndCrafts.Player
             var canJump = _jumpBufferTimer > 0f && _coyoteTimer > 0f;
             if (!canJump)
             {
+                // Ground and coyote jumps take priority over a wall rebound.
+                if (!IsGrounded && input.JumpPressedThisFrame
+                    && Time.time - _kickWallContactAt <= 0.12f && Time.time >= _nextWallKickAt
+                    && _kickWallNormal.sqrMagnitude > 0.5f)
+                {
+                    float jumpSpeed = Mathf.Sqrt(Mathf.Abs(2f * settings.Gravity * settings.JumpHeight));
+                    _velocity = _kickWallNormal * (settings.MaxSpeed * 0.72f) + Vector3.up * jumpSpeed;
+                    _unsteeredPlanarLaunchCarryUntil = Time.time + 0.15f;
+                    _nextWallKickAt = Time.time + 0.28f;
+                    _wallKickActiveUntil = Time.time + 0.2f;
+                    _kickWallContactAt = -100f;
+                    _jumpBufferTimer = 0f;
+                    _coyoteTimer = 0f;
+                    _descendingJumpQueued = false;
+                    _bufferedJumpHoldRemaining = 0f;
+                    _jumpCutAvailable = true;
+                    _skipGravityThisFrame = true;
+                    IsSkidding = false;
+                    LastWallKickSurfaceForDiagnostics = _kickWallCollider;
+                    LastWallKickTimeForDiagnostics = Time.time;
+                    WallKickCountForDiagnostics++;
+                    BeginAirborne();
+                    Jumped?.Invoke();
+                    return;
+                }
                 if (!input.JumpHeld && _bufferedJumpHoldRemaining <= 0f && _jumpCutAvailable && _velocity.y > 0f)
                 {
                     _velocity.y += settings.Gravity * (settings.JumpCutGravityMultiplier - 1f) * dt;
