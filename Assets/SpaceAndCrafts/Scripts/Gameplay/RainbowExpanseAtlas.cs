@@ -456,7 +456,7 @@ namespace SpaceAndCrafts.Gameplay
                     if (quests != null && i < quests.RouteCount)
                     {
                         int stage = quests.RouteStage(i);
-                        if (i == 0 && stage < 3) return stage + "/3 restored · " + quests.RouteInstruction(i);
+                        if ((i == 0 || i == 1) && stage < 3) return quests.RouteInstruction(i);
                         return stage >= 3 ? "Complete · 3/3" : (stage + 1) + "/3 · " + quests.RouteInstruction(i);
                     }
                     if (discovery != null && TrialIndex(i) < 0)

@@ -29,6 +29,7 @@ namespace SpaceAndCrafts.Gameplay
         private LevelSession session;
         private SecretWonderRegistry registry;
         private RainbowSpoolLoom spoolLoom;
+        private RainbowPaperwindSails paperwindSails;
 
         public int RouteCount => routes.Length;
         public string RouteName(int index) => routes[index]?.title;
@@ -86,6 +87,7 @@ namespace SpaceAndCrafts.Gameplay
             routes[0].AnyOrder = true;
             routes[1] = Make("arrival_expanse_sails", "Paperwind Sailworks", -420, -180,
                 Action.Water, Action.Bridge, Action.Visit);
+            routes[1].AnyOrder = true;
             routes[2] = Make("arrival_expanse_orchard", "Prism Orchard", -620, 230,
                 Action.Water, Action.Water, Action.Pinwheel);
             routes[3] = Make("arrival_expanse_lantern", "Lantern Basin Lights", -820, -160,
@@ -128,7 +130,7 @@ namespace SpaceAndCrafts.Gameplay
                     route.nodes[i].Setup(this, r, i, route.title, route.actions[i]);
                     route.nodes[i].Show((route.mask & (1 << i)) != 0 ? 2 : Ready(route, i) ? 1 : 0);
                 }
-                if (route.AnyOrder)
+                if (r == 0)
                 {
                     var art = RainbowSpoolTrailArt.Create(transform, route.positions);
                     art.SetMask(route.mask);
@@ -139,6 +141,16 @@ namespace SpaceAndCrafts.Gameplay
                         center = ground.point;
                     spoolLoom = RainbowSpoolLoom.Create(transform, center);
                     spoolLoom.SetMask(route.mask);
+                }
+                if (r == 1)
+                {
+                    var center = new Vector3(route.center.x, RainbowExpanseTerrain.HeightAt(route.center.x, route.center.y),
+                        route.center.y + 3f);
+                    if (Physics.Raycast(center + Vector3.up * 20f, Vector3.down, out var ground, 45f,
+                        SplatMotor.DefaultWalkableGroundMask, QueryTriggerInteraction.Ignore))
+                        center = ground.point;
+                    paperwindSails = RainbowPaperwindSails.Create(transform, center);
+                    paperwindSails.SetMask(route.mask);
                 }
             }
         }
@@ -235,8 +247,9 @@ namespace SpaceAndCrafts.Gameplay
                 route.nodes[n].Show((route.mask & (1 << n)) != 0 ? 2 : Ready(route, n) ? 1 : 0);
             if (route.AnyOrder)
             {
-                GetComponentInChildren<RainbowSpoolTrailArt>()?.SetMask(route.mask);
-                spoolLoom?.SetMask(route.mask);
+                if (r == 0) GetComponentInChildren<RainbowSpoolTrailArt>()?.SetMask(route.mask);
+                if (r == 0) spoolLoom?.SetMask(route.mask);
+                if (r == 1) paperwindSails?.SetMask(route.mask);
             }
             return true;
         }
@@ -345,9 +358,11 @@ namespace SpaceAndCrafts.Gameplay
             public void Show(int value)
             {
                 state = value;
-                if (value == 2 && owner != null && owner.routes[route].AnyOrder
-                    && action == Action.Pinwheel && fitted == null)
-                    CreatePinwheel();
+                if (value == 2 && owner != null && owner.routes[route].AnyOrder && fitted == null)
+                {
+                    if (action == Action.Pinwheel) CreatePinwheel();
+                    if (action == Action.Bridge) CreateBridge();
+                }
                 if (marker == null) return;
                 var color = value == 1 ? new Color(1f,.72f,.2f) : value == 2
                     ? new Color(.22f,.85f,.65f) : new Color(.38f,.43f,.56f);
@@ -374,23 +389,27 @@ namespace SpaceAndCrafts.Gameplay
                 }
                 else
                 {
-                    fitted = new GameObject("QuestBridge");
-                    fitted.SetActive(false);
-                    fitted.transform.SetParent(transform, false);
-                    var bridge = fitted.AddComponent<CraftBridgeContraption>();
-                    bridge.SetInventionId(id);
-                    var a = StationSurface(transform.position - Vector3.forward * 3.5f);
-                    var b = StationSurface(transform.position + Vector3.forward * 3.5f);
-                    var middle = StationSurface(transform.position);
-                    a.y += .06f; b.y += .06f;
-                    float clearance = Mathf.Clamp(middle.y - (a.y + b.y) * .5f + .02f, 0f, .25f);
-                    a.y += clearance; b.y += clearance;
-                    bridge.ConfigureSpan(a, b);
-                    fitted.SetActive(true);
-                    bridge.Deploy(true);
+                    CreateBridge();
                 }
                 fitted.SetActive(true);
                 GameplayFeedback.Toast(action == Action.Pinwheel ? "Step into the pinwheel to ride it." : "Walk from one end of the bridge to the other.");
+            }
+            private void CreateBridge()
+            {
+                fitted = new GameObject("QuestBridge");
+                fitted.SetActive(false);
+                fitted.transform.SetParent(transform, false);
+                var bridge = fitted.AddComponent<CraftBridgeContraption>();
+                bridge.SetInventionId("craft_ribbon_bridge");
+                var a = StationSurface(transform.position - Vector3.forward * 3.5f);
+                var b = StationSurface(transform.position + Vector3.forward * 3.5f);
+                var middle = StationSurface(transform.position);
+                a.y += .06f; b.y += .06f;
+                float clearance = Mathf.Clamp(middle.y - (a.y + b.y) * .5f + .02f, 0f, .25f);
+                a.y += clearance; b.y += clearance;
+                bridge.ConfigureSpan(a, b);
+                fitted.SetActive(true);
+                bridge.Deploy(true);
             }
             private void CreatePinwheel()
             {
