@@ -1,12 +1,35 @@
 using UnityEngine;
 using SpaceAndCrafts.Rendering;
 using SpaceAndCrafts.AI;
+using SpaceAndCrafts.Core;
 using SpaceAndCrafts.Player;
 
 namespace SpaceAndCrafts.Gameplay
 {
     public sealed class RainbowMagneticPuck : MonoBehaviour, IWaterReactiveCraft
     {
+        public const string PortableId = "rainbow_iron_puck";
+        private PortableCraftRecord portableRecord;
+        private float saveAt;
+        private bool dirty;
+
+        public void BindPortableRecord(PortableCraftRecord record) => portableRecord = record;
+
+        private void Update()
+        {
+            if (dirty && Time.unscaledTime >= saveAt) FlushPosition();
+        }
+
+        private void OnDisable() => FlushPosition();
+
+        private void FlushPosition()
+        {
+            if (!dirty || portableRecord == null) return;
+            if (PlayerProgressSave.UpdatePortablePuckPosition(portableRecord, transform.position))
+                dirty = false;
+            else saveAt = Time.unscaledTime + 2f;
+        }
+
         public bool Docked { get; private set; }
         public Vector3 Socket { get; private set; }
         public bool HasSocket { get; private set; }
@@ -81,6 +104,11 @@ namespace SpaceAndCrafts.Gameplay
                 }
                 if (blocked) break;
                 transform.position = ground.point + Vector3.up * .32f;
+                if (portableRecord != null)
+                {
+                    dirty = true;
+                    saveAt = Time.unscaledTime + .6f;
+                }
             }
         }
 
@@ -94,6 +122,32 @@ namespace SpaceAndCrafts.Gameplay
     public sealed class RainbowMagnetReel : MonoBehaviour
     {
         public const string Id = "rainbow_magnet_reel";
+        private static readonly System.Collections.Generic.List<RainbowMagnetReel> ActiveReels = new();
+        private void OnEnable() { if (!ActiveReels.Contains(this)) ActiveReels.Add(this); }
+        private void OnDisable() => ActiveReels.Remove(this);
+
+        // A load follows its nearest eligible reel. Two overlapping fields
+        // should never move the same load in opposite directions.
+        private bool IsNearestReel(RainbowMagneticPuck puck)
+        {
+            float ownDistance = (puck.transform.position - transform.position).sqrMagnitude;
+            foreach (var reel in ActiveReels)
+            {
+                if (reel == null || reel == this) continue;
+                if (puck.HasSocket)
+                {
+                    Vector3 socketOffset = puck.Socket - reel.transform.position;
+                    socketOffset.y = 0f;
+                    if (socketOffset.sqrMagnitude > 4f) continue;
+                }
+                float distance = (puck.transform.position - reel.transform.position).sqrMagnitude;
+                if (distance > 49f) continue;
+                if (distance < ownDistance - .0001f
+                    || (Mathf.Abs(distance - ownDistance) <= .0001f && ActiveReels.IndexOf(reel) < ActiveReels.IndexOf(this)))
+                    return false;
+            }
+            return true;
+        }
         private readonly System.Collections.Generic.HashSet<RainbowMagneticPuck> seen = new();
         private readonly Collider[] hits = new Collider[32];
         private Transform coil;
@@ -159,7 +213,7 @@ namespace SpaceAndCrafts.Gameplay
             float nearestDistance = float.PositiveInfinity;
             foreach (var puck in seen)
             {
-                if (puck == null || puck.Docked) continue;
+                if (puck == null || puck.Docked || !IsNearestReel(puck)) continue;
                 // Socketed pucks respond only to a reel placed beside their own socket.
                 Vector3 offset = puck.Socket - transform.position;
                 offset.y = 0f;

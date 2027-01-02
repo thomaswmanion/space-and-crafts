@@ -1,3 +1,7 @@
+**Iteration 3234:** The Magnet Reel kit includes portable Iron Pucks. Players can place pucks on open land, push them with water and pull them with nearby reels. Puck positions persist. Unity passed staged motion and reconstruction; WebGL passed material assembly, second-page selection, placement and Continue. Overall **579/12 = 48.25 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3234-PortablePucks.md).
+
+- [ ] Review free placement and multi-reel experiments with a physical controller and first-time players.
+
 **Iteration 3232:** Both scissor rigs recoil from water. A revised browser route interrupted a loaded strike and stomped the Mite. Overall **579/12 = 48.25 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3232-ScissorFeedback.md).
 
 - [ ] Review the scissor recoil and stomp readability with a physical controller.

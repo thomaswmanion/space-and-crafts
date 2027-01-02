@@ -102,6 +102,7 @@ namespace SpaceAndCrafts.DebugTools
         private bool _bridgeLandingProbeOnly;
         private bool _waterAimProbeOnly;
         private bool _materialMixerProbeOnly;
+        private bool _portablePuckProbeOnly;
         private bool _measuredPortableProbeOnly;
 
         /// <summary>
@@ -134,6 +135,25 @@ namespace SpaceAndCrafts.DebugTools
             DontDestroyOnLoad(host);
             var runner = host.AddComponent<ArrivalPlayModeSmokeRunner>();
             runner._phaseGateProbeOnly = true;
+        }
+
+        public static void StartPortablePuckProbeForTesting()
+        {
+            if (!PersistentStoragePaths.IsEditorIsolatedSessionActive) return;
+            var host = new GameObject("~ArrivalPortablePuckProbe");
+            DontDestroyOnLoad(host);
+            host.AddComponent<ArrivalPlayModeSmokeRunner>()._portablePuckProbeOnly = true;
+        }
+
+        private IEnumerator RunPortablePuckProbe()
+        {
+            yield return null;
+            bool passed = false;
+            string report = "Probe did not finish.";
+            yield return SpaceAndCrafts.Debugging.RainbowPortablePuckProbe.Run(FindAnyObjectByType<SplatMotor>(),
+                (ok, message) => { passed = ok; report = message; });
+            Debug.Log("[ArrivalSmoke][PortablePuck] " + report);
+            Finish(passed, (passed ? "OK: " : "FAIL: ") + report);
         }
 
         public static void StartMeasuredPortableProbeForTesting()
@@ -339,7 +359,11 @@ namespace SpaceAndCrafts.DebugTools
             }
 
             Debug.Log("[ArrivalSmoke] " + profileReport);
-            if (_measuredPortableProbeOnly)
+            if (_portablePuckProbeOnly)
+            {
+                StartCoroutine(RunPortablePuckProbe());
+            }
+            else if (_measuredPortableProbeOnly)
             {
                 StartCoroutine(RunMeasuredPortableProbe());
             }

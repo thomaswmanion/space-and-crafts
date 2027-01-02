@@ -943,6 +943,26 @@ namespace SpaceAndCrafts.Core
             return false;
         }
 
+        public static bool UpdatePortablePuckPosition(PortableCraftRecord record, Vector3 position)
+        {
+            if (record == null || record.id != "rainbow_iron_puck"
+                || float.IsNaN(position.x) || float.IsInfinity(position.x)
+                || float.IsNaN(position.y) || float.IsInfinity(position.y)
+                || float.IsNaN(position.z) || float.IsInfinity(position.z)) return false;
+            var list = Current.portableCrafts;
+            var saved = list.Find(candidate => candidate == record ||
+                (candidate != null && candidate.id == record.id
+                 && PortableSceneId(candidate) == PortableSceneId(record)
+                 && (candidate.position - record.position).sqrMagnitude < .0001f
+                 && Mathf.Abs(Mathf.DeltaAngle(candidate.yaw, record.yaw)) < .01f));
+            if (saved == null) return false;
+            Vector3 previous = saved.position;
+            saved.position = position;
+            if (Save()) { record.position = position; return true; }
+            saved.position = previous;
+            return false;
+        }
+
         public static bool RecordPortableCraft(PortableCraftRecord record)
         {
             if (record == null || string.IsNullOrWhiteSpace(record.id)) return false;

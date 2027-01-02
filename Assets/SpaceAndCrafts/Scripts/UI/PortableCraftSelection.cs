@@ -11,11 +11,11 @@ namespace SpaceAndCrafts.UI
     public sealed class PortableCraftSelection : MonoBehaviour
     {
         private static readonly string[] Ids = { "rainbow_windcloth_lift", "rainbow_spring_span",
-            RainbowFieldPairInventions.SlingId, RainbowFieldPairInventions.JetId, RainbowFieldPairInventions.PrismId, RainbowMagnetReel.Id };
-        private static readonly string[] Names = { "Windcloth Lift", "Spring Span", "Elastic Sling", "Pressure Jet", "Prism Beacon", "Magnet Reel" };
-        private static readonly string[] Hints = { "Launch upward", "Place across a gap", "Place on land to bounce", "Place, aim and spray", "Place and spray to light", "Place near iron to pull" };
+            RainbowFieldPairInventions.SlingId, RainbowFieldPairInventions.JetId, RainbowFieldPairInventions.PrismId, RainbowMagnetReel.Id, "rainbow_iron_puck" };
+        private static readonly string[] Names = { "Windcloth Lift", "Spring Span", "Elastic Sling", "Pressure Jet", "Prism Beacon", "Magnet Reel", "Iron Puck" };
+        private static readonly string[] Hints = { "Launch upward", "Place across a gap", "Place on land to bounce", "Place, aim and spray", "Place and spray to light", "Place near iron to pull", "Water pushes, reels pull" };
         private GameObject card;
-        private readonly Button[] choices = new Button[Ids.Length];
+        private readonly Button[] choices = new Button[6];
         private Button back, remove, relocate;
         private Text help;
         private int mode, page, selected;
@@ -67,7 +67,6 @@ namespace SpaceAndCrafts.UI
         public void Open()
         {
             if (card == null) return;
-            var session = FindAnyObjectByType<LevelSession>();
             mode = 0; page = 0;
             help.text = "Choose a craft. Aim at open ground and confirm when the preview is valid.";
             remove.GetComponentInChildren<Text>().text = "MANAGE PLACED";
@@ -75,15 +74,26 @@ namespace SpaceAndCrafts.UI
             var kit = FindAnyObjectByType<RainbowPortableCraftKit>();
             remove.gameObject.SetActive(true);
             remove.interactable = kit != null && kit.CanRemovePlacement;
-            relocate.gameObject.SetActive(false);
+            relocate.gameObject.SetActive(true);
+            relocate.GetComponentInChildren<Text>().text = "NEXT PAGE";
+            relocate.interactable = Ids.Length > choices.Length;
             card.SetActive(true);
+            RenderChoices();
+        }
+
+        private void RenderChoices()
+        {
+            var session = FindAnyObjectByType<LevelSession>();
             GameObject focus = null;
             for (int i = 0; i < choices.Length; i++)
             {
-                bool owned = RainbowPortableCraftKit.IsUnlocked(Ids[i], session);
-                choices[i].gameObject.SetActive(true);
+                int index = page * choices.Length + i;
+                bool exists = index < Ids.Length;
+                choices[i].gameObject.SetActive(exists);
+                if (!exists) continue;
+                bool owned = RainbowPortableCraftKit.IsUnlocked(Ids[index], session);
                 choices[i].interactable = owned;
-                choices[i].GetComponentInChildren<Text>().text = Names[i] + (owned ? " - " + Hints[i] : " - Assemble first");
+                choices[i].GetComponentInChildren<Text>().text = Names[index] + (owned ? " - " + Hints[index] : " - Assemble first");
                 if (owned && focus == null) focus = choices[i].gameObject;
             }
             RuntimeUiFactory.ConfigureDirectionalNavigation(card.transform);
@@ -98,7 +108,7 @@ namespace SpaceAndCrafts.UI
 
         private void Choose(int index)
         {
-            if (mode == 0) { place?.Invoke(Ids[index]); return; }
+            if (mode == 0) { place?.Invoke(Ids[page * choices.Length + index]); return; }
             if (mode == 1)
             {
                 selected = page * choices.Length + index;
@@ -129,6 +139,13 @@ namespace SpaceAndCrafts.UI
 
         private void NextPage()
         {
+            if (mode == 0)
+            {
+                page = (page + 1) % Mathf.CeilToInt(Ids.Length / (float)choices.Length);
+                help.text = "Choose a craft. Page " + (page + 1) + ".";
+                RenderChoices();
+                return;
+            }
             if (mode != 1) return;
             var kit = Kit;
             if (kit != null && (page + 1) * choices.Length < kit.ManagedCount) page++;

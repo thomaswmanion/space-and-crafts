@@ -71,11 +71,12 @@ namespace SpaceAndCrafts.Gameplay
         public static bool Supports(string id) => id == "rainbow_windcloth_lift"
             || id == "rainbow_spring_span" || id == RainbowFieldPairInventions.SlingId
             || id == RainbowFieldPairInventions.JetId || id == RainbowFieldPairInventions.PrismId
-            || id == RainbowMagnetReel.Id;
+            || id == RainbowMagnetReel.Id || id == RainbowMagneticPuck.PortableId;
 
         // The same saved invention unlock drives both the field table and placement.
         public static bool IsUnlocked(string id, LevelSession session)
-            => Supports(id) && session != null && session.HasInvention(id);
+            => Supports(id) && session != null && session.HasInvention(
+                id == RainbowMagneticPuck.PortableId ? RainbowMagnetReel.Id : id);
 
         private string SceneId => gameObject.scene.name;
 
@@ -282,12 +283,14 @@ namespace SpaceAndCrafts.Gameplay
                         : SelectedId == RainbowFieldPairInventions.SlingId ? "Step on the sling to launch along the arrow."
                         : SelectedId == "rainbow_windcloth_lift" ? "Step onto the lift to rise along the arrow."
                         : SelectedId == RainbowFieldPairInventions.PrismId ? "Spray the beacon to light its spectrum."
-                        : SelectedId == RainbowMagnetReel.Id ? "Spray the reel to pull nearby iron."
+                        : SelectedId == RainbowMagneticPuck.PortableId ? "Spray to push; place a reel nearby to pull."
+                        : SelectedId == RainbowMagnetReel.Id ? "Place near an iron puck to pull it."
                         : "Level ground supports the invention.";
                 }
                 preview.transform.position = PreviewPosition + Vector3.up * .07f;
                 preview.transform.rotation = rotation;
-                preview.transform.localScale = new Vector3(1.5f, .045f, 1.5f);
+                float diameter = SelectedId == RainbowMagneticPuck.PortableId ? .8f : 1.5f;
+                preview.transform.localScale = new Vector3(diameter, .045f, diameter);
             }
             if (directionGuide != null)
             {
@@ -302,9 +305,21 @@ namespace SpaceAndCrafts.Gameplay
 
         private bool ClearAt(Vector3 p)
         {
-            foreach (var c in Physics.OverlapSphere(p + Vector3.up * .85f, .65f, ~0, QueryTriggerInteraction.Ignore))
+            // Reels have no solid collider, so reserve their footprint explicitly.
+            foreach (var item in placed)
+            {
+                if (item == null || item.GetComponent<RainbowMagnetReel>() == null) continue;
+                Vector3 offset = item.transform.position - p;
+                if (Mathf.Abs(offset.y) < 1.5f && Vector3.ProjectOnPlane(offset, Vector3.up).sqrMagnitude < 1.44f)
+                    return false;
+            }
+            foreach (var c in Physics.OverlapSphere(p + Vector3.up * .85f, .65f, ~0, QueryTriggerInteraction.Collide))
             {
                 if (motor != null && c.transform.IsChildOf(motor.transform)) continue;
+                // Ordinary triggers do not obstruct placement. Field loads and
+                // reels do, so players cannot stack overlapping targets.
+                if (c.isTrigger && c.GetComponentInParent<RainbowMagneticPuck>() == null
+                    && c.GetComponentInParent<RainbowMagnetReel>() == null) continue;
                 return false;
             }
             return true;
@@ -352,6 +367,7 @@ namespace SpaceAndCrafts.Gameplay
                 if (!SpanEnds(PreviewPosition, yaw, out var a, out var b)) return false;
                 record.hasSpanEnds = true; record.spanStart = a; record.spanEnd = b;
             }
+            if (SelectedId == RainbowMagneticPuck.PortableId) record.position += Vector3.up * .32f;
             int replacementIndex = -1;
             if (relocating != null)
             {
@@ -430,6 +446,13 @@ namespace SpaceAndCrafts.Gameplay
             else if (id == RainbowFieldPairInventions.JetId)
             {
                 go.AddComponent<RainbowPressureJet>().BindPortableRecord(record);
+                go.SetActive(true);
+            }
+            else if (id == RainbowMagneticPuck.PortableId)
+            {
+                var puck = go.AddComponent<RainbowMagneticPuck>();
+                puck.BindPortableRecord(record);
+                RainbowPortablePuckVisual.Create(go.transform);
                 go.SetActive(true);
             }
             else if (id == RainbowMagnetReel.Id)
@@ -526,6 +549,7 @@ namespace SpaceAndCrafts.Gameplay
                 : SelectedId == RainbowFieldPairInventions.JetId ? "Pressure Jet"
                 : SelectedId == RainbowFieldPairInventions.PrismId ? "Prism Beacon"
                 : SelectedId == RainbowFieldPairInventions.SlingId ? "Elastic Sling"
+                : SelectedId == RainbowMagneticPuck.PortableId ? "Iron Puck"
                 : SelectedId == RainbowMagnetReel.Id ? "Magnet Reel" : "Windcloth Lift";
             string interact = input.GetBindingHint("Interact", input.ActiveBindingGroup);
             if (string.IsNullOrWhiteSpace(interact)) interact = "Interact";

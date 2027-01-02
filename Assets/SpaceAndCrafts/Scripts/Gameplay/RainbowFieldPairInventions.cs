@@ -44,7 +44,7 @@ namespace SpaceAndCrafts.Gameplay
             label.transform.localPosition = Vector3.up * 1.8f;
             var text = label.AddComponent<TextMesh>();
             text.text = title + (id == SlingId ? "\nFiber + Coil" : id == JetId ? "\nResin + Coil"
-                : id == RainbowMagnetReel.Id ? "\nCoil + Iron" : "\nResin + Petal");
+                : id == RainbowMagnetReel.Id ? "\nCoil + Iron · includes puck" : "\nResin + Petal");
             text.fontSize = 48; text.characterSize = .021f;
             text.anchor = TextAnchor.MiddleCenter; text.alignment = TextAlignment.Center;
             text.color = color;

@@ -276,7 +276,7 @@ namespace SpaceAndCrafts.Gameplay
                 RainbowFieldPairInventions.SlingId => "Stored spring tension launches Splat forward.",
                 RainbowFieldPairInventions.JetId => "Place on clear ground and spray the wheel. In the hub, aim for the gold landing circle.",
                 RainbowFieldPairInventions.PrismId => "Water the petal to light the prism beacon.",
-                RainbowMagnetReel.Id => "A spring reel pulls iron objects with magnetic force.",
+                RainbowMagnetReel.Id => "The reel pulls iron. Its kit also includes a movable Iron Puck.",
                 _ => "Assemble this invention to try its field effect."
             };
             string status = pad.Built
