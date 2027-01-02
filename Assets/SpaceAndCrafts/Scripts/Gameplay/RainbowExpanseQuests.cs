@@ -18,6 +18,8 @@ namespace SpaceAndCrafts.Gameplay
             public Vector2 center;
             public Action[] actions;
             public int stage;
+            public int mask;
+            public bool AnyOrder;
             public Vector3[] positions = new Vector3[3];
             public ExpanceNode[] nodes = new ExpanceNode[3];
         }
@@ -30,6 +32,9 @@ namespace SpaceAndCrafts.Gameplay
         public int RouteCount => routes.Length;
         public string RouteName(int index) => routes[index]?.title;
         public int RouteStage(int index) => routes[index]?.stage ?? 0;
+        public int RouteMask(int index) => routes[index]?.mask ?? 0;
+        private static bool Ready(Route route, int i) => route.AnyOrder
+            ? (route.mask & (1 << i)) == 0 : route.stage == i;
         public string RouteActionLabel(int route, int stage) => routes[route].actions[stage] switch
         {
             Action.Water => "Spray water", Action.Pinwheel => "Fit and ride the pinwheel",
@@ -39,13 +44,28 @@ namespace SpaceAndCrafts.Gameplay
         public string RouteInstruction(int index)
         {
             var route = routes[index];
-            return route == null || route.stage >= 3 ? "Restored" : RouteActionLabel(index, route.stage);
+            if (route == null || route.stage >= 3) return "Restored";
+            if (route.AnyOrder) return "Choose any station · " + route.stage + "/3 restored";
+            return RouteActionLabel(index, route.stage);
         }
         public Interactable RouteStation(int route, int stage) => routes[route]?.nodes[stage];
         public Vector3 RouteTarget(int index)
         {
             var route = routes[index];
-            return route != null ? route.positions[Mathf.Min(route.stage, 2)] : transform.position;
+            if (route == null) return transform.position;
+            if (route.AnyOrder && route.stage < 3)
+            {
+                int best = -1;
+                float distance = float.PositiveInfinity;
+                for (int i = 0; i < 3; i++)
+                {
+                    if (!Ready(route, i)) continue;
+                    float d = motor != null ? (motor.transform.position - route.positions[i]).sqrMagnitude : i;
+                    if (d < distance) { best = i; distance = d; }
+                }
+                if (best >= 0) return route.positions[best];
+            }
+            return route.positions[Mathf.Min(route.stage, 2)];
         }
 
         public static void Create(Transform parent)
@@ -62,6 +82,7 @@ namespace SpaceAndCrafts.Gameplay
             registry = SecretWonderRegistry.Ensure();
             routes[0] = Make("arrival_expanse_spool", "Spool Meadow Loom", -210, 160,
                 Action.Visit, Action.Pinwheel, Action.Pound);
+            routes[0].AnyOrder = true;
             routes[1] = Make("arrival_expanse_sails", "Paperwind Sailworks", -420, -180,
                 Action.Water, Action.Bridge, Action.Visit);
             routes[2] = Make("arrival_expanse_orchard", "Prism Orchard", -620, 230,
@@ -71,8 +92,24 @@ namespace SpaceAndCrafts.Gameplay
             for (int r = 0; r < routes.Length; r++)
             {
                 var route = routes[r];
-                route.stage = registry.RestoreSavedClaim(route.id) ? 3 :
-                    PlayerProgressSave.ShouldRestoreSessionProgress ? Mathf.Min(3, PlayerProgressSave.GetFieldQuestStage(route.id)) : 0;
+                bool claimed = registry.RestoreSavedClaim(route.id);
+                int saved = PlayerProgressSave.ShouldRestoreSessionProgress
+                    ? PlayerProgressSave.GetFieldQuestStage(route.id) : 0;
+                if (route.AnyOrder)
+                {
+                    // Legacy route stages remain readable. New station masks use a separate key.
+                    int mask = PlayerProgressSave.ShouldRestoreSessionProgress
+                        ? PlayerProgressSave.GetFieldQuestStage(route.id + "_stations") : 0;
+                    route.mask = claimed ? 7 : mask != 0 ? mask
+                        : (1 << Mathf.Clamp(saved, 0, 3)) - 1;
+                    for (int i = 0; i < 3; i++)
+                        if ((route.mask & (1 << i)) != 0) route.stage++;
+                }
+                else
+                {
+                    route.stage = claimed ? 3 : Mathf.Clamp(saved, 0, 3);
+                    route.mask = (1 << route.stage) - 1;
+                }
                 for (int i = 0; i < 3; i++)
                 {
                     float x = route.center.x + (i - 1) * 14f;
@@ -88,7 +125,12 @@ namespace SpaceAndCrafts.Gameplay
                     node.transform.position = point;
                     route.nodes[i] = node.AddComponent<ExpanceNode>();
                     route.nodes[i].Setup(this, r, i, route.title, route.actions[i]);
-                    route.nodes[i].Show(i < route.stage ? 2 : i == route.stage ? 1 : 0);
+                    route.nodes[i].Show((route.mask & (1 << i)) != 0 ? 2 : Ready(route, i) ? 1 : 0);
+                }
+                if (route.AnyOrder)
+                {
+                    var art = RainbowSpoolTrailArt.Create(transform, route.positions);
+                    art.SetMask(route.mask);
                 }
             }
         }
@@ -116,18 +158,21 @@ namespace SpaceAndCrafts.Gameplay
             {
                 var route = routes[r];
                 if (route == null || route.stage >= 3) continue;
-                var action = route.actions[route.stage];
-                if (action != Action.Visit && action != Action.Phase) continue;
-                if (action == Action.Phase)
+                for (int i = 0; i < 3; i++)
                 {
-                    if (routes[r].nodes[route.stage].HasPhasedAcross(motor, abilities))
-                        Advance(r, route.stage, action);
-                    continue;
+                    if (!Ready(route, i)) continue;
+                    var action = route.actions[i];
+                    if (action == Action.Phase)
+                    {
+                        if (route.nodes[i].HasPhasedAcross(motor, abilities)) Advance(r, i, action);
+                        continue;
+                    }
+                    if (action != Action.Visit || !motor.IsGrounded) continue;
+                    var delta = motor.transform.position - route.positions[i];
+                    if (Mathf.Abs(motor.GroundSupportPoint.y - route.positions[i].y) < 1.8f
+                        && Vector3.ProjectOnPlane(delta, Vector3.up).sqrMagnitude < 2.25f)
+                        Advance(r, i, action);
                 }
-                if (!motor.IsGrounded) continue;
-                var delta = motor.transform.position - route.positions[route.stage];
-                if (Mathf.Abs(motor.GroundSupportPoint.y - route.positions[route.stage].y) < 1.8f && Vector3.ProjectOnPlane(delta, Vector3.up).sqrMagnitude < 1.5f * 1.5f)
-                    Advance(r, route.stage, action);
             }
         }
         private void OnLanded()
@@ -137,15 +182,20 @@ namespace SpaceAndCrafts.Gameplay
             {
                 var route = routes[r];
                 if (route == null || route.stage >= 3) continue;
-                var delta = motor.transform.position - route.positions[route.stage];
-                if (Mathf.Abs(motor.GroundSupportPoint.y - route.positions[route.stage].y) < 1.8f && Vector3.ProjectOnPlane(delta, Vector3.up).sqrMagnitude < 2.25f)
-                    Advance(r, route.stage, Action.Pound);
+                for (int i = 0; i < 3; i++)
+                {
+                    if (!Ready(route, i) || route.actions[i] != Action.Pound) continue;
+                    var delta = motor.transform.position - route.positions[i];
+                    if (Mathf.Abs(motor.GroundSupportPoint.y - route.positions[i].y) < 1.8f
+                        && Vector3.ProjectOnPlane(delta, Vector3.up).sqrMagnitude < 2.25f)
+                        Advance(r, i, Action.Pound);
+                }
             }
         }
         private bool Advance(int r, int i, Action action)
         {
             var route = routes[r];
-            if (route.stage != i || route.actions[i] != action) return false;
+            if (!Ready(route, i) || route.actions[i] != action) return false;
             if (action == Action.Pinwheel || action == Action.Bridge)
             {
                 if (session == null) session = FindAnyObjectByType<LevelSession>();
@@ -156,9 +206,10 @@ namespace SpaceAndCrafts.Gameplay
                     return false;
                 }
             }
-            if (i == 0) LocalPlayClock.BeginOptionalActivity(route.id, route.positions[1]);
+            if (route.stage == 0) LocalPlayClock.BeginOptionalActivity(route.id, route.positions[i]);
+            route.mask |= 1 << i;
             route.stage++;
-            PlayerProgressSave.RecordFieldQuestStage(route.id, route.stage);
+            PlayerProgressSave.RecordFieldQuestStage(route.AnyOrder ? route.id + "_stations" : route.id, route.AnyOrder ? route.mask : route.stage);
             if (route.stage == 3)
             {
                 ProgressSaveBridge.Ensure();
@@ -168,10 +219,14 @@ namespace SpaceAndCrafts.Gameplay
             }
             else
             {
-                LocalPlayClock.BeginOptionalActivity(route.id, route.positions[route.stage]);
-                GameplayFeedback.Toast(route.title + " · Follow the next gold marker.");
+                LocalPlayClock.BeginOptionalActivity(route.id, RouteTarget(r));
+                GameplayFeedback.Toast(route.title + (route.AnyOrder
+                    ? " · Choose another gold station." : " · Follow the next gold marker."));
             }
-            for (int n = 0; n < 3; n++) route.nodes[n].Show(n < route.stage ? 2 : n == route.stage ? 1 : 0);
+            for (int n = 0; n < 3; n++)
+                route.nodes[n].Show((route.mask & (1 << n)) != 0 ? 2 : Ready(route, n) ? 1 : 0);
+            if (route.AnyOrder)
+                GetComponentInChildren<RainbowSpoolTrailArt>()?.SetMask(route.mask);
             return true;
         }
 
