@@ -183,6 +183,7 @@ namespace SpaceAndCrafts.Debugging
             public string finalBlocker;
             public List<SightHit> sightHits = new();
             public int clearSamples;
+            public int renderedClearSamples;
         }
 
         [Serializable] private class SightHit
@@ -211,16 +212,20 @@ namespace SpaceAndCrafts.Debugging
                 var target = motor.transform.position + Vector3.up * (.55f + i * .5f);
                 var delta = target - camera.transform.position;
                 float distance = delta.magnitude;
-                if (distance < .01f) { view.clearSamples++; continue; }
+                if (distance < .01f) { view.clearSamples++; view.renderedClearSamples++; continue; }
                 int count = Physics.RaycastNonAlloc(camera.transform.position, delta / distance,
                     sightBuffer, distance, ~0, QueryTriggerInteraction.Ignore);
                 int nearest = -1;
+                bool renderedBlocked = false;
                 for (int j = 0; j < count; j++)
                 {
                     var hit = sightBuffer[j];
                     if (hit.collider == null || hit.collider.GetComponentInParent<SplatMotor>() != null) continue;
+                    var fade = hit.collider.GetComponentInParent<CameraOcclusionFadeTarget>();
+                    if (fade == null || !fade.IsVisuallyOccluded) renderedBlocked = true;
                     if (nearest < 0 || hit.distance < sightBuffer[nearest].distance) nearest = j;
                 }
+                if (!renderedBlocked) view.renderedClearSamples++;
                 if (nearest < 0) { view.clearSamples++; continue; }
                 var blocker = sightBuffer[nearest];
                 view.sightHits.Add(new SightHit { collider = blocker.collider.name,

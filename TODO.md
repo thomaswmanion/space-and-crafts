@@ -1,3 +1,7 @@
+**Iteration 3230:** Wall-Kick Garden walls now participate in camera occlusion, with a short per-target release delay to reduce flicker. WebGL reached the ribbon with 34/34 visible and clear samples. Overall **579/12 = 48.25 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3230-GardenCamera.md).
+
+- [ ] Review wall visibility transitions and camera comfort with a physical controller.
+
 **Iteration 3228:** Water interrupts loaded Scissors Mite attacks and opens a recovery window. Both rigs show recoil. An isolated state check passed; browser interruption and stomp remain unverified. Overall **579/12 = 48.25 (48 rounded)**, **Game Length 10/100**. [Evidence](docs/evidence/Iteration3228-ScissorCombat.md).
 
 - [ ] Verify a player-input scissor interruption and stomp. The browser runner failed to establish the target strike reliably; its closer approach is updated and awaits a run.

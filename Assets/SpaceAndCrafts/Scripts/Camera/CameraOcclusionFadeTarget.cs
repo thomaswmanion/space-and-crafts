@@ -14,6 +14,8 @@ namespace SpaceAndCrafts.Cameras
         private Transform _visualRoot;
         private Renderer[] _renderers;
 
+        public bool IsVisuallyOccluded { get; internal set; }
+
         internal void Configure(Transform visualRoot)
         {
             if (visualRoot == null || visualRoot == _visualRoot && _renderers != null)

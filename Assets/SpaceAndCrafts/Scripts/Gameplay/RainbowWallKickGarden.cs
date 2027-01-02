@@ -56,10 +56,16 @@ namespace SpaceAndCrafts.Gameplay
                 var wall = Piece("Woven rebound wall", new Vector3(side*1.9f,1.9f,0),
                     new Vector3(.55f,3.8f,4.5f), mint, true);
                 wall.AddComponent<SplatWallKickSurface>();
+                var fade = wall.AddComponent<SpaceAndCrafts.Cameras.CameraOcclusionFadeTarget>();
                 for (int i = 0; i < 4; i++)
-                    Piece("Stitch stripe", new Vector3(side*1.60f,.55f+i*.85f,0),
+                {
+                    var stripe = Piece("Stitch stripe", new Vector3(side*1.60f,.55f+i*.85f,0),
                         new Vector3(.06f,.10f,4.3f), gold);
-                Piece("Wall cap", new Vector3(side*1.9f,3.82f,0), new Vector3(.7f,.15f,4.65f), gold);
+                    stripe.transform.SetParent(wall.transform, true);
+                }
+                var cap = Piece("Wall cap", new Vector3(side*1.9f,3.82f,0), new Vector3(.7f,.15f,4.65f), gold);
+                cap.transform.SetParent(wall.transform, true);
+                fade.Configure(wall.transform);
             }
             var sign = new GameObject("Wall kick instructions");
             sign.transform.SetParent(transform, false);

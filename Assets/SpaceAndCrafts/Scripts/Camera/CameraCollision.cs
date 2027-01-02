@@ -26,6 +26,9 @@ namespace SpaceAndCrafts.Cameras
         private readonly Renderer[] _hiddenRenderers = new Renderer[HitBufferCapacity];
         private readonly bool[] _hiddenRendererStates = new bool[HitBufferCapacity];
         private readonly List<Renderer> _rendererBuffer = new List<Renderer>(16);
+        private readonly Dictionary<CameraOcclusionFadeTarget, float> _targetLastSeen = new();
+        private readonly List<CameraOcclusionFadeTarget> _expiredTargets = new();
+        private const float OcclusionReleaseDelay = 0.18f;
         private CharacterController _followController;
         private bool _followControllerSearched;
         private SpaceAndCrafts.AI.ScrapStormSentinel _occlusionBoss;
@@ -114,11 +117,15 @@ namespace SpaceAndCrafts.Cameras
         private void OnDisable()
         {
             RestoreCameraOccluders();
+            ClearTargetOcclusionFlags();
+            _targetLastSeen.Clear();
+            _expiredTargets.Clear();
         }
 
         public void UpdateOcclusionFade()
         {
             using var marker = OcclusionFadeMarker.Auto();
+            ClearTargetOcclusionFlags();
             RestoreCameraOccluders();
             _lastFadeProxyCollider = null;
             if (settings == null || followTarget == null || cameraTransform == null) return;
@@ -223,9 +230,31 @@ namespace SpaceAndCrafts.Cameras
                     || _bossFadeTarget.IntersectsSight(cameraTransform.position, center - followTarget.right * .3f))
                     FadeTarget(_bossFadeTarget);
             }
+
+            // Keep marked visuals hidden briefly across grazing ray misses. Each
+            // target releases independently when its sightline has stayed clear.
+            _expiredTargets.Clear();
+            foreach (var entry in _targetLastSeen)
+            {
+                if (entry.Key == null || !entry.Key.isActiveAndEnabled ||
+                    Time.unscaledTime - entry.Value > OcclusionReleaseDelay)
+                {
+                    _expiredTargets.Add(entry.Key);
+                    continue;
+                }
+                HideTargetRenderers(entry.Key);
+            }
+            foreach (var target in _expiredTargets) _targetLastSeen.Remove(target);
         }
 
         private void FadeTarget(CameraOcclusionFadeTarget fadeTarget)
+        {
+            if (fadeTarget == null) return;
+            _targetLastSeen[fadeTarget] = Time.unscaledTime;
+            HideTargetRenderers(fadeTarget);
+        }
+
+        private void HideTargetRenderers(CameraOcclusionFadeTarget fadeTarget)
         {
             if (fadeTarget == null || _hiddenRendererCount >= _hiddenRenderers.Length)
             {
@@ -234,6 +263,7 @@ namespace SpaceAndCrafts.Cameras
 
             _rendererBuffer.Clear();
             fadeTarget.AddRenderersTo(_rendererBuffer);
+            fadeTarget.IsVisuallyOccluded = _rendererBuffer.Count > 0;
             for (var i = 0; i < _rendererBuffer.Count && _hiddenRendererCount < _hiddenRenderers.Length; i++)
             {
                 var renderer = _rendererBuffer[i];
@@ -243,6 +273,12 @@ namespace SpaceAndCrafts.Cameras
                 _hiddenRendererCount++;
                 renderer.forceRenderingOff = true;
             }
+        }
+
+        private void ClearTargetOcclusionFlags()
+        {
+            foreach (var entry in _targetLastSeen)
+                if (entry.Key != null) entry.Key.IsVisuallyOccluded = false;
         }
 
         private void FadeOccluder(Collider collider)
