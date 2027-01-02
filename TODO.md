@@ -1,3 +1,5 @@
+**Iteration 3254:** Spool Meadow has an animated hand loom that restores its thread bands from station progress. Completed pinwheels now return on reload. Two isolated Unity scene reloads passed partial and completed states and the disk claim. WebGL built and startup smoke passed. Scores unchanged. [Evidence](docs/evidence/Iteration3254-SpoolLoom.md).
+
 **Iteration 3252:** Spool Meadow now supports three stations in any order, with woven trails, nearest-station guidance and saved station progress. Unity passed staged pound, visit and pinwheel completion. WebGL built and startup smoke passed. Natural play, legacy saves and visual review remain open. Scores unchanged. [Evidence](docs/evidence/Iteration3252-SpoolChoices.md).
 
 **Iteration 3250:** Creekside now leads from a crossed Spring Span to a saved far-bank material observation. Unity's staged motor route passed collection and disk reward; WebGL built and startup smoke passed. Natural WebGL collection, scene reload and visual review remain open. Scores unchanged. [Evidence](docs/evidence/Iteration3250-CreeksideSample.md).

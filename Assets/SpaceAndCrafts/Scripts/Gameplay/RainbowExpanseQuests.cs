@@ -28,6 +28,7 @@ namespace SpaceAndCrafts.Gameplay
         private SplatAbilityController abilities;
         private LevelSession session;
         private SecretWonderRegistry registry;
+        private RainbowSpoolLoom spoolLoom;
 
         public int RouteCount => routes.Length;
         public string RouteName(int index) => routes[index]?.title;
@@ -131,6 +132,13 @@ namespace SpaceAndCrafts.Gameplay
                 {
                     var art = RainbowSpoolTrailArt.Create(transform, route.positions);
                     art.SetMask(route.mask);
+                    var center = new Vector3(route.center.x, RainbowExpanseTerrain.HeightAt(route.center.x, route.center.y),
+                        route.center.y + 3f);
+                    if (Physics.Raycast(center + Vector3.up * 20f, Vector3.down, out var ground, 45f,
+                        SplatMotor.DefaultWalkableGroundMask, QueryTriggerInteraction.Ignore))
+                        center = ground.point;
+                    spoolLoom = RainbowSpoolLoom.Create(transform, center);
+                    spoolLoom.SetMask(route.mask);
                 }
             }
         }
@@ -226,7 +234,10 @@ namespace SpaceAndCrafts.Gameplay
             for (int n = 0; n < 3; n++)
                 route.nodes[n].Show((route.mask & (1 << n)) != 0 ? 2 : Ready(route, n) ? 1 : 0);
             if (route.AnyOrder)
+            {
                 GetComponentInChildren<RainbowSpoolTrailArt>()?.SetMask(route.mask);
+                spoolLoom?.SetMask(route.mask);
+            }
             return true;
         }
 
@@ -334,6 +345,9 @@ namespace SpaceAndCrafts.Gameplay
             public void Show(int value)
             {
                 state = value;
+                if (value == 2 && owner != null && owner.routes[route].AnyOrder
+                    && action == Action.Pinwheel && fitted == null)
+                    CreatePinwheel();
                 if (marker == null) return;
                 var color = value == 1 ? new Color(1f,.72f,.2f) : value == 2
                     ? new Color(.22f,.85f,.65f) : new Color(.38f,.43f,.56f);
@@ -354,20 +368,15 @@ namespace SpaceAndCrafts.Gameplay
                     GameplayFeedback.Toast("Craft the " + (action == Action.Pinwheel ? "Paper Pinwheel" : "Ribbon Bridge") + " first.");
                     return;
                 }
-                fitted = new GameObject(action == Action.Pinwheel ? "QuestPinwheel" : "QuestBridge");
-                fitted.SetActive(false);
-                fitted.transform.SetParent(transform, false);
                 if (action == Action.Pinwheel)
                 {
-                    fitted.transform.localPosition = Vector3.up * .15f + Vector3.forward * .5f;
-                    var trigger = fitted.AddComponent<SphereCollider>();
-                    trigger.isTrigger = true; trigger.radius = 1.35f; trigger.center = Vector3.up * .9f;
-                    var boost = fitted.AddComponent<CraftPinwheelBoost>();
-                    boost.SetInventionId(id);
-                    boost.Boosted += OnQuestBoost;
+                    CreatePinwheel();
                 }
                 else
                 {
+                    fitted = new GameObject("QuestBridge");
+                    fitted.SetActive(false);
+                    fitted.transform.SetParent(transform, false);
                     var bridge = fitted.AddComponent<CraftBridgeContraption>();
                     bridge.SetInventionId(id);
                     var a = StationSurface(transform.position - Vector3.forward * 3.5f);
@@ -382,6 +391,19 @@ namespace SpaceAndCrafts.Gameplay
                 }
                 fitted.SetActive(true);
                 GameplayFeedback.Toast(action == Action.Pinwheel ? "Step into the pinwheel to ride it." : "Walk from one end of the bridge to the other.");
+            }
+            private void CreatePinwheel()
+            {
+                fitted = new GameObject("QuestPinwheel");
+                fitted.SetActive(false);
+                fitted.transform.SetParent(transform, false);
+                fitted.transform.localPosition = Vector3.up * .15f + Vector3.forward * .5f;
+                var trigger = fitted.AddComponent<SphereCollider>();
+                trigger.isTrigger = true; trigger.radius = 1.35f; trigger.center = Vector3.up * .9f;
+                var boost = fitted.AddComponent<CraftPinwheelBoost>();
+                boost.SetInventionId("craft_pinwheel_boost");
+                boost.Boosted += OnQuestBoost;
+                fitted.SetActive(true);
             }
             private static Vector3 StationSurface(Vector3 point)
             {
